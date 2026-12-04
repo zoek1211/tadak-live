@@ -5,6 +5,7 @@
 # 필요 도구: oci, jq, ssh, ssh-keygen, scp. 인증: oci session authenticate --profile-name tadak
 # 선택 환경변수: TADAK_A1_RETRIES(기본 6), TADAK_A1_RETRY_SECONDS(기본 300),
 #   TADAK_ACME_STAGING=1(Let's Encrypt 스테이징 CA로 발급. 발급 경로 확인용, 브라우저는 신뢰하지 않음)
+#   TADAK_HOST(공개 주소, 기본 <IP를 대시로>.sslip.io)
 #   TADAK_SSH_KEY(기본 ~/.ssh/tadak_oci, 관리용), TADAK_DEPLOY_KEY(기본 ~/.ssh/tadak_deploy, CI 배포용)
 set -euo pipefail
 
@@ -219,7 +220,8 @@ else
   echo "    이미 붙어 있어 재사용합니다."
 fi
 PUBLIC_IP="$(jq -r '."ip-address"' <<<"$IP_JSON")"
-TADAK_HOST="${PUBLIC_IP//./-}.sslip.io"
+# 도메인이 있으면 TADAK_HOST 로 넘긴다(DNS A 레코드가 먼저 이 IP를 가리켜야 인증서가 나온다). 없으면 sslip.io 임시 주소
+TADAK_HOST="${TADAK_HOST:-${PUBLIC_IP//./-}.sslip.io}"
 
 cat >"$STATE_FILE" <<EOF
 # provision.sh 가 쓴다. 커밋 금지.

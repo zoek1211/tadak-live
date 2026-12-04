@@ -24,6 +24,7 @@
 
 - **1단계(지금):** `<공인IP>.sslip.io` 임시 주소에 Let's Encrypt HTTPS. 백엔드와 다운로드 페이지를 HTTPS로 제공한다.
 - **2단계(도메인 확보 후):** `zoek.im` 사용. OCI DNS 영역을 만들고 GoDaddy에서 네임서버(NS)를 OCI로 넘긴 뒤 인증서를 새 주소로 다시 받는다.
+- **2단계 실제 진행(2026-12-04):** OCI DNS 대신 Cloudflare DNS를 쓴다. 네임서버를 Cloudflare로 두고 A 레코드 `tadak.zoek.im` → 예약 공인 IP(프록시 끔). Caddy가 새 주소로 인증서를 받고, sslip.io 주소도 데스크톱 0.1.5 이하를 위해 함께 받는다.
 - **도메인 현재 상태(2026-11-22 확인):** `zoek.im` 은 .im 등록소 WHOIS에서 "not found", 공개 DNS에 NS 없음, GoDaddy 계정의 도메인 목록도 비어 있다. 구매가 끝나지 않은 것으로 보인다. 사용자가 GoDaddy 주문 내역·결제 메일·다른 계정 여부를 확인하고, 필요하면 다시 결제한다.
 - README에 적을 것: 도메인 등록 여부, 최초 등록 비용과 갱신 비용(실제 결제 금액), 공개 주소, DNS·TLS 구성 방법.
 
