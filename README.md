@@ -1,6 +1,23 @@
-# 타닥 라이브
+<p align="center">
+  <img src="desktop/app-icon.svg" width="128" alt="타닥 라이브 로고">
+</p>
 
-**불 켜면 모인다.** 휴대폰 하나로 라이브를 켜면, 사람들이 불가에 둘러앉듯 모여 함께 보고 이야기하고 후원하는 방송 서비스입니다.
+<h1 align="center">타닥 라이브</h1>
+
+<p align="center">
+  <b>불 켜면 모인다.</b><br>
+  휴대폰 하나로 라이브를 켜면, 사람들이 불가에 둘러앉듯 모여 함께 보고 이야기하고 후원하는 방송 서비스입니다.
+</p>
+
+<p align="center">
+  <a href="https://tadak.zoek.im"><img src="https://img.shields.io/badge/%EC%9B%B9%EC%97%90%EC%84%9C_%EB%B3%B4%EA%B8%B0-tadak.zoek.im-ff7a2f?style=for-the-badge&logo=googlechrome&logoColor=white" alt="웹에서 보기"></a>
+  <a href="https://tadak.zoek.im/download"><img src="https://img.shields.io/badge/%EC%95%B1_%EB%B0%9B%EA%B8%B0-Windows_%C2%B7_macOS-16120f?style=for-the-badge&logo=tauri&logoColor=ffc56b" alt="앱 받기"></a>
+  <a href="https://github.com/zoek1211/tadak-live/releases/latest"><img src="https://img.shields.io/github/v/release/zoek1211/tadak-live?style=for-the-badge&label=%EC%B5%9C%EC%8B%A0%20%EC%95%B1&color=ffc56b&labelColor=16120f" alt="최신 데스크톱 앱 버전"></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Java_25-ED8B00?style=flat-square&logo=openjdk&logoColor=white" alt="Java 25"> <img src="https://img.shields.io/badge/Spring_Boot_4.1-6DB33F?style=flat-square&logo=springboot&logoColor=white" alt="Spring Boot 4.1"> <img src="https://img.shields.io/badge/Thymeleaf-005F0F?style=flat-square&logo=thymeleaf&logoColor=white" alt="Thymeleaf"> <img src="https://img.shields.io/badge/WebRTC-333333?style=flat-square&logo=webrtc&logoColor=white" alt="WebRTC"> <img src="https://img.shields.io/badge/Tauri_2-24C8D8?style=flat-square&logo=tauri&logoColor=black" alt="Tauri 2"> <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript"> <img src="https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite"> <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker"> <img src="https://img.shields.io/badge/Caddy-1F88C0?style=flat-square&logo=caddy&logoColor=white" alt="Caddy"> <img src="https://img.shields.io/badge/Oracle_Cloud-F80000?style=flat-square" alt="Oracle Cloud"> <img src="https://img.shields.io/badge/Cloudflare-F38020?style=flat-square&logo=cloudflare&logoColor=white" alt="Cloudflare"> <img src="https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white" alt="GitHub Actions">
+</p>
 
 - **라이브 방송:** 휴대폰 카메라·마이크로 송출하고 다른 화면에서 실시간으로 봅니다. 영상은 WebRTC로 기기끼리 직접 오가고, 서버는 연결(시그널링)만 이어 줍니다.
 - **다시 보기:** 영상 파일을 올리거나 영상 주소를 넣어 녹화방송을 등록하고 바로 재생합니다.
@@ -307,10 +324,18 @@ pnpm tauri build --target universal-apple-darwin --bundles dmg   # macOS 설치 
 
 ## 기술 구성
 
-- Java 25, Spring Boot 4.1, Spring MVC + Thymeleaf, Spring Data JPA, Spring WebSocket, Spring Security(세션 로그인·CSRF)
-- 저장소: 파일 기반 H2 + 로컬 디스크(공개 서버는 Docker 볼륨)
-- 배포: OCI Always Free VM, Docker Compose(앱 + Caddy), GitHub Actions → GHCR
-- 데스크톱 앱: Tauri 2 + TypeScript(Vite), GitHub Actions → GitHub Releases
+| 영역 | 사용 기술 |
+| --- | --- |
+| 백엔드 | Java 25, Spring Boot 4.1(Spring MVC, Security, Data JPA, WebSocket, Validation, Actuator) |
+| 화면 | Thymeleaf 서버 렌더링, 순수 CSS·JavaScript(Noto Sans KR) |
+| 실시간 방송 | WebRTC P2P 영상, WebSocket 시그널링, STUN·TURN |
+| 결제 | 토스페이먼츠 테스트 결제(서버가 승인 다시 확인) |
+| 데이터 | 파일 기반 H2 + 로컬 디스크(공개 서버), PostgreSQL 17·Redis 7(클러스터 모드) |
+| 데스크톱 앱 | Tauri 2(Rust), TypeScript, Vite |
+| 인프라 | OCI Always Free VM(arm64), Docker Compose, Caddy 2(Let's Encrypt HTTPS), Cloudflare DNS |
+| CI/CD | GitHub Actions → GHCR(서버 이미지) · GitHub Releases(데스크톱 설치 파일) |
+| 테스트 | JUnit 5, Spring Boot Test, Testcontainers, Vitest, k6·kind(부하 시험) |
+
 - 설계 결정: [docs/adr/](docs/adr/)
   - [WebRTC P2P 라이브](docs/adr/0001-webrtc-p2p-live.md)
   - [송출 키 대신 로그인한 소유자 검사](docs/adr/0002-live-owner-session-replaces-broadcast-key.md)
