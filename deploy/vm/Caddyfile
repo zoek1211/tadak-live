@@ -4,7 +4,9 @@
 	acme_ca {$TADAK_ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
 }
 
-{$TADAK_HOST} {
+# 두 번째 주소는 도메인(tadak.zoek.im) 전의 임시 주소다. 데스크톱 앱 0.1.5 이하가 이 주소를 기본값으로 들고 있어
+# 리다이렉트하지 않고 그대로 앱으로 보낸다(앱이 요청 주소로 링크를 만든다). 예전 설치본이 사라지면 지운다.
+{$TADAK_HOST}, 129-221-138-89.sslip.io {
 	# 앱(Compose 내부 app:8080)으로 보낸다. WebSocket(/ws/**)과 큰 업로드도 기본 설정으로 통과한다.
 	# X-Forwarded-Proto/Host 를 붙이므로 앱(forward-headers-strategy=framework)이 https 공개 주소를 만든다.
 	reverse_proxy app:8080

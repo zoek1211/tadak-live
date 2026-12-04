@@ -87,7 +87,7 @@ jobs:
           printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$VM_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          # TADAK_HOST(대시 표기 sslip.io)는 공인 IP로 풀린다. 호스트 키는 IP로 고정돼 있으니 IP로 접속한다
+          # TADAK_HOST(도메인)는 DNS를 거쳐 공인 IP로 풀린다. 호스트 키는 IP로 고정돼 있으니 IP로 접속한다
           VM_IP="$(printf '%s' "$VM_SSH_KNOWN_HOSTS" | awk '!/^#/ && NF {print $1; exit}')"
           test -n "$VM_IP"
           echo "VM=deploy@$VM_IP" >> "$GITHUB_ENV"

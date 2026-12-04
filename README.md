@@ -14,23 +14,23 @@
 
 | 무엇 | 주소 |
 | --- | --- |
-| 웹 서비스 | <https://129-221-138-89.sslip.io> |
-| 앱 받기(다운로드 페이지) | <https://129-221-138-89.sslip.io/download> |
-| 방송 목록 API | <https://129-221-138-89.sslip.io/api/broadcasts> |
-| 상태 확인 | <https://129-221-138-89.sslip.io/actuator/health> |
+| 웹 서비스 | <https://tadak.zoek.im> |
+| 앱 받기(다운로드 페이지) | <https://tadak.zoek.im/download> |
+| 방송 목록 API | <https://tadak.zoek.im/api/broadcasts> |
+| 상태 확인 | <https://tadak.zoek.im/actuator/health> |
 | 데스크톱 설치 파일 | [GitHub Releases(최신)](https://github.com/zoek1211/tadak-live/releases/latest) |
 
-> **임시 배포입니다.** 도메인 `zoek.im` 을 구매했지만 등록 승인을 기다리는 중이라, 지금은 VM의 공인 IP를 이름으로 바꿔 주는 [sslip.io](https://sslip.io) 주소(`<IP를 대시로>.sslip.io`)에 Let's Encrypt 인증서를 붙여 HTTPS로 공개했습니다. 등록이 승인되면 OCI DNS 영역을 만들고 등록 기관에서 네임서버를 OCI로 바꾼 뒤, 새 주소로 인증서를 다시 받아 옮깁니다.
+> 도메인 전에 쓰던 임시 주소 `https://129-221-138-89.sslip.io` 도 같은 서버로 계속 응답합니다. 데스크톱 앱 0.1.5 이하가 이 주소를 기본값으로 들고 있기 때문입니다.
 
 **도메인**
 
 | 항목 | 내용 |
 | --- | --- |
 | 도메인 | `zoek.im` |
-| 상태 | 구매 완료, 등록 승인 대기 중(아직 DNS에 연결하지 않음) |
+| 상태 | 등록 완료, 서비스 주소 `tadak.zoek.im` 연결 |
 | 최초 등록 비용 | 10,768원 |
 | 갱신 비용 | 18,854원(자동 갱신) |
-| 연결 계획 | OCI DNS 영역 → 네임서버를 OCI로 변경 → Caddy가 새 주소로 Let's Encrypt 인증서 발급 |
+| DNS | 네임서버를 Cloudflare로 두고 A 레코드 `tadak` → VM 예약 공인 IP(프록시 끔, DNS only). Caddy가 이 주소로 Let's Encrypt 인증서를 받습니다 |
 
 도메인 외에 드는 비용은 없습니다(서버는 OCI Always Free 한도 안). 결제 수단 등 결제 정보는 저장소에 두지 않습니다.
 
@@ -71,7 +71,7 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
 
 ## 휴대폰으로 송출하기
 
-휴대폰 브라우저는 **HTTPS 주소에서만** 카메라·마이크를 엽니다. 공개 주소(<https://129-221-138-89.sslip.io>)는 이미 HTTPS라 휴대폰에서 바로 로그인 → **불 피우기** 로 방송을 시작하면 됩니다.
+휴대폰 브라우저는 **HTTPS 주소에서만** 카메라·마이크를 엽니다. 공개 주소(<https://tadak.zoek.im>)는 이미 HTTPS라 휴대폰에서 바로 로그인 → **불 피우기** 로 방송을 시작하면 됩니다.
 
 로컬 서버로 시험할 때는 cloudflared 임시 터널이 가장 간단합니다(계정·인증서 필요 없음).
 
@@ -108,7 +108,7 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
                               │                                                       └─ 앱 :8080(내부) + 볼륨 tadak_data
                               └─▶ desktop.yml(desktop/ 바뀔 때) ─ Windows·macOS 빌드 ─▶ GitHub Release(latest)
 
- 방문자 ── https://129-221-138-89.sslip.io ──▶ Caddy ──▶ 앱(웹·/api/broadcasts·/download)
+ 방문자 ── https://tadak.zoek.im ──▶ Caddy ──▶ 앱(웹·/api/broadcasts·/download)
  데스크톱 앱 ── /api/broadcasts·영상 ──▶ 같은 서버          /download 의 받기 버튼 ──▶ GitHub Release 파일
 ```
 
@@ -118,7 +118,7 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
 
 **서버:** Oracle Cloud Always Free VM 한 대(싱가포르 리전), `VM.Standard.A1.Flex` 2 OCPU·12GB(arm64), Ubuntu 24.04. 무료 한도(A1 합계 4 OCPU·24GB) 안에서 가장 넉넉한 사양이라 골랐습니다. 만들기 전 점검에서 A1 한도가 모두 남아 있었고, 재고 부족 없이 첫 시도에 만들어졌습니다. 무료 한도 밖 자원은 쓰지 않으며, 과금이 생기면 바로 알 수 있게 월 1 USD 예산과 0.01 USD 초과 메일 알림을 걸어 두었습니다. 앱은 단독 모드(파일 기반 H2 + 디스크)로 돕니다.
 
-**주소와 HTTPS:** 예약 공인 IP(인스턴스를 다시 만들어도 유지) + sslip.io 임시 주소. Caddy가 Let's Encrypt 인증서를 받고 갱신하며, HTTP는 HTTPS로 넘깁니다. 인터넷에 열린 포트는 22·80·443뿐이고 앱(8080)은 Caddy 뒤 Compose 내부 네트워크에만 있습니다.
+**주소와 HTTPS:** 예약 공인 IP(인스턴스를 다시 만들어도 유지)에 Cloudflare DNS A 레코드 `tadak.zoek.im` 을 연결했습니다(Cloudflare 프록시는 쓰지 않음). 예전 sslip.io 임시 주소도 같은 Caddy가 함께 받습니다. Caddy가 Let's Encrypt 인증서를 받고 갱신하며, HTTP는 HTTPS로 넘깁니다. 인터넷에 열린 포트는 22·80·443뿐이고 앱(8080)은 Caddy 뒤 Compose 내부 네트워크에만 있습니다.
 
 | 파일 | 하는 일 |
 | --- | --- |
@@ -194,11 +194,11 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
 oci session authenticate --profile-name tadak --region <홈 리전>   # 브라우저 로그인(세션 1시간)
 deploy/oci/preflight.sh                              # 무료 한도 점검(아무것도 만들지 않음)
 TADAK_BUDGET_EMAIL=<알림 받을 주소> deploy/oci/budget.sh   # 과금 알림
-deploy/oci/provision.sh                              # 네트워크·VM·예약 IP·Caddy·deploy 사용자(재실행 안전)
+TADAK_HOST=<도메인> deploy/oci/provision.sh          # 네트워크·VM·예약 IP·Caddy·deploy 사용자(재실행 안전)
 deploy/oci/verify.sh                                 # HTTPS·인증서·포트 확인
 ```
 
-`provision.sh` 가 끝나면 공인 IP와 `https://<IP를 대시로>.sslip.io` 주소를 출력하고, CI 배포 키 `~/.ssh/tadak_deploy` 를 만들어 둡니다.
+`TADAK_HOST` 를 빼면 임시 주소 `<IP를 대시로>.sslip.io` 를 씁니다. 도메인을 쓸 때는 DNS A 레코드가 먼저 그 공인 IP를 가리켜야 인증서가 나옵니다(처음이면 sslip.io로 만든 뒤 레코드를 걸고 `TADAK_HOST` 를 넣어 다시 실행). `provision.sh` 가 끝나면 공인 IP와 주소를 출력하고, CI 배포 키 `~/.ssh/tadak_deploy` 를 만들어 둡니다.
 
 **3. GitHub 설정**(값은 터미널에 직접 입력, 채팅·이슈에 붙이지 않음)
 
@@ -206,7 +206,7 @@ deploy/oci/verify.sh                                 # HTTPS·인증서·포트 
 gh secret set VM_SSH_KEY < ~/.ssh/tadak_deploy
 gh secret set TOSS_CLIENT_KEY
 gh secret set TOSS_SECRET_KEY
-gh variable set TADAK_HOST --body "<IP를 대시로>.sslip.io"
+gh variable set TADAK_HOST --body "<도메인>"   # 도메인이 없으면 <IP를 대시로>.sslip.io
 gh variable set VM_SSH_KNOWN_HOSTS --body "$(ssh-keyscan -t ed25519 <공인 IP> 2>/dev/null)"
 ```
 
@@ -228,7 +228,7 @@ deploy/oci/verify.sh --app                           # 앱·헬스·쿠키·목�
 데스크톱 앱 같은 클라이언트가 방송 목록을 받아 자기 화면에 그리고, 녹화방송은 직접 재생하도록 공개 API를 둡니다. 로그인이 필요 없고 읽기만 합니다. 계약 전체는 [SPEC-broadcast-api.md](SPEC-broadcast-api.md)에 있습니다.
 
 ```bash
-curl -s https://129-221-138-89.sslip.io/api/broadcasts | jq
+curl -s https://tadak.zoek.im/api/broadcasts | jq
 ```
 
 ```json
@@ -236,12 +236,12 @@ curl -s https://129-221-138-89.sslip.io/api/broadcasts | jq
   "live": [
     { "id": 3, "title": "저녁 산책 라이브", "ownerNickname": "타닥이", "status": "ON_AIR",
       "startedAt": "2026-11-22T10:20:00Z", "endedAt": null, "viewerCount": 2, "viewerCapacity": 5,
-      "watchUrl": "https://129-221-138-89.sslip.io/live/3" }
+      "watchUrl": "https://tadak.zoek.im/live/3" }
   ],
   "recorded": [
     { "id": 2, "title": "첫 녹화", "ownerNickname": "타닥이", "registeredAt": "2026-11-22T10:03:00Z",
-      "videoSource": "UPLOADED", "playbackUrl": "https://129-221-138-89.sslip.io/videos/….mp4",
-      "watchUrl": "https://129-221-138-89.sslip.io/broadcasts/2" }
+      "videoSource": "UPLOADED", "playbackUrl": "https://tadak.zoek.im/videos/….mp4",
+      "watchUrl": "https://tadak.zoek.im/broadcasts/2" }
   ]
 }
 ```
@@ -272,7 +272,7 @@ Windows·macOS용 앱입니다. 공개 서버의 [방송 목록 API](#방송-목
 | Windows 10·11 (x64) | [Tadak-Live-windows-x64-setup.exe](https://github.com/zoek1211/tadak-live/releases/latest/download/Tadak-Live-windows-x64-setup.exe) |
 | macOS 11 이상 (Apple Silicon·Intel 겸용) | [Tadak-Live-macos-universal.dmg](https://github.com/zoek1211/tadak-live/releases/latest/download/Tadak-Live-macos-universal.dmg) |
 
-코드 서명을 하지 않은 앱이라 처음 열 때 macOS·Windows가 경고를 띄웁니다. 경고를 넘기고 처음 실행하는 순서는 **[앱 받기 페이지(/download)](https://129-221-138-89.sslip.io/download)** 에 있습니다. 사이트 머리글의 **앱 받기**로도 들어갈 수 있습니다. macOS 설치본은 실제로 설치해 확인했고, Windows 설치본은 CI 빌드까지 확인했습니다(실기기 확인 대기).
+코드 서명을 하지 않은 앱이라 처음 열 때 macOS·Windows가 경고를 띄웁니다. 경고를 넘기고 처음 실행하는 순서는 **[앱 받기 페이지(/download)](https://tadak.zoek.im/download)** 에 있습니다. 사이트 머리글의 **앱 받기**로도 들어갈 수 있습니다. macOS 설치본은 실제로 설치해 확인했고, Windows 설치본은 CI 빌드까지 확인했습니다(실기기 확인 대기).
 
 **로컬에서 실행·빌드**(필요한 것: Rust, Node.js, pnpm):
 
