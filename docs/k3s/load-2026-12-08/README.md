@@ -12,3 +12,5 @@
 | [after.log](after.log) | 축소 뒤: 노드·HPA·지표·파드 |
 | [k6-summary.txt](k6-summary.txt) | k6 결과 요약(150 VU, 1분 증가·5분 유지·30초 감소) |
 | [pod-replacement.txt](pod-replacement.txt) | 로그인한 채로 백엔드 파드를 모두 교체(`rollout restart`)하기 전·후의 로그인·영상·댓글·목록 확인 |
+
+**주의:** [pods.log](pods.log) 마지막의 `chzzk-86cdfbd9f-…` 줄(16:01:46~)은 HPA가 아니라, 축소가 끝난 뒤 따로 실행한 `deploy.sh` 의 `rollout restart`(롤링 업데이트)입니다. 축소(16:01:25, 4→2)와는 관계없고, 그 뒤에도 HPA는 2개를 유지했습니다.
