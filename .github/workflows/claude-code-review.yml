@@ -1,0 +1,42 @@
+name: Claude Code Review
+
+# PR 을 열거나 새 커밋을 올리면 Claude 가 변경분을 리뷰하고 PR 에 코멘트를 남긴다.
+# 필요한 것: 저장소에 설치된 Claude GitHub 앱(코멘트 작성 권한), 저장소 Secret CLAUDE_CODE_OAUTH_TOKEN(`claude setup-token` 으로 발급).
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+jobs:
+  review:
+    # 초안 PR 은 건너뛴다. 포크 PR 에는 Secret 이 전달되지 않아 돌릴 수 없으므로 같은 저장소 브랜치만
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    # 같은 PR 에 커밋이 연달아 오면 앞선 리뷰를 취소하고 최신 커밋만 리뷰한다(토큰 절약)
+    concurrency:
+      group: claude-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      # 액션이 OIDC 토큰을 Claude GitHub 앱 토큰으로 바꿔, 앱 이름으로 코멘트를 단다
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            저장소: ${{ github.repository }}
+            PR 번호: ${{ github.event.pull_request.number }}
+
+            이 PR 의 변경분을 리뷰해 주세요. 기준은 저장소의 CODING_STANDARDS.md 와 AGENTS.md 입니다.
+            - 정확성 버그, 보안 문제(비밀 값 노출, 권한), 배포·인프라 설정(deploy/, k8s/, .github/workflows/)의 위험을 먼저 봅니다.
+            - 지적마다 파일과 줄, 무엇이 왜 문제인지, 어떻게 고치면 되는지를 적습니다. 확실하지 않은 지적은 그렇다고 밝힙니다.
+            - 사소한 스타일 지적은 줄이고, 문제가 없으면 짧게 "문제 없음"이라고 적습니다.
+            - 리뷰는 한국어로, `gh pr comment` 로 PR 에 코멘트 하나로 남깁니다.
+          # 리뷰에 필요한 읽기 명령과 코멘트 작성만 허용한다(코드 수정·푸시 불가)
+          claude_args: '--allowed-tools "Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh issue view:*),Bash(gh search:*)"'
