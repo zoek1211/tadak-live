@@ -57,7 +57,9 @@ cat >/etc/rancher/k3s/config.yaml <<'EOF'
 disable:
   - traefik
   - servicelb
-write-kubeconfig-mode: "0600"
+# kubeconfig 는 root 와 deploy 그룹만 읽는다. deploy.sh 가 원본을 읽어 K3s 의 인증서 갱신을 따라가게 한다
+write-kubeconfig-mode: "0640"
+write-kubeconfig-group: deploy
 # 파드에 내줄 수 있는 자원(allocatable)에서 K3s 자체와 OS·Docker(Caddy) 몫을 뺀다.
 # 최대 파드 수 산정은 README "K3s 오토스케일" 절에 있다.
 kubelet-arg:
@@ -72,6 +74,7 @@ k3s --version | sed -n 1p
 
 echo "==> 4. $DEPLOY_USER 사용자 kubeconfig"
 # CI 배포(deploy.yml → deploy.sh)가 deploy 사용자로 kubectl 을 쓴다. 이 사용자는 이미 docker 그룹이라 root 와 같은 권한이다.
+# deploy.sh 는 원본(/etc/rancher/k3s/k3s.yaml, deploy 그룹 읽기)을 먼저 쓴다. 아래 사본은 원본을 못 읽을 때의 대비다
 install -d -o "$DEPLOY_USER" -g "$DEPLOY_USER" -m 700 "/home/$DEPLOY_USER/.kube"
 install -o "$DEPLOY_USER" -g "$DEPLOY_USER" -m 600 /etc/rancher/k3s/k3s.yaml "/home/$DEPLOY_USER/.kube/config"
 
