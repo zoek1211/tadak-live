@@ -1,0 +1,175 @@
+# 백엔드(네임스페이스 tadak, namespace.yaml): 공유 영상 볼륨, Deployment, Service(NodePort 30080), HPA(autoscaling/v2).
+# 이미지 자리 __TADAK_IMAGE__ 는 deploy.sh 가 커밋 SHA 태그(ghcr.io/zoek1211/tadak-live:<sha>, linux/arm64)로 바꿔 적용한다.
+# 공개 HTTPS 경로: 인터넷 → Caddy(VM 호스트 Docker, :443, Let's Encrypt) → 127.0.0.1:30080 → 이 Service → 준비된 파드.
+# 올린 영상 파일. 단일 노드라 같은 노드의 백엔드 파드들이 이 RWO 볼륨을 함께 마운트한다(local-path = 호스트 디렉터리).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: chzzk-data
+  namespace: tadak
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chzzk
+  namespace: tadak
+spec:
+  # replicas 는 HPA 가 정한다(여기에 적으면 apply 때마다 파드 수가 되돌아간다)
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # 새 파드가 준비(readiness)된 뒤에 옛 파드를 내린다. 최대 파드 수 산정에 이 1개 여유를 넣었다.
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: chzzk
+  template:
+    metadata:
+      labels:
+        app: chzzk
+    spec:
+      # preStop 대기(5초) + 서버 graceful 종료(30초 안팎)를 덮는다
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: chzzk
+          image: __TADAK_IMAGE__
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          lifecycle:
+            preStop:
+              # 엔드포인트에서 빠지고 진행 중인 요청이 끝날 시간을 준 뒤 SIGTERM 이 간다
+              exec:
+                command: ["sleep", "5"]
+          env:
+            # 클러스터 모드: 세션·라이브 상태는 Redis, 데이터는 Postgres, 영상은 공유 볼륨(docs/adr/0004)
+            - name: SPRING_PROFILES_ACTIVE
+              value: cluster
+            - name: CHZZK_DB_URL
+              value: jdbc:postgresql://postgres:5432/chzzk
+            - name: CHZZK_DB_USERNAME
+              value: chzzk
+            - name: CHZZK_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: chzzk-secrets
+                  key: db-password
+            - name: CHZZK_REDIS_HOST
+              value: redis
+            - name: CHZZK_REDIS_PORT
+              value: "6379"
+            - name: CHZZK_DATA_DIR
+              value: /data
+            # 파드 이름을 인스턴스 ID 로 써서 시그널링 중계가 파드를 구분한다
+            - name: CHZZK_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            # Caddy 가 HTTPS 를 끝내므로 세션 쿠키에 Secure 를 붙인다
+            - name: CHZZK_COOKIE_SECURE
+              value: "true"
+            # 아래 값은 deploy.sh 가 CI 비밀 값으로 채우는 Secret 에서 읽는다. 없으면 기능이 꺼진다(optional)
+            - name: TOSS_CLIENT_KEY
+              valueFrom:
+                secretKeyRef: { name: chzzk-secrets, key: TOSS_CLIENT_KEY, optional: true }
+            - name: TOSS_SECRET_KEY
+              valueFrom:
+                secretKeyRef: { name: chzzk-secrets, key: TOSS_SECRET_KEY, optional: true }
+            - name: CHZZK_TURN_URL
+              valueFrom:
+                secretKeyRef: { name: chzzk-secrets, key: CHZZK_TURN_URL, optional: true }
+            - name: CHZZK_TURN_USERNAME
+              valueFrom:
+                secretKeyRef: { name: chzzk-secrets, key: CHZZK_TURN_USERNAME, optional: true }
+            - name: CHZZK_TURN_CREDENTIAL
+              valueFrom:
+                secretKeyRef: { name: chzzk-secrets, key: CHZZK_TURN_CREDENTIAL, optional: true }
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            # HPA 의 CPU 사용률은 이 요청량 대비로 계산된다. 최대 파드 수 산정의 단위이기도 하다.
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            # 한 파드가 노드 CPU 를 다 쓰지 못하게 1코어로 묶는다. JVM 힙은 메모리 상한의 75%(Dockerfile)
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          # A1 에서 JVM 첫 시작이 느려 시작 확인을 넉넉히(최대 6분) 기다린다. 그동안 liveness 는 보지 않는다
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 72
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          # 준비된 파드만 Service 엔드포인트에 들어가 요청을 받는다
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: chzzk-data
+---
+# NodePort 는 VM 안에서만 쓴다: OCI 보안 목록과 OS 방화벽이 22/80/443 만 열어 30080 은 인터넷에서 닿지 않는다.
+apiVersion: v1
+kind: Service
+metadata:
+  name: chzzk
+  namespace: tadak
+spec:
+  type: NodePort
+  selector:
+    app: chzzk
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30080
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: chzzk
+  namespace: tadak
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: chzzk
+  # 2개: 파드 하나가 바뀌거나 죽어도 다른 하나가 요청을 받는다
+  minReplicas: 2
+  # 4개: VM 할당 가능 CPU 에서 K3s·Postgres·Redis 몫과 롤링 업데이트 여유 1개를 빼고 산정(README "최대 파드 수 산정")
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50
+  # behavior 를 적지 않아 기본값을 쓴다: 확장은 즉시, 축소는 안정화 시간 5분(300초)

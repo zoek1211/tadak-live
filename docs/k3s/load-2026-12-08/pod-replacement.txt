@@ -1,0 +1,23 @@
+-- 교체 전
+로그인 필요한 /broadcasts/new: 200 
+영상 1: 200
+댓글 보임: 1
+방송 수: 3
+pod/chzzk-7757745fdc-fn65k
+pod/chzzk-7757745fdc-nbrkd
+deployment.apps/chzzk restarted
+Waiting for deployment "chzzk" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "chzzk" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "chzzk" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "chzzk" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "chzzk" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "chzzk" rollout to finish: 1 old replicas are pending termination...
+deployment "chzzk" successfully rolled out
+pod/chzzk-745b94d45f-869x9
+pod/chzzk-745b94d45f-k5xgs
+pod/chzzk-7757745fdc-fn65k
+-- 교체 후
+로그인 필요한 /broadcasts/new: 200 
+영상 1: 200
+댓글 보임: 1
+방송 수: 3

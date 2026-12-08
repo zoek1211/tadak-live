@@ -1,0 +1,15 @@
+2026-12-08T16:01:40Z
+NAME    STATUS   ROLES           AGE   VERSION
+tadak   Ready    control-plane   19m   v1.37.3+k3s1
+NAME    REFERENCE          TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+chzzk   Deployment/chzzk   cpu: 5%/50%   2         4         4          16m
+NAME                        CPU(cores)   MEMORY(bytes)   
+chzzk-745b94d45f-869x9      7m           421Mi           
+chzzk-745b94d45f-clcj5      10m          411Mi           
+postgres-65dc96b77d-k72lm   7m           122Mi           
+redis-66c4879699-7kvpn      9m           3Mi             
+NAME                        READY   STATUS    RESTARTS   AGE
+chzzk-745b94d45f-869x9      1/1     Running   0          13m
+chzzk-745b94d45f-clcj5      1/1     Running   0          11m
+postgres-65dc96b77d-k72lm   1/1     Running   0          16m
+redis-66c4879699-7kvpn      1/1     Running   0          16m

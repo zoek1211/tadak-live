@@ -1,0 +1,41 @@
+name: Load
+
+# 공개 주소에 k6 부하를 가한다(수동 실행). HPA 확장·축소 관찰용(README "K3s 오토스케일").
+# 부하 발생기를 VM 밖(GitHub 러너)에 두어, 부하 도구가 백엔드와 같은 2코어를 나눠 쓰지 않게 한다.
+# 실행: gh workflow run load.yml -f vus=150 -f hold=5m
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "부하를 보낼 주소(HTTPS 공개 경로: Caddy → NodePort → Service)"
+        default: https://tadak.zoek.im
+      vus:
+        description: "동시 가상 사용자 수"
+        default: "150"
+      hold:
+        description: "최대 부하 유지 시간"
+        default: 5m
+
+permissions:
+  contents: read
+
+jobs:
+  k6:
+    runs-on: ubuntu-latest
+    # 한 번에 하나만 돌려 기록이 섞이지 않게 한다
+    concurrency:
+      group: load
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: k6 실행
+        env:
+          TARGET: ${{ inputs.target }}
+          VUS: ${{ inputs.vus }}
+          HOLD: ${{ inputs.hold }}
+        run: |
+          # 로컬 kind 시험(5단계)과 같은 스크립트를 쓴다. 공개 GET 경로(홈·목록·상세·댓글)로 백엔드 CPU 를 쓴다
+          docker run --rm -v "$PWD/load:/scripts:ro" \
+            -e TARGET -e VUS -e HOLD -e RAMP_UP=1m -e RAMP_DOWN=30s \
+            grafana/k6:1.2.3 run --summary-trend-stats "avg,med,p(95),max" /scripts/k6-load.js

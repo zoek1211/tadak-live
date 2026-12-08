@@ -1,6 +1,6 @@
 name: Deploy
 
-# main 에 푸시(PR 병합)하면 테스트 → ARM64 이미지(GHCR) → VM 배포. 수동 재배포는 gh workflow run deploy.yml
+# main 에 푸시(PR 병합)하면 테스트 → ARM64 이미지(GHCR) → VM 의 K3s 에 배포. 수동 재배포는 gh workflow run deploy.yml
 on:
   push:
     branches: [main]
@@ -68,7 +68,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: read
     # 배포는 한 번에 하나씩. 진행 중인 배포를 끊지 않는다
     concurrency:
       group: deploy-vm
@@ -95,19 +94,15 @@ jobs:
       - name: VM에 설정 올리기
         run: |
           SSH=(-i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes)
+          ssh "${SSH[@]}" "$VM" 'install -d -m 700 /opt/tadak/k3s'
           scp "${SSH[@]}" deploy/vm/compose.yaml deploy/vm/deploy.sh "$VM:/opt/tadak/"
           scp "${SSH[@]}" deploy/vm/Caddyfile "$VM:/opt/tadak/caddy/Caddyfile"
+          # K3s 매니페스트(네임스페이스, Postgres·Redis, 백엔드 Deployment·Service·HPA)
+          scp "${SSH[@]}" deploy/k3s/namespace.yaml deploy/k3s/data.yaml deploy/k3s/app.yaml "$VM:/opt/tadak/k3s/"
           ssh "${SSH[@]}" "$VM" 'chmod 755 /opt/tadak/deploy.sh'
 
-      - name: GHCR 로그인(VM)
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GHCR_USER: ${{ github.actor }}
-        run: |
-          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$VM" \
-            "docker login ghcr.io -u '$GHCR_USER' --password-stdin >/dev/null && echo 로그인됨"
-
-      - name: 새 이미지로 교체(실패 시 VM이 이전 이미지로 되돌림)
+      # 이미지 패키지가 공개라 K3s(containerd)가 로그인 없이 받는다
+      - name: K3s 롤아웃(실패 시 VM이 이전 리비전으로 되돌림)
         env:
           TOSS_CLIENT_KEY: ${{ secrets.TOSS_CLIENT_KEY }}
           TOSS_SECRET_KEY: ${{ secrets.TOSS_SECRET_KEY }}
@@ -115,7 +110,7 @@ jobs:
           CHZZK_TURN_USERNAME: ${{ secrets.CHZZK_TURN_USERNAME }}
           CHZZK_TURN_CREDENTIAL: ${{ secrets.CHZZK_TURN_CREDENTIAL }}
         run: |
-          # 비밀 값은 명령 줄이 아니라 표준 입력으로 넘긴다. 빈 값은 보내지 않는다(VM .env 에서 지워짐)
+          # 비밀 값은 명령 줄이 아니라 표준 입력으로 넘긴다. 빈 값은 보내지 않는다(Secret chzzk-secrets 에서 지워짐)
           secrets() {
             for key in TOSS_CLIENT_KEY TOSS_SECRET_KEY CHZZK_TURN_URL CHZZK_TURN_USERNAME CHZZK_TURN_CREDENTIAL; do
               if [ -n "${!key}" ]; then printf '%s=%s\n' "$key" "${!key}"; fi
@@ -123,10 +118,6 @@ jobs:
           }
           secrets | ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$VM" \
             "/opt/tadak/deploy.sh '$IMAGE:$GITHUB_SHA' --secrets-from-stdin"
-
-      - name: GHCR 로그아웃(VM)
-        if: always()
-        run: ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$VM" 'docker logout ghcr.io >/dev/null 2>&1 || true'
 
       - name: 외부에서 헬스 확인
         run: |
