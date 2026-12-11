@@ -33,7 +33,8 @@ Source spec: `SPEC-android-apk.md`(2026-12-11 승인) · 모듈 지도: `CAPABIL
 
 ### 2. CI 워크플로 `android.yml`과 Release
 - PR(`desktop/**` 변경): 서명 없는 빌드. `main` 푸시: `build` job(Secret 없음, `contents: read`)이 서명 없는 APK를 아티팩트로 → `release` job(`contents: write`)이 Secrets(`ANDROID_KEYSTORE_BASE64`, 비밀번호·별칭)로 `zipalign`·`apksigner` 서명 → `android-v1.0.<실행 번호>`(`--latest=false`, SHA-256 본문) → `android-latest`에 덮어쓰기. 데스크톱 Release가 여전히 latest인지 워크플로에서 확인.
-- 권한: 기본 `contents: read`, `release` job만 `contents: write`. 서명·Release 단계는 `main` 푸시에서만. 키스토어 정리 단계는 `if: always()`. Release 실행은 `concurrency` 그룹으로 하나씩. `release` job은 `android-latest` 본문의 `versionCode`보다 클 때만 진행(옛 빌드가 덮지 않게). 의존성 설치는 `pnpm install --frozen-lockfile`·`cargo --locked`. 마지막 단계에서 `gh api repos/{owner}/{repo}/releases/latest`의 태그가 `desktop-`으로 시작하는지 확인하고 아니면 실패시킨다(스펙 성공 기준 3). 이 확인은 깨진 것을 빨리 알리는 사후 검사이고, 되돌리는 명령은 README에 적는다. `versionCode`는 실행 번호로 직접 주고 `aapt dump badging`으로 확인(스펙 4·8).
+- 권한: 기본 `contents: read`, `release` job만 `contents: write`. 서명·Release 단계는 `main` 푸시에서만. 키스토어 정리 단계는 `if: always()`. Release 실행은 `concurrency` 그룹으로 하나씩. `release` job은 `android-latest` 본문의 `versionCode`보다 클 때만 진행(옛 빌드가 덮지 않게). `android-latest`가 아직 없거나 본문에 값이 없으면(첫 실행) 진행.
+- 서명 키를 다루는 워크플로라 `ready-for-agent`여도 **사용자가 PR을 직접 리뷰한 뒤 병합**한다. 볼 곳: `permissions`, `main` 조건, `pull_request_target` 미사용, `release` job이 받는 아티팩트 이름·경로. 의존성 설치는 `pnpm install --frozen-lockfile`·`cargo --locked`. 마지막 단계에서 `gh api repos/{owner}/{repo}/releases/latest`의 태그가 `desktop-`으로 시작하는지 확인하고 아니면 실패시킨다(스펙 성공 기준 3). 이 확인은 깨진 것을 빨리 알리는 사후 검사이고, 되돌리는 명령은 README에 적는다. `versionCode`는 실행 번호로 직접 주고 `aapt dump badging`으로 확인(스펙 4·8).
 - Secrets 등록은 사용자가 직접(값을 채팅에 붙여 넣지 않음).
 - Files: `.github/workflows/android.yml`
 
