@@ -46,8 +46,8 @@ Source spec: `SPEC-ugc-moderation.md`(2026-12-11 승인) · 모듈 지도: `CAPA
 - Files: `moderation/ModerationProperties.java`, `moderation/AdminReportController.java`, `templates/moderation/admin-reports.html`, 각 도메인 서비스의 운영자 삭제 메서드, `templates/fragments/layout.html`, 테스트
 
 ### 4. 이용 정지
-- 테스트 먼저: 운영자가 정지하면 그 회원은 로그인 실패, 남은 세션 끊김, 정지 안 된 회원은 그대로.
-- Files: `member/Member.java`(`suspendedAt`), `member/MemberDetailsService.java`, `member/DeletedMemberFilter.java`(정지도 확인), `moderation/AdminReportController.java`, 테스트
+- 테스트 먼저: 운영자가 정지하면 그 회원은 로그인 실패, 남은 세션 끊김, 방송 중이던 라이브는 기존 종료 경로로 끝남(시청자 종료 알림), 정지 안 된 회원은 그대로.
+- Files: `member/Member.java`(`suspendedAt`), `member/MemberDetailsService.java`, `member/DeletedMemberFilter.java`(정지도 확인), `report/AdminReportController.java`, `live/LiveBroadcastService.java`(종료 경로 재사용), 테스트
 
 ### 5. 회원 차단
 - 테스트 먼저: 차단하면 차단한 사람 화면에서 그 회원의 댓글·웹 목록 방송이 안 보임, 다른 사람 화면엔 보임, 차단당한 회원은 차단한 사람의 방송에 댓글 못 씀, `/account`에서 해제하면 다시 보임.

@@ -38,13 +38,13 @@ Source spec: `SPEC-account-deletion.md`(2026-12-11 승인) · 모듈 지도: `CA
 
 ### 2. 탈퇴 기본 흐름
 
-- 테스트 먼저: 비밀번호가 틀리면 400·오류 문구·변화 없음 / 성공하면 로그아웃, 옛 아이디로 로그인 실패, 같은 아이디로 새로 가입 성공, 내가 쓴 댓글 없음, 내가 보낸 후원은 "탈퇴한 회원"·메시지 없이 남고 합계 그대로 / 중간 실패 시 변화 없음.
+- 테스트 먼저: 비밀번호가 틀리면 400·오류 문구·변화 없음 / 성공하면 로그아웃, 옛 아이디로 로그인 실패, 같은 아이디로 새로 가입 성공, 내가 쓴 댓글 없음, 내가 보낸 후원은 "탈퇴한 회원"·메시지 없이 남고 합계 그대로 / 익명화 아이디에 회원 번호가 들어가지 않음(`deleted-` + 무작위) / 승인 직후 주문이 실패로 닫혀 있으면 리다이렉트 경로가 이 주문의 결제를 취소함(스펙 가정 8) / 중간 실패 시 변화 없음.
 - 함께: ADR 0005(익명화 결정), GLOSSARY "탈퇴"·"탈퇴한 회원", "후원"·"후원자" 정의 보충. 결정 문서를 코드와 같은 PR에 둔다.
 - Files: `member/Member.java`, `member/AccountDeletionService.java`, `member/AccountController.java`, `templates/member/account-delete.html`, `comment/CommentService.java`, 후원 서비스, `AccountDeletionWebTest.java`, `docs/adr/0005-anonymize-member-on-deletion.md`, `GLOSSARY.md`
 
 ### 3. 내 방송 정리
 
-- 테스트 먼저: 탈퇴하면 내 녹화방송·라이브 방송이 없고 영상 파일도 지워짐, 그 방송에 남이 쓴 댓글도 지워짐, 방송 중이던 라이브는 종료된 뒤 삭제됨(시청자 종료 알림).
+- 테스트 먼저: 탈퇴하면 내 녹화방송·라이브 방송이 없고 영상 파일도 지워짐, 그 방송에 남이 쓴 댓글도 지워짐, 방송 중이던 라이브는 종료된 뒤 삭제됨(시청자 종료 알림) / 탈퇴가 롤백되면 종료 알림이 나가지 않음(알림은 커밋 뒤, 스펙 가정 7).
 - 구현 첫 단계: 녹화방송 삭제의 파일 삭제 시점 확인(Architecture Decisions).
 - Files: `AccountDeletionService.java`, `live/LiveBroadcastService.java`, `broadcast/RecordedBroadcastService.java`, `AccountDeletionWebTest.java`
 
