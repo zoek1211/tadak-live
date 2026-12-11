@@ -1,8 +1,8 @@
 # Implementation Plan: ugc-moderation
 
-Source spec: `SPEC-ugc-moderation.md`(2026-12-12 승인) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`
+Source spec: `SPEC-ugc-moderation.md`(2026-12-11 승인) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`
 
-**상태: 계획(2026-12-12).** 작업은 GitHub Issues에서 관리한다. 부모 이슈 #77 아래 하위 이슈이고, 순서는 차단(blocked-by) 관계로 걸려 있다. 작업 내용·완료 조건은 각 이슈가 기준이다.
+**상태: 계획(2026-12-11).** 작업은 GitHub Issues에서 관리한다. 부모 이슈 #77 아래 하위 이슈이고, 순서는 차단(blocked-by) 관계로 걸려 있다. 작업 내용·완료 조건은 각 이슈가 기준이다.
 
 ## Overview
 
@@ -10,8 +10,9 @@ Source spec: `SPEC-ugc-moderation.md`(2026-12-12 승인) · 모듈 지도: `CAPA
 
 ## Architecture Decisions
 
-- **새 패키지 `moderation`.** 신고(`Report`)·차단(`MemberBlock`)·금지어(`BannedWords`)·운영자 설정(`ModerationProperties`)을 둔다. 다른 도메인 데이터는 그 도메인 서비스로만 지우고, 운영자 권한 삭제 메서드를 각 서비스에 더한다.
-- **운영자 검사는 `ModerationProperties.isAdmin(loginId)` 한 곳.** 설정 `chzzk.moderation.admin-login-ids`(GitHub Secrets → 배포 환경 변수).
+- **패키지 두 층(의존은 한 방향).** `moderation`(아래 층: 금지어 `BannedWords`, 차단 `MemberBlock`)은 다른 도메인을 모른다. `report`(위 층: 신고 `Report`, 운영자 처리, `ModerationProperties`)가 도메인 서비스와 `moderation`을 부른다. 운영자 삭제는 각 도메인 서비스의 운영자 메서드로, 방송 → 댓글은 지금처럼 이벤트로.
+- **운영자 검사는 `ModerationProperties.isAdmin(memberId)` 한 곳.** 설정 `chzzk.moderation.admin-member-ids`(**회원 번호**, GitHub Secrets → 배포 환경 변수). 로그인 아이디로 판정하면 탈퇴·미가입 아이디를 가로챌 수 있다.
+- **회원 DB id를 화면에 내보내지 않는다.** 회원 신고·차단은 댓글·방송 번호로 받고 서버가 작성자·소유자를 찾는다. 차단 해제는 차단 행 번호로.
 - **이용 정지는 `account-deletion` #69의 필터를 넓힌다.** 필터가 `deletedAt`과 함께 `suspendedAt`도 본다. 로그인 거부는 `MemberDetailsService`에서.
 - **차단은 보는 사람 기준 거르기.** `CommentService.list`와 웹 목록이 `BlockService.blockedBy(viewerId)`로 거른다. 데이터는 지우지 않는다.
 - **이용약관은 `legal` 패키지의 `LegalController`에 `GET /terms`를 더한다**(처리방침·지원과 같은 곳).

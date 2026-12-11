@@ -1,6 +1,6 @@
 # Spec: android-apk — V1
 
-Status: approved(2026-12-12) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("Android는 서명한 APK를 다운로드 페이지에서 배포") · 앞 모듈: `mobile-app` #53 · 목표: 12/19
+Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("Android는 서명한 APK를 다운로드 페이지에서 배포") · 앞 모듈: `mobile-app` #53 · 목표: 12/19
 
 ## Objective
 
@@ -21,7 +21,7 @@ Status: approved(2026-12-12) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
    - Tauri가 만든 `gen/android/app/build.gradle.kts`에 서명 설정을 더한다. 로컬에서는 git에 넣지 않는 `keystore.properties`에서, CI에서는 환경변수에서 읽는다.
 4. **버전.** `1.0.<워크플로 실행 번호>`. Android의 `versionCode`는 Tauri가 버전에서 만든다. 실행 번호가 늘 커지므로 업데이트 설치가 된다.
 5. **Releases와 "latest" 문제.** 데스크톱 워크플로는 Release를 `--latest`로 만들고, 다운로드 페이지가 `releases/latest/download/<파일>`로 데스크톱 파일을 가리킨다. Android Release가 "latest"가 되면 **데스크톱 다운로드 링크가 깨진다.** 그래서:
-   - 버전별 Release `android-v1.0.N`은 `--latest=false`로 만든다(기록용).
+   - 버전별 Release `android-v1.0.N`은 `--latest=false`로 만든다(기록용). **`android-latest` Release를 처음 만들 때도 `--latest=false`를 준다.** 빠뜨리면 그 순간 데스크톱 링크가 깨진다.
    - 고정 주소용으로 **움직이는 Release `android-latest`** 하나를 두고, 빌드마다 같은 이름의 APK를 덮어쓴다(`gh release upload --clobber`). 다운로드 주소는 `…/releases/download/android-latest/Tadak-Live-android-arm64.apk`로 고정된다.
    - Release 본문에 APK의 SHA-256을 적는다(받은 파일이 맞는지 확인용).
 6. **다운로드 페이지.** `/download`에 Android 카드를 더한다: Android 7.0 이상(Tauri 기본 최소 SDK, 구현 때 확인), arm64, 파일 크기, "받기" 버튼. 설치 안내:
@@ -30,7 +30,7 @@ Status: approved(2026-12-12) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
    - 왜 경고가 뜨나: Play 스토어가 아닌 곳에서 받는 앱이라서. 파일은 이 저장소 GitHub Actions가 공개 소스로 빌드한 것(데스크톱과 같은 설명)
    - 새 버전은 같은 링크에서 다시 받아 설치하면 업데이트된다(자동 업데이트 없음)
    - 링크 주소는 설정 값(`chzzk.mobile.android-url`)으로 둔다. "휴대폰에서는" 절의 "앱이 따로 없습니다" 문장은 `ios-release`의 iPhone 안내와 함께 고친다.
-7. **PR에서는 빌드만 확인한다.** `desktop/**`를 바꾸는 PR에서 서명 없는 APK 빌드가 되는지 확인한다(Secret이 필요 없게). 시간이 오래 걸리면 PR 확인은 Deferred로 미룬다.
+7. **PR에서는 빌드만 확인한다.** `desktop/**`를 바꾸는 PR에서 서명 없는 APK 빌드가 되는지 확인한다(Secret이 필요 없게). 트리거는 `pull_request`만 쓰고 **`pull_request_target`은 쓰지 않는다.** `pull_request_target`은 포크 PR의 코드를 Secret이 있는 환경에서 돌릴 수 있어 서명 키가 새어 나갈 수 있다. 시간이 오래 걸리면 PR 확인은 Deferred로 미룬다.
 
 ## Tech Stack
 
@@ -106,7 +106,7 @@ README.md                                     → Android 배포 방식, 키 백
 | Play 프로텍트가 설치를 막음 | 중 | 설치 안내에 "그래도 설치" 단계 |
 | Android 실기기가 없어 실제 폰 동작을 못 봄 | 중 | arm64 에뮬레이터 이미지로 확인(Apple Silicon Mac에서 빠름), 가능하면 지인 폰 |
 
-## Decisions (2026-12-12 승인)
+## Decisions (2026-12-11 승인)
 
 1. **CI 빌드**(늦어지면 1.0만 수동).
 2. **arm64 APK 하나.**
@@ -115,4 +115,4 @@ README.md                                     → Android 배포 방식, 키 백
 
 ## Open Questions
 
-없음. 결정은 2026-12-12 모두 승인.
+없음. 결정은 2026-12-11 모두 승인.

@@ -1,8 +1,8 @@
 # Implementation Plan: account-deletion
 
-Source spec: `SPEC-account-deletion.md`(2026-12-12 승인) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`
+Source spec: `SPEC-account-deletion.md`(2026-12-11 승인) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`
 
-**상태: 계획(2026-12-12).** 작업은 GitHub Issues에서 관리한다. 부모 이슈 #65 아래 하위 이슈이고, 순서는 차단(blocked-by) 관계로 걸려 있다. 작업 내용·완료 조건은 각 이슈가 기준이다.
+**상태: 계획(2026-12-11).** 작업은 GitHub Issues에서 관리한다. 부모 이슈 #65 아래 하위 이슈이고, 순서는 차단(blocked-by) 관계로 걸려 있다. 작업 내용·완료 조건은 각 이슈가 기준이다.
 
 ## Overview
 
@@ -13,7 +13,9 @@ Source spec: `SPEC-account-deletion.md`(2026-12-12 승인) · 모듈 지도: `CA
 - **회원 익명화(ADR 0005).** `Member`에 `deletedAt`과 `anonymize()`를 둔다. 아이디 `deleted-<id>`, 닉네임 `탈퇴한 회원`, BCrypt 형식이 아닌 비밀번호 해시. 후원 기록의 외래 키는 그대로 둔다.
 - **`AccountDeletionService`가 순서를 갖고, 실제 삭제는 각 도메인 서비스가 한다.** 회원 패키지가 다른 도메인의 리포지토리를 직접 부르지 않는다. 그래서 각 도메인 서비스에 "회원의 것을 모두" 처리하는 메서드를 더한다(`CommentService.deleteAllByAuthor`, 후원 메시지 지우기, 방송 정리).
 - **한 트랜잭션, 파일 삭제는 커밋 뒤.** 3번 작업에서 `RecordedBroadcastService.delete`의 파일 삭제 시점을 확인하고, 커밋 전이면 `@TransactionalEventListener(phase = AFTER_COMMIT)` 등으로 옮긴다.
-- **다른 세션 끊기는 필터(`DeletedMemberFilter`).** 로그인된 요청마다 회원의 `deletedAt`을 확인한다. 단독·클러스터 모드에서 같은 구현이다.
+- **다른 세션 끊기는 필터(`DeletedMemberFilter`).** 로그인된 요청마다 회원의 `deletedAt`을 확인한다(정적 리소스 제외). 단독·클러스터 모드에서 같은 구현이다.
+- **탈퇴 기능은 설정 `chzzk.account.deletion-enabled`(기본 꺼짐)로 숨겨 두고 #70에서 켠다.** 작업마다 병합하면 바로 배포되므로, 방송 정리·세션 끊기가 들어가기 전의 중간 상태가 공개되지 않게 한다.
+- **승인 전 후원 주문은 FAILED("회원 탈퇴")로 닫는다.** 서버는 PENDING만 확정하므로 이후 웹훅이 와도 확정되지 않는다.
 
 ## Task List
 

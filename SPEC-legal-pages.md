@@ -1,6 +1,6 @@
 # Spec: legal-pages — V1
 
-Status: approved(2026-12-12) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("심사 요건: 개인정보처리방침") · 목표: 12/15 공개 서버 배포
+Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("심사 요건: 개인정보처리방침") · 목표: 12/15 공개 서버 배포
 
 ## Objective
 
@@ -13,7 +13,7 @@ Status: approved(2026-12-12) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
 ## 가정
 
 1. **백엔드 안 Thymeleaf 페이지.** `download-page`처럼 기존 `fragments/layout`을 쓰는 템플릿이다. 비로그인 공개다(보안 설정은 이미 `anyRequest().permitAll()`). 새 패키지 `legal`에 `LegalController` 하나를 둔다.
-2. **처리방침 내용은 지금 코드가 실제로 저장하는 것만 적는다.** 2026-12-12 코드 확인 기준이다.
+2. **처리방침 내용은 지금 코드가 실제로 저장하는 것만 적는다.** 2026-12-11 코드 확인 기준이다.
 
    | 항목 | 저장하는 것 | 근거 |
    |---|---|---|
@@ -23,7 +23,7 @@ Status: approved(2026-12-12) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
    | 댓글 | 본문, 작성 시각, 작성자 | `Comment` |
    | 후원 | 주문 번호, 결제 키, 금액, 메시지, 상태·실패 사유, 후원한 회원, 받은 회원, 주문·승인 시각 | `DonationOrder` |
    | 로그인 상태 | 세션 쿠키(`JSESSIONID`), CSRF 쿠키(`XSRF-TOKEN`). 세션은 Redis에 저장 | `SecurityConfig`, `application-cluster.properties` |
-   | 접속 기록 | 리버스 프록시(Caddy)와 앱이 요청별 접속 로그를 따로 남기지 않는다 | `deploy/vm/Caddyfile`(log 지시어 없음) |
+   | 접속 기록 | 요청별 접속 로그(access log)를 따로 설정하지 않는다. Caddy·앱의 실행 로그(오류 등)는 남을 수 있다 | `deploy/vm/Caddyfile`(`log` 지시어 없음) |
 
    **구현 전에 다시 확인한다.** 처리방침은 사실과 달라지면 그 자체가 문제가 된다. 그래서 구현 이슈에서 위 표를 코드와 한 번 더 대조한다.
 3. **처리 위탁과 국외 이전을 밝힌다.**
@@ -31,10 +31,13 @@ Status: approved(2026-12-12) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
    - **토스페이먼츠(결제):** 후원 결제 처리. 지금은 **테스트 결제**라 실제 결제 수단 정보가 오가지 않는다는 점도 적는다.
    - Cloudflare는 DNS만 쓰고 트래픽을 거치지 않으므로(프록시 끔) 위탁 대상이 아니다.
 4. **보유 기간.**
-   - 회원 정보·댓글·방송: 탈퇴하면 바로 지운다. 지우는 범위는 `account-deletion` 스펙이 기준이고, 이 페이지는 그 결과를 적는다.
+   - 탈퇴하면 바로 처리한다. 범위는 `account-deletion` 스펙이 기준이고, 처리방침은 그 결과를 **있는 그대로** 적는다.
+     - 지움: 아이디·닉네임·비밀번호 해시(덮어씀), 내 방송(영상 파일 포함)·댓글, 내가 보낸 후원 메시지
+     - **익명화해 남김:** 회원 행(회원 번호·가입 시각만 남고 누구인지 알 수 없음). 후원 기록과의 연결 때문이다
+     - 남김: 후원 기록(주문 번호, 결제 키, 금액, 상태·실패 사유, 시각). 받은·보낸 회원은 "탈퇴한 회원"으로 표시
    - 후원 기록: 결제 기록이라 탈퇴 뒤에도 남긴다. 다만 회원을 알아볼 수 없게 처리한다(`account-deletion`). 전자상거래법의 대금결제 기록 보존 기간(5년)을 근거로 적는다.
    - **법률 자문을 받은 문서가 아니다.** 포트폴리오 서비스 기준으로 사실을 정확히 적는 데 집중한다. 페이지에도 시행일을 적는다.
-5. **연락처.** 개인정보 보호책임자와 문의처에 이메일이 필요하다. 개인 메일 주소를 공개하지 않도록 **Cloudflare Email Routing으로 `support@zoek.im`을 만들어 개인 메일로 전달**하는 방식을 권한다. 무료이고, 이미 `zoek.im` DNS가 Cloudflare에 있다. 주소는 설정 값 `chzzk.legal.contact-email`(환경변수 `CHZZK_LEGAL_CONTACT_EMAIL`)로 넣고, 템플릿에 직접 쓰지 않는다. **2026-12-12 확정: `support@zoek.im`.**
+5. **연락처.** 개인정보 보호책임자와 문의처에 이메일이 필요하다. 개인 메일 주소를 공개하지 않도록 **Cloudflare Email Routing으로 `support@zoek.im`을 만들어 개인 메일로 전달**하는 방식을 권한다. 무료이고, 이미 `zoek.im` DNS가 Cloudflare에 있다. 주소는 설정 값 `chzzk.legal.contact-email`(환경변수 `CHZZK_LEGAL_CONTACT_EMAIL`)로 넣고, 템플릿에 직접 쓰지 않는다. **2026-12-11 확정: `support@zoek.im`.**
 6. **지원 페이지 내용:** 서비스 한 줄 소개, 문의 이메일, 자주 묻는 것 세 가지(신고 방법 → `ugc-moderation` 화면, 회원 탈퇴 방법 → `account-deletion` 화면, 앱 설치 → `/download`), 처리방침 링크. 신고·탈퇴 화면이 아직 없으면 그 모듈이 배포될 때 링크를 켠다(링크 주소는 지금 정해 둔다: `/account`, 신고는 각 방송·댓글 화면의 "신고").
 7. **바닥글.** `fragments/layout`에 바닥글을 새로 만들고 "개인정보처리방침 · 지원" 링크를 둔다. 앱에서 연 웹 화면에도 보인다. 회원가입 화면에는 가입 버튼 위에 "가입하면 개인정보처리방침에 따라 정보를 처리합니다" 문장과 링크를 둔다. 별도 동의 체크박스는 두지 않는다(계약 이행에 필요한 최소 정보만 받기 때문).
 8. **새 의존성·DB 변경 없음.**
@@ -131,5 +134,5 @@ class LegalController {
 
 ## Open Questions
 
-1. ~~공개할 연락 이메일~~ → 2026-12-12 확정: `support@zoek.im`(Cloudflare Email Routing으로 개인 메일에 전달, 사용자가 설정). 받기 전용이라 답장은 개인 메일에서 나간다.
+1. ~~공개할 연락 이메일~~ → 2026-12-11 확정: `support@zoek.im`(Cloudflare Email Routing으로 개인 메일에 전달, 사용자가 설정). 받기 전용이라 답장은 개인 메일에서 나간다.
 2. **시행일:** 배포일(12/15 목표)로 한다.

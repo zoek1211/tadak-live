@@ -1,6 +1,6 @@
 # Spec: ios-release — V1
 
-Status: approved(2026-12-12) · 모듈 지도: `CAPABILITY-MAP-mobile.md`(iOS 단계 표) · 의도: `docs/intent/mobile-release.md` · 앞 모듈: `mobile-app` #53, `legal-pages` #61, `account-deletion` #65, `ugc-moderation`
+Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md`(iOS 단계 표) · 의도: `docs/intent/mobile-release.md` · 앞 모듈: `mobile-app` #53, `legal-pages` #61, `account-deletion` #65, `ugc-moderation`
 
 ## Objective
 
@@ -138,7 +138,7 @@ README.md
 | 개인정보 매니페스트·SDK 요건 경고 | 중 | 첫 업로드 뒤 메일 확인, `gen/apple`에 추가 |
 | 심사 기간에 라이브가 없어 라이브 기능을 못 봄 | 낮 | 심사 메모에 안내, 녹화방송으로 확인 |
 
-## Decisions (2026-12-12 승인)
+## Decisions (2026-12-11 승인)
 
 1. **1.0은 수동 빌드·업로드**, CI는 나중.
 2. **판매 국가 대한민국, 무료, 카테고리 엔터테인먼트.**
