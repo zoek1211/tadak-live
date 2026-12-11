@@ -10,7 +10,7 @@ Source spec: `SPEC-ugc-moderation.md`(2026-12-11 승인) · 모듈 지도: `CAPA
 
 ## Architecture Decisions
 
-- **패키지 두 층(의존은 한 방향).** `moderation`(아래 층: 금지어 `BannedWords`, 차단 `MemberBlock`)은 다른 도메인을 모른다. `report`(위 층: 신고 `Report`, 운영자 처리, `ModerationProperties`)가 도메인 서비스와 `moderation`을 부른다. 운영자 삭제는 각 도메인 서비스의 운영자 메서드로, 방송 → 댓글은 지금처럼 이벤트로.
+- **패키지 두 층(의존은 한 방향).** `moderation`(아래 층: 금지어 `BannedWords`, 차단 저장 `MemberBlock`·`BlockService`)은 어떤 도메인도 import하지 않는다(`member` 포함, 회원은 `Long` 번호로만). `report`(위 층: 신고 `Report`, 운영자 처리, `ModerationProperties`)가 도메인 서비스와 `moderation`을 부른다. 운영자 삭제는 각 도메인 서비스의 운영자 메서드로, 방송 → 댓글은 지금처럼 이벤트로.
 - **운영자 검사는 `ModerationProperties.isAdmin(memberId)` 한 곳.** 설정 `chzzk.moderation.admin-member-ids`(**회원 번호**, GitHub Secrets → 배포 환경 변수). 로그인 아이디로 판정하면 탈퇴·미가입 아이디를 가로챌 수 있다.
 - **회원 DB id를 화면에 내보내지 않는다.** 회원 신고·차단은 댓글·방송 번호로 받고 서버가 작성자·소유자를 찾는다. 차단 해제는 차단 행 번호로.
 - **이용 정지는 `account-deletion` #69의 필터를 넓힌다.** 필터가 `deletedAt`과 함께 `suspendedAt`도 본다. 로그인 거부는 `MemberDetailsService`에서.
@@ -39,11 +39,11 @@ Source spec: `SPEC-ugc-moderation.md`(2026-12-11 승인) · 모듈 지도: `CAPA
 
 ### 2. 신고
 - 테스트 먼저: 비로그인 → 로그인 화면, 댓글·녹화방송·라이브·회원 신고 성공, 같은 대상 두 번 → 안내, 자기 콘텐츠 신고 불가.
-- Files: `moderation/Report.java`·`ReportRepository.java`·`ReportService.java`·`ReportController.java`, `templates/moderation/report-new.html`, `templates/fragments/comments.html`, 녹화방송 상세·라이브 시청 템플릿(신고 버튼), `ModerationWebTest.java`
+- Files: `report/Report.java`·`ReportRepository.java`·`ReportService.java`·`ReportController.java`, `templates/moderation/report-new.html`, `templates/fragments/comments.html`, 녹화방송 상세·라이브 시청 템플릿(신고 버튼), `ModerationWebTest.java`
 
 ### 3. 운영자 신고 처리 화면
 - 테스트 먼저: 비로그인 → 로그인 화면 302, 운영자 아님 → 403, 운영자는 처리 안 된 신고 목록·같은 대상 신고 수, 콘텐츠 삭제(댓글·녹화방송·라이브 종료 후 삭제), 문제 없음, 같은 대상 신고 함께 닫힘, 이미 지워진 대상은 "이미 삭제됨", 운영자 머리글에 신고 수.
-- Files: `moderation/ModerationProperties.java`, `moderation/AdminReportController.java`, `templates/moderation/admin-reports.html`, 각 도메인 서비스의 운영자 삭제 메서드, `templates/fragments/layout.html`, 테스트
+- Files: `report/ModerationProperties.java`, `report/AdminReportController.java`, `templates/moderation/admin-reports.html`, 각 도메인 서비스의 운영자 삭제 메서드, `templates/fragments/layout.html`, 테스트
 
 ### 4. 이용 정지
 - 테스트 먼저: 운영자가 정지하면 그 회원은 로그인 실패, 남은 세션 끊김, 방송 중이던 라이브는 기존 종료 경로로 끝남(시청자 종료 알림), 정지 안 된 회원은 그대로.
@@ -51,14 +51,14 @@ Source spec: `SPEC-ugc-moderation.md`(2026-12-11 승인) · 모듈 지도: `CAPA
 
 ### 5. 회원 차단
 - 테스트 먼저: 차단하면 차단한 사람 화면에서 그 회원의 댓글·웹 목록 방송이 안 보임, 다른 사람 화면엔 보임, 차단당한 회원은 차단한 사람의 방송에 댓글 못 씀, `/account`에서 해제하면 다시 보임.
-- Files: `moderation/MemberBlock.java`·`MemberBlockRepository.java`·`BlockService.java`·`BlockController.java`, `comment/CommentService.java`, 웹 목록 컨트롤러, `templates/fragments/comments.html`, `templates/member/account.html`, 테스트
+- Files: `moderation/MemberBlock.java`·`MemberBlockRepository.java`·`BlockService.java`, `report/BlockController.java`, `comment/CommentService.java`, 웹 목록 컨트롤러, `templates/fragments/comments.html`, `templates/member/account.html`, 테스트
 
 ### 6. 금지어 필터
 - 테스트 먼저: 댓글·녹화방송 제목·라이브 제목·닉네임에 목록 단어(대소문자·공백 섞어도) → 저장 안 됨, 어느 단어인지 보여 주지 않는 안내.
 - Files: `moderation/BannedWords.java`, `resources/moderation/banned-words.txt`, 댓글·방송·회원가입 서비스, 테스트
 
 ### 7. 마무리
-- 처리방침에 신고·차단·정지 항목, `MemberDeleting` 리스너(`moderation`·`report`)로 탈퇴한 회원의 신고·차단 정리와 탈퇴한 회원 대상 신고 닫기(`member`는 두 패키지를 모름), 지원 페이지·처리방침에 정지 회원의 탈퇴 요청 방법, GLOSSARY(신고·차단·이용 정지·운영자), README(운영자 설정·신고 처리 방법), 배포 설정에 `CHZZK_ADMIN_MEMBER_IDS`(GitHub Secrets).
+- 처리방침에 신고·차단·정지 항목, `report`의 `MemberDeleting` 리스너(차단은 `moderation`의 `BlockService`로)로 탈퇴한 회원의 신고·차단 정리와 탈퇴한 회원 대상 신고 닫기(`member`는 두 패키지를 모름), 지원 페이지·처리방침에 정지 회원의 탈퇴 요청 방법, GLOSSARY(신고·차단·이용 정지·운영자), README(운영자 설정·신고 처리 방법), 배포 설정에 `CHZZK_ADMIN_MEMBER_IDS`(GitHub Secrets).
 - 병합·배포 뒤 공개 서버에서 테스트 계정 두 개로 확인.
 - Files: `templates/legal/privacy.html`, `member/AccountDeletionService.java`, `GLOSSARY.md`, `README.md`, 배포 설정(`deploy/`·`k8s/` 중 환경 변수 넣는 곳), 테스트
 

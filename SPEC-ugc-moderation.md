@@ -42,7 +42,7 @@ Apple 1.2가 요구하는 것과 이 모듈의 대응:
    - 운영자가 로그인하면 머리글에 처리 안 된 신고 수가 보인다.
 8. **알림은 만들지 않는다.** 서버에서 메일을 보내는 수단이 없다. **외부 약속은 "24시간 안 확인" 하나만 쓴다**(약관·심사 메모). 내부 확인 주기는 여기서만 정한다: 평소 하루 한 번, 심사 기간(12/18~12/28)에는 하루 두 번 `/admin/reports`를 연다(Risks).
 9. **처리방침 갱신.** 신고·차단은 새로 저장하는 개인정보다. `legal-pages`가 12/15에 먼저 배포되므로, 이 모듈이 처리방침 표에 "신고(신고한 회원·대상·사유·설명·시각)", "차단(차단한·차단된 회원·시각)", "이용 정지 시각"을 더한다.
-10. **탈퇴와의 관계.** 탈퇴한 회원이 한 신고·차단은 지운다(탈퇴한 회원의 것). 탈퇴한 회원을 대상으로 한 신고는 "이미 삭제됨"으로 닫는다. `member`가 `moderation`·`report`를 부르면 순환이 생기므로, 두 패키지가 `account-deletion`의 `MemberDeleting` 이벤트를 받아(동기 리스너, 같은 트랜잭션) 정리한다. `member`는 `moderation`·`report`를 모른다. 정지 확인(`suspendedAt`)과 가입 시 약관 확인은 `member` 자기 데이터라 순환이 없다.
+10. **탈퇴와의 관계.** 탈퇴한 회원이 한 신고·차단은 지운다(탈퇴한 회원의 것). 탈퇴한 회원을 대상으로 한 신고는 "이미 삭제됨"으로 닫는다. `member`가 `moderation`·`report`를 부르면 순환이 생기므로, `report`가 `account-deletion`의 `MemberDeleting` 이벤트를 받아(동기 리스너, 같은 트랜잭션) 신고를 정리하고 `moderation`의 `BlockService`로 차단도 지운다. `moderation`은 이벤트 타입(`member` 패키지)도 import하지 않는다. `member`는 `moderation`(금지어)만 알고 `report`는 모른다. 정지 확인(`suspendedAt`)과 가입 시 약관 확인은 `member` 자기 데이터라 순환이 없다.
 
 ## Tech Stack
 
@@ -59,11 +59,13 @@ CHZZK_ADMIN_MEMBER_IDS=1 ./gradlew bootRun        # http://localhost:8080/admin/
 ## Project Structure
 
 ```
-src/main/java/kr/devcourse/chzzk/moderation/   → 아래 층(다른 도메인을 모름. member만 앎)
-  MemberBlock.java, MemberBlockRepository.java, BlockService.java, BlockController.java → 차단
+src/main/java/kr/devcourse/chzzk/moderation/   → 아래 층(어떤 도메인도 import하지 않음. member도 모름)
+  MemberBlock.java, MemberBlockRepository.java, BlockService.java → 차단 저장·조회(회원은 Long 번호로만 들고 Member 타입을 import하지 않음)
   BannedWords.java                     → 금지어 목록 읽기·검사
 src/main/java/kr/devcourse/chzzk/report/       → 위 층(comment·broadcast·live·member·moderation을 앎)
   Report.java, ReportRepository.java, ReportService.java, ReportController.java   → 신고
+  BlockController.java                 → 차단·해제 화면(댓글·방송 번호를 회원 번호로 바꾸는 일은 이 층이 함)
+  MemberDeletingListener.java          → 탈퇴 시 신고·차단 정리(moderation의 BlockService를 부름)
   ModerationProperties.java            → chzzk.moderation.admin-member-ids
   AdminReportController.java           → /admin/reports, 처리 행동
 src/main/java/kr/devcourse/chzzk/member/…   → suspendedAt, 로그인 거부, 가입 시 약관 동의 확인, 필터가 정지도 확인
@@ -99,8 +101,9 @@ public class BlockService {
 ```
 
 - **의존은 한 방향(CODING_STANDARDS "모듈 경계").** 패키지를 둘로 나눈다.
-  - `moderation`(아래 층): 금지어·차단. `comment`·`broadcast`·`live`·`member`가 이 층을 부른다. 이 층은 그 도메인들을 모른다.
-  - `report`(위 층): 신고·운영자 처리·이용 정지. 이 층이 `comment`·`broadcast`·`live`·`member`·`moderation`을 부른다. 아래 층과 도메인들은 `report`를 모른다.
+  - `moderation`(아래 층): 금지어 검사와 차단 저장·조회. `comment`·`broadcast`·`live`·`member`가 이 층을 부른다(닉네임·댓글 금지어 검사, "내가 차단한 회원 번호" 조회). **이 층은 어떤 도메인도 import하지 않는다.** `member`도 모른다: `member → moderation`(가입 시 금지어)이 있으므로 `moderation → member`가 생기면 순환이다. 그래서 `MemberBlock`은 회원을 `Long` 번호로만 들고, 현재 회원 확인(`MemberPrincipal`)이나 댓글·방송 번호 → 회원 번호 변환이 필요한 차단 화면은 위 층에 둔다.
+  - `report`(위 층): 신고·운영자 처리·이용 정지·차단 화면·탈퇴 정리 리스너. 이 층이 `comment`·`broadcast`·`live`·`member`·`moderation`을 부른다. 아래 층과 도메인들은 `report`를 모른다.
+  - 결과 방향: `comment`·`broadcast`·`live`·`member` → `moderation`, `report` → 모두. 순환 없음.
 - 운영자 삭제는 각 도메인 서비스의 "운영자 삭제" 메서드를 부른다. 방송 삭제 → 댓글 삭제는 지금처럼 이벤트(`RecordedBroadcastDeleted`, `LiveDeleted`)로 흐르고, 방송 모듈은 `comment`를 모르는 채로 둔다. "운영자면 소유자가 아니어도 지울 수 있다"는 판단은 방송 모듈 메서드가 답한다.
 - 운영자 검사는 `ModerationProperties.isAdmin(memberId)` 한 곳.
 
@@ -111,7 +114,7 @@ public class BlockService {
   - 차단: 차단하면 차단한 사람 화면에서 그 회원의 댓글·방송(웹 목록)이 안 보임, 다른 사람 화면에는 보임, 차단당한 회원은 차단한 사람의 방송에 댓글을 못 씀, 해제하면 다시 보임
   - 금지어: 댓글·제목·닉네임에 목록 단어(대소문자·공백 섞어도) → 저장 안 됨, 안내 문구
   - 약관: 동의 체크 없이 가입 → 거부, `/terms` 200, 바닥글에 링크
-  - 운영자: 비로그인이면 `/admin/reports` 로그인 화면으로 302, 로그인했지만 운영자가 아니면 403, 운영자는 목록·삭제·정지·문제 없음, 정지된 회원은 로그인 실패·남은 세션 끊김·방송 중이던 라이브 종료(시청자 종료 알림), 같은 대상 신고가 함께 닫힘
+  - 운영자: 비로그인이면 `/admin/reports` 로그인 화면으로 302, 로그인했지만 운영자가 아니면 403, 운영자는 목록·삭제·정지·문제 없음, 정지된 회원은 로그인 실패·남은 세션 끊김·새 WebSocket 핸드셰이크(`/ws/**`) 거부·방송 중이던 라이브 종료(시청자 종료 알림), 같은 대상 신고가 함께 닫힘
   - 탈퇴: 탈퇴한 회원의 신고·차단이 지워짐
 - **수동:** 공개 서버에서 테스트 계정 두 개로 신고 → 운영자 처리, 차단, 앱 웹 화면에서 같은 흐름.
 

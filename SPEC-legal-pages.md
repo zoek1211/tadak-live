@@ -22,7 +22,7 @@ Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
    | 라이브 영상·음성 | **서버에 저장하지 않는다.** 기기끼리 직접(WebRTC P2P) 오가고 서버는 연결 정보만 중계 | ADR 0001 |
    | 댓글 | 본문, 작성 시각, 작성자 | `Comment` |
    | 후원 | 주문 번호, 결제 키, 금액, 메시지, 상태·실패 사유, 후원한 회원, 받은 회원, 주문·승인 시각 | `DonationOrder` |
-   | 로그인 상태 | 세션 쿠키(`JSESSIONID`), CSRF 쿠키(`XSRF-TOKEN`). 세션은 Redis에 저장 | `SecurityConfig`, `application-cluster.properties` |
+   | 로그인 상태 | 세션 쿠키(`JSESSIONID`), CSRF 쿠키(`XSRF-TOKEN`). 세션은 단독 모드에서는 서버 메모리, 클러스터 모드에서는 Redis에 저장 | `SecurityConfig`, `application-cluster.properties` |
    | 접속 기록 | 요청별 접속 로그(access log)를 따로 설정하지 않는다. Caddy·앱의 실행 로그(오류 등)는 남을 수 있다 | `deploy/vm/Caddyfile`(`log` 지시어 없음) |
 
    **구현 전에 다시 확인한다.** 처리방침은 사실과 달라지면 그 자체가 문제가 된다. 그래서 구현 이슈에서 위 표를 코드와 한 번 더 대조한다.
