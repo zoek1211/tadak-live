@@ -46,7 +46,7 @@ Source spec: `SPEC-mobile-app.md`(2026-12-11 승인) · 모듈 지도: `CAPABILI
 
 - Acceptance: 모바일이면 `openInApp`이 `navigate`를 부르고 새 창을 만들지 않는다. 데스크톱 동작과 기존 테스트는 그대로다. `tauri-plugin-os`가 JS·Rust 양쪽에 등록되고 capabilities에 `os:default`가 들어간다.
 - Verify: `pnpm test`, `pnpm typecheck`, 시뮬레이터에서 로그인 → 시청 화면 이동
-- 함께: 웹 화면으로 이동하기 전에 서버 연결을 확인하고(닿지 않으면 앱 화면 안내), Rust 탐색 가로채기로 허용 출처(서버 주소 + 앱 로컬 출처 `tauri://localhost`·`http://tauri.localhost`·`http://localhost:1420`) 밖 주소는 기본 브라우저로 연다.
+- 함께: 웹 화면으로 이동하기 전에 서버 연결을 확인하고(닿지 않으면 앱 화면 안내), Rust 탐색 가로채기로 허용 출처(서버 주소 + 앱 로컬 출처 `tauri://localhost`·`http://tauri.localhost`, 디버그 빌드에서만 `http://localhost:1420`) 밖 주소는 기본 브라우저로 연다.
 - Files: `src/platform.ts`(새로), `src/web.ts`, `test/web.test.ts`, `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml`·`package.json`
 
 ### 4. 폰 화면 CSS와 safe-area
@@ -59,7 +59,7 @@ Source spec: `SPEC-mobile-app.md`(2026-12-11 승인) · 모듈 지도: `CAPABILI
 
 - Acceptance: User-Agent에 앱 표시가 있으면 시청 화면에 후원 영역이 없고, 일반 브라우저에서는 그대로 있다. `ios`일 때만 "앱 목록으로" 막대가 보인다(링크 방식은 2번 탐색 결과를 따름).
 - Verify: `./gradlew test`(MockMvc: User-Agent 세 가지 — 없음·ios·android)
-- 함께: 404·500을 같은 레이아웃의 `templates/error.html`로 그려 iOS 막대가 오류 화면에도 보이게 한다.
+- 함께: 404·403·500을 같은 레이아웃의 `templates/error.html`로 그려 iOS 막대가 오류 화면에도 보이게 한다(403은 보안 필터 단계라 따로 테스트). 앱 표시로 `live/watch.html`·`broadcasts/detail.html`을 요청하면 후원 영역이 없다는 테스트.
 - Files: 새 advice(예: `AppClientAdvice.java`)와 테스트, `templates/live/watch.html`, 다시 보기 시청 템플릿, `fragments/layout.html`(막대), `templates/error.html`(새로)
 
 ### 6. README 모바일 절과 수동 확인
@@ -81,6 +81,6 @@ Source spec: `SPEC-mobile-app.md`(2026-12-11 승인) · 모듈 지도: `CAPABILI
 | 모바일 빌드 환경 구축이 하루를 넘김 | High | 1번에서 iOS·Android 중 먼저 되는 쪽으로 2번 탐색을 시작한다. 일정의 중심인 iOS를 우선 |
 | iOS 복귀가 웹 쪽 방법으로 안 됨 | High | 2번 Checkpoint에서 대안 결정. 네이티브 버튼이 필요하면 목표일을 다시 잡는다 |
 | 5번 템플릿 변경이 서버 모듈 작업과 충돌 | Medium | 작은 PR로 먼저 병합 |
-| TestFlight 외부 베타 심사가 서버 모듈 지연이나 UGC 요건으로 늦어짐 | High | 지도 일정: 내부 TestFlight를 심사 없이 먼저 올리고, 서버 모듈을 12/16·12/17로 당겨 베타 심사 제출에 하루 여유 |
+| TestFlight 외부 베타 심사가 서버 모듈 지연이나 UGC 요건으로 늦어짐 | High | 지도 일정: 내부 TestFlight를 심사 없이 먼저 올리고, 서버 모듈 마지막 배포(12/17)와 베타 심사 제출(12/18) 사이에 하루 여유 |
 | App Store 4.2 반려 | High | 스펙 결정 6: 12월은 TestFlight로 충족, 1월에 댓글 읽기 앱 화면으로 보강 |
 | Android 실기기가 없어 WebRTC·뒤로 가기를 에뮬레이터로만 확인 | Medium | 에뮬레이터 결과로 판단하고 "브라우저로 열기"를 우회로로 둔다. iOS는 iPhone 실기기로 확인 |
