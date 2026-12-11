@@ -430,7 +430,10 @@ h2 { font-size: 1.25rem; font-weight: 700; margin: 0; }
 
 /* 처리방침·지원(/privacy, /support): 긴 글이라 읽기 좋은 폭으로 줄이고, 표는 휴대폰에서도 가로로 넘치지 않게 칸 폭을 고정한다 */
 .container.legal { max-width: 760px; line-height: 1.7; }
-.legal h2 { margin-top: 40px; }
+/* 긴 글을 훑어 읽도록 제목 단계를 본문(1rem)보다 뚜렷하게: h1 2rem → h2 1.4rem → h3 1.125rem 굵게 */
+.legal h1 { font-size: 2rem; }
+.legal h2 { font-size: 1.4rem; margin-top: 40px; }
+.legal h3 { font-size: 1.125rem; font-weight: 700; margin: 24px 0 4px; }
 .legal table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 12px 0; }
 .legal th, .legal td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
 .legal th[scope="row"] { width: 30%; color: var(--muted); font-weight: 500; }
