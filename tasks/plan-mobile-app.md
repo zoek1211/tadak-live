@@ -60,7 +60,7 @@ Source spec: `SPEC-mobile-app.md`(2026-12-11 승인) · 모듈 지도: `CAPABILI
 - Acceptance: User-Agent에 앱 표시가 있으면 시청 화면에 후원 영역이 없고, 일반 브라우저에서는 그대로 있다. `ios`일 때만 "앱 목록으로" 막대가 보인다(링크 방식은 2번 탐색 결과를 따름).
 - Verify: `./gradlew test`(MockMvc: User-Agent 세 가지 — 없음·ios·android)
 - 함께: 404·403·500을 같은 레이아웃의 `templates/error.html`로 그려 iOS 막대가 오류 화면에도 보이게 한다(403은 보안 필터 단계라 따로 테스트). 앱 표시로 `live/watch.html`·`broadcasts/detail.html`을 요청하면 후원 영역이 없다는 테스트.
-- Files: 새 advice(예: `AppClientAdvice.java`)와 테스트, `templates/live/watch.html`, 다시 보기 시청 템플릿, `fragments/layout.html`(막대), `templates/error.html`(새로)
+- Files: 새 advice(예: `AppClientAdvice.java`)와 테스트, `templates/live/watch.html`, `templates/broadcasts/detail.html`, `fragments/layout.html`(막대), `templates/error.html`(새로)
 
 ### 6. README 모바일 절과 수동 확인
 
