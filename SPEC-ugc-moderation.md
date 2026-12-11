@@ -53,7 +53,8 @@ Apple 1.2가 요구하는 것과 이 모듈의 대응:
 ```bash
 ./gradlew test --tests 'kr.devcourse.chzzk.ModerationWebTest'
 ./gradlew test
-CHZZK_ADMIN_MEMBER_IDS=1 ./gradlew bootRun        # http://localhost:8080/admin/reports
+# 로컬 H2에서 운영자로 쓸 계정을 가입한 뒤 그 회원 번호를 넣는다(1을 그대로 쓰면 DB를 초기화할 때 처음 가입한 사람이 운영자가 된다)
+CHZZK_ADMIN_MEMBER_IDS=<내 회원 번호> ./gradlew bootRun   # http://localhost:8080/admin/reports
 ```
 
 ## Project Structure
@@ -121,7 +122,7 @@ public class BlockService {
 ## Boundaries
 
 - **Always:** 테스트 먼저, 신고자 비공개, 운영자 검사 한 곳, 처리방침에 새 저장 항목 반영.
-- **승인된 운영 DB 조회(예외):** 운영자 회원 번호는 화면에 내지 않으므로, 운영자 계정을 가입한 직후 DB에서 `member` 번호를 한 번 조회해 `CHZZK_ADMIN_MEMBER_IDS`에 넣는다. 드문 이용 정지 해제도 같은 예외로 DB에서 한다. 두 경우 외의 운영 DB 직접 쿼리는 여전히 Ask first(`account-deletion` Boundaries). 절차는 README 운영자 설정에 적는다(#84).
+- **승인된 운영 DB 조회(예외):** 운영자 회원 번호는 화면에 내지 않으므로, 운영자 계정을 가입한 직후 DB에서 `member` 번호를 한 번 조회해 `CHZZK_ADMIN_MEMBER_IDS`에 넣는다. 드문 이용 정지 해제도 같은 예외로 DB에서 한다. 두 경우 외의 운영 DB 직접 쿼리는 여전히 Ask first(`account-deletion` Boundaries). 절차는 README 운영자 설정에 적는다(#84). **DB를 새로 만들거나 초기화하면 번호가 1부터 다시 매겨지므로**, 그때마다 `CHZZK_ADMIN_MEMBER_IDS`가 여전히 내 계정을 가리키는지 다시 확인한다(그대로 두면 엉뚱한 사람이 운영자가 된다).
 - **Ask first:** 역할 테이블·권한 체계 도입, 외부 콘텐츠 검사 서비스(AI 필터 등), 메일 발송 수단 추가, 기존 데이터 일괄 검사.
 - **Never:** 신고자를 신고당한 사람에게 노출, 운영자 회원 번호를 저장소에 커밋, 금지어에 걸린 단어를 사용자에게 그대로 보여 주기(우회 학습).
 

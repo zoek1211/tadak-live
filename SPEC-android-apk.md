@@ -22,7 +22,7 @@ Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
 4. **버전.** `1.0.<워크플로 실행 번호>`. Tauri는 `versionCode`를 따로 주지 않으면 `major×1000000 + minor×1000 + patch`로 만든다. 그러면 실행 번호가 1000을 넘을 때 `1.1.0`과 같은 값이 되는 등 꼬일 수 있으므로 **`versionCode`를 실행 번호로 직접 준다**(`bundle.android.versionCode`를 `--config`로 덮어씀). 실행 번호는 늘 커지므로 업데이트 설치가 된다. 만든 APK의 `versionCode`를 `aapt dump badging`으로 확인한다. **주의:** 워크플로 파일을 새로 만들거나 이름을 바꾸면 실행 번호가 1로 돌아가 업데이트 설치가 막힌다. 그럴 때는 `versionCode = 오프셋 + 실행 번호`로 마지막 값보다 크게 만든다.
 5. **Releases와 "latest" 문제.** 데스크톱 워크플로는 Release를 `--latest`로 만들고, 다운로드 페이지가 `releases/latest/download/<파일>`로 데스크톱 파일을 가리킨다. Android Release가 "latest"가 되면 **데스크톱 다운로드 링크가 깨진다.** 그래서:
    - 버전별 Release `android-v1.0.N`은 `--latest=false`로 만든다(기록용). **`android-latest` Release를 처음 만들 때도 `--latest=false`를 준다.** 빠뜨리면 그 순간 데스크톱 링크가 깨진다.
-   - 고정 주소용으로 **움직이는 Release `android-latest`** 하나를 두고, 빌드마다 같은 이름의 APK를 덮어쓴다(`gh release upload --clobber`). 다운로드 주소는 `…/releases/download/android-latest/Tadak-Live-android-arm64.apk`로 고정된다.
+   - 고정 주소용으로 **움직이는 Release `android-latest`** 하나를 두고, 빌드마다 같은 이름의 APK를 덮어쓴다(`gh release upload --clobber`). 다운로드 주소는 `…/releases/download/android-latest/Tadak-Live-android-arm64.apk`로 고정된다. **알려진 한계:** `--clobber`는 기존 파일을 지운 뒤 올리므로, 업로드하는 몇 초~1분 사이 고정 주소가 404가 되거나 본문의 SHA-256과 파일이 잠깐 어긋날 수 있다. 파일을 먼저 올리고 본문을 나중에 고친다.
    - Release 본문에 APK의 SHA-256을 적는다(받은 파일이 맞는지 확인용).
 6. **다운로드 페이지.** `/download`에 Android 카드를 더한다: Android 7.0 이상(Tauri 기본 최소 SDK, 구현 때 확인), arm64, 파일 크기, "받기" 버튼. 설치 안내:
    - 브라우저(Chrome)에서 받은 뒤 "출처를 알 수 없는 앱 설치"를 그 브라우저에 허용
@@ -33,6 +33,7 @@ Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
 7. **PR에서는 빌드만 확인한다.** `desktop/**`를 바꾸는 PR에서 서명 없는 APK 빌드가 되는지 확인한다(Secret이 필요 없게). 트리거는 `pull_request`만 쓰고 **`pull_request_target`은 쓰지 않는다.** `pull_request_target`은 포크 PR의 코드를 Secret이 있는 환경에서 돌릴 수 있어 서명 키가 새어 나갈 수 있다. 시간이 오래 걸리면 PR 확인은 Deferred로 미룬다.
 8. **워크플로 권한과 비밀 정리.**
    - 워크플로 기본 권한은 `contents: read`, Release를 만드는 작업에만 `permissions: contents: write`를 준다.
+   - 키스토어 base64와 비밀번호 Secret은 job 단위 `env`가 아니라 **서명 단계의 `env`에만** 넣는다. 같은 job의 다른 단계(의존성 설치, 서드파티 액션)가 볼 수 없게 하려는 것이다. 비밀번호는 `${{ secrets.* }}`로만 써서 로그에서 자동으로 가려지게 하고, `echo`·`set -x`로 찍지 않는다.
    - 서드파티 액션(공식 `actions/*` 밖)은 태그가 아니라 커밋 SHA로 고정한다. 서명 키가 있는 작업에서 태그가 바뀐 액션이 돌면 키가 새어 나갈 수 있다.
    - 서명 단계와 Release 단계는 **`main` 푸시에서만**(`if: github.event_name == 'push' && github.ref == 'refs/heads/main'`) 돈다. PR 실행에는 Secret이 아예 쓰이지 않는다.
    - 키스토어를 파일로 푼 뒤에는 실패해도 지우도록 `if: always()` 정리 단계를 둔다.

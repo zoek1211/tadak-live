@@ -28,7 +28,8 @@ Source spec: `SPEC-android-apk.md`(2026-12-11 승인) · 모듈 지도: `CAPABIL
 
 ### 1. 키스토어와 로컬 서명 빌드
 - `keytool`로 업로드 키스토어 생성, 비밀번호 관리자에 백업, `keystore.properties`(git 제외)로 `gen/android/app/build.gradle.kts`에 서명 설정, `pnpm tauri android build --apk --target aarch64`, arm64 에뮬레이터에 설치. 버전을 하나 올려 다시 빌드해 **업데이트 설치**가 되는지 확인.
-- Files: `desktop/src-tauri/gen/android/app/build.gradle.kts`, `desktop/src-tauri/gen/android/.gitignore`
+- 루트 `.gitignore`에도 `*.jks`·`keystore.properties`를 넣어 이중으로 막는다.
+- Files: `desktop/src-tauri/gen/android/app/build.gradle.kts`, `desktop/src-tauri/gen/android/.gitignore`, `.gitignore`
 
 ### 2. CI 워크플로 `android.yml`과 Release
 - PR(`desktop/**` 변경): 서명 없는 빌드. `main` 푸시: Secrets(`ANDROID_KEYSTORE_BASE64`, 비밀번호·별칭)로 서명 빌드 → `android-v1.0.<실행 번호>`(`--latest=false`, SHA-256 본문) → `android-latest`에 덮어쓰기. 데스크톱 Release가 여전히 latest인지 워크플로에서 확인.
