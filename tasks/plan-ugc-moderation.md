@@ -39,7 +39,7 @@ Source spec: `SPEC-ugc-moderation.md`(2026-12-11 승인) · 모듈 지도: `CAPA
 
 ### 2. 신고
 - 테스트 먼저: 비로그인 → 로그인 화면, 댓글·녹화방송·라이브·회원 신고 성공, 같은 대상 두 번 → 안내, 자기 콘텐츠 신고 불가.
-- Files: `report/Report.java`·`ReportRepository.java`·`ReportService.java`·`ReportController.java`, `templates/moderation/report-new.html`, `templates/fragments/comments.html`, 녹화방송 상세·라이브 시청 템플릿(신고 버튼), `ModerationWebTest.java`
+- Files: `report/Report.java`·`ReportRepository.java`·`ReportService.java`·`ReportController.java`, `templates/moderation/report-new.html`, `templates/fragments/comments.html`, 녹화방송 상세·라이브 시청 템플릿(신고 버튼), `report/MemberDeletingListener.java`(탈퇴한 회원의 신고 정리·탈퇴 회원 대상 신고 닫기), `ModerationWebTest.java`
 
 ### 3. 운영자 신고 처리 화면
 - 테스트 먼저: 비로그인 → 로그인 화면 302, 운영자 아님 → 403, 운영자는 처리 안 된 신고 목록·같은 대상 신고 수, 콘텐츠 삭제(댓글·녹화방송·라이브 종료 후 삭제), 문제 없음, 같은 대상 신고 함께 닫힘, 이미 지워진 대상은 "이미 삭제됨", 운영자 머리글에 신고 수.
@@ -51,16 +51,16 @@ Source spec: `SPEC-ugc-moderation.md`(2026-12-11 승인) · 모듈 지도: `CAPA
 
 ### 5. 회원 차단
 - 테스트 먼저: 차단하면 차단한 사람 화면에서 그 회원의 댓글·웹 목록 방송이 안 보임, 다른 사람 화면엔 보임, 차단당한 회원은 차단한 사람의 방송에 댓글 못 씀, `/account`에서 해제하면 다시 보임.
-- Files: `moderation/MemberBlock.java`·`MemberBlockRepository.java`·`BlockService.java`, `report/BlockController.java`, `comment/CommentService.java`, 웹 목록 컨트롤러, `templates/fragments/comments.html`, `templates/member/account.html`, 테스트
+- Files: `moderation/MemberBlock.java`·`MemberBlockRepository.java`·`BlockService.java`, `report/BlockController.java`, `report/MemberDeletingListener.java`(탈퇴 시 차단 행 정리를 이 작업에서 함께), `comment/CommentService.java`, 웹 목록 컨트롤러, `templates/fragments/comments.html`, `templates/member/account.html`, 테스트
 
 ### 6. 금지어 필터
 - 테스트 먼저: 댓글·녹화방송 제목·라이브 제목·닉네임에 목록 단어(대소문자·공백 섞어도) → 저장 안 됨, 어느 단어인지 보여 주지 않는 안내.
 - Files: `moderation/BannedWords.java`, `resources/moderation/banned-words.txt`, 댓글·방송·회원가입 서비스, 테스트
 
 ### 7. 마무리
-- 처리방침에 신고·차단·정지 항목, `report`의 `MemberDeleting` 리스너(차단은 `moderation`의 `BlockService`로)로 탈퇴한 회원의 신고·차단 정리와 탈퇴한 회원 대상 신고 닫기(`member`는 두 패키지를 모름), 지원 페이지·처리방침에 정지 회원의 탈퇴 요청 방법, 운영자 대리 탈퇴(`report/AdminMemberController`, `POST /admin/members/delete`, 정지된 회원만), GLOSSARY(신고·차단·이용 정지·운영자), README(운영자 설정·신고 처리 방법), 배포 설정에 `CHZZK_ADMIN_MEMBER_IDS`(GitHub Secrets).
+- 처리방침에 신고·차단·정지 항목, 탈퇴 정리 리스너가 #79·#82에 들어갔는지 확인(새 데이터를 만드는 작업이 그 데이터의 탈퇴 정리도 같이 넣는다: 탈퇴는 12/16에 켜지는데 #84는 12/17이라, 여기 미루면 그 사이 탈퇴한 회원의 신고·차단 행이 남는다), 지원 페이지·처리방침에 정지 회원의 탈퇴 요청 방법, 운영자 대리 탈퇴(`report/AdminMemberController`, `POST /admin/members/delete`, 정지된 회원만), GLOSSARY(신고·차단·이용 정지·운영자), README(운영자 설정·신고 처리 방법), 배포 설정에 `CHZZK_ADMIN_MEMBER_IDS`(GitHub Secrets).
 - 병합·배포 뒤 공개 서버에서 테스트 계정 두 개로 확인.
-- Files: `templates/legal/privacy.html`, `member/AccountDeletionService.java`, `GLOSSARY.md`, `README.md`, 배포 설정(`deploy/`·`k8s/` 중 환경 변수 넣는 곳), 테스트
+- Files: `templates/legal/privacy.html`, `GLOSSARY.md`, `README.md`, 배포 설정(`deploy/`·`k8s/` 중 환경 변수 넣는 곳), 테스트
 
 ## 병렬 가능
 

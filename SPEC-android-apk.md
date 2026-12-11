@@ -112,6 +112,8 @@ README.md                                     → Android 배포 방식, 키 백
 |---|---|---|
 | CI에서 Android SDK·NDK 구성이 오래 걸림 | 중 | 하루를 넘기면 1.0은 로컬 빌드 수동 업로드, CI는 다음 |
 | 키스토어 분실 | 상 | 비밀번호 관리자 백업 + Secret. 새 키가 필요해지면 사용자에게 삭제 후 재설치 안내 |
+| 빌드 단계의 의존성 코드가 APK를 바꿔 놓고 `release` job이 그 APK에 정식 서명 | 중 | 키 유출과는 다른 위험이라 받아들이되 줄인다: `pnpm install --frozen-lockfile`, `cargo build --locked`로 잠금 파일에 적힌 버전만 쓰고, 잠금 파일을 바꾸는 PR은 따로 리뷰한다. 완전히 막지는 못한다(알려진 한계) |
+| latest 확인 단계가 실패 | 중 | 이 단계는 사후 확인이다(1차 방어는 `--latest=false`). 실패하면 README 절차대로 데스크톱 Release를 다시 latest로 지정한다: `gh release edit desktop-v<최신> --latest` |
 | Android Release가 "latest"를 가져가 데스크톱 링크가 깨짐 | 상 | 가정 5, Success Criteria 3을 CI에서 확인 |
 | Play 프로텍트가 설치를 막음 | 중 | 설치 안내에 "그래도 설치" 단계 |
 | Android 실기기가 없어 실제 폰 동작을 못 봄 | 중 | arm64 에뮬레이터 이미지로 확인(Apple Silicon Mac에서 빠름), 가능하면 지인 폰 |
