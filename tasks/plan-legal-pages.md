@@ -24,7 +24,7 @@ Source spec: `SPEC-legal-pages.md`(2026-12-11 승인) · 모듈 지도: `CAPABIL
 | 3 | #64 | README·.env.example와 배포 후 확인 | 1, 2 | 12/15 |
 | — | | **Checkpoint 완료:** Success Criteria 1~7, 사용자 검토 후 Status implemented | | 12/15 |
 
-모든 작업 라벨은 `ready-for-human`(사용자가 직접 구현, 에이전트는 힌트·리뷰).
+모든 작업 라벨은 `ready-for-agent`(일정이 빠듯해 화면·문서 작업은 에이전트가 구현하고 사용자가 PR을 리뷰한다. 2026-12-11 나눔).
 
 ### 1. 처리방침·지원 페이지
 

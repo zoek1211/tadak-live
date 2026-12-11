@@ -24,7 +24,7 @@ Source spec: `SPEC-android-apk.md`(2026-12-11 승인) · 모듈 지도: `CAPABIL
 | 4 | #76 | 설치·업데이트 확인과 README | 2, 3, `mobile-app` #59 | 12/19 |
 | — | | **Checkpoint 완료:** Success Criteria 1~7, 사용자 검토 후 Status implemented | | 12/19 |
 
-모든 작업 라벨은 `ready-for-human`(사용자가 직접 구현, 에이전트는 힌트·리뷰).
+#74만 `ready-for-agent`(CI 작업은 에이전트가 구현, Secrets 등록은 사용자). 나머지는 `ready-for-human`(사용자가 직접 구현, 에이전트는 힌트·리뷰). 2026-12-11 나눔.
 
 ### 1. 키스토어와 로컬 서명 빌드
 - `keytool`로 업로드 키스토어 생성, 비밀번호 관리자에 백업, `keystore.properties`(git 제외)로 `gen/android/app/build.gradle.kts`에 서명 설정, `pnpm tauri android build --apk --target aarch64`, arm64 에뮬레이터에 설치. 버전을 하나 올려 다시 빌드해 **업데이트 설치**가 되는지 확인.

@@ -31,7 +31,7 @@ Source spec: `SPEC-ugc-moderation.md`(2026-12-11 승인) · 모듈 지도: `CAPA
 | 7 | #84 | 마무리: 처리방침 갱신, 탈퇴 연계, GLOSSARY, README, 배포 후 확인 | 1~6, `account-deletion` #67 | 12/17 |
 | — | | **Checkpoint 완료:** Success Criteria 1~9, 사용자 검토 후 Status implemented | | 12/17 |
 
-모든 작업 라벨은 `ready-for-human`(사용자가 직접 구현, 에이전트는 힌트·리뷰).
+#78·#83은 `ready-for-agent`(약관 화면·금지어 필터는 에이전트가 구현). 나머지는 `ready-for-human`(사용자가 직접 구현, 에이전트는 힌트·리뷰). 2026-12-11 나눔.
 
 ### 1. 이용약관과 가입 시 필수 동의
 - 테스트 먼저: `/terms` 200(금지 콘텐츠, 무관용, 24시간 확인, 위반 시 삭제·정지), 동의 체크 없이 가입 거부, 체크하면 가입, 바닥글에 "이용약관".
