@@ -58,7 +58,7 @@ Source spec: `SPEC-ugc-moderation.md`(2026-12-11 승인) · 모듈 지도: `CAPA
 - Files: `moderation/BannedWords.java`, `resources/moderation/banned-words.txt`, 댓글·방송·회원가입 서비스, 테스트
 
 ### 7. 마무리
-- 처리방침에 신고·차단·정지 항목, 탈퇴 정리 리스너가 #79·#82에 들어갔는지 확인(새 데이터를 만드는 작업이 그 데이터의 탈퇴 정리도 같이 넣는다: 탈퇴는 12/16에 켜지는데 #84는 12/17이라, 여기 미루면 그 사이 탈퇴한 회원의 신고·차단 행이 남는다), 지원 페이지·처리방침에 정지 회원의 탈퇴 요청 방법, 운영자 대리 탈퇴(`report/AdminMemberController`, `POST /admin/members/delete`, 정지된 회원만), GLOSSARY(신고·차단·이용 정지·운영자), README(운영자 설정·신고 처리 방법), 배포 설정에 `CHZZK_ADMIN_MEMBER_IDS`(GitHub Secrets).
+- 처리방침의 신고·차단·정지 항목 확인(각 기능 작업 #79·#81·#82가 같은 PR에서 더함, 스펙 가정 9), 탈퇴 정리 리스너가 #79·#82에 들어갔는지 확인(새 데이터를 만드는 작업이 그 데이터의 탈퇴 정리도 같이 넣는다: 탈퇴는 12/16에 켜지는데 #84는 12/17이라, 여기 미루면 그 사이 탈퇴한 회원의 신고·차단 행이 남는다), 지원 페이지·처리방침에 정지 회원의 탈퇴 요청 방법, 운영자 대리 탈퇴(`report/AdminMemberController`, `POST /admin/members/delete`, 정지된 회원만), GLOSSARY(신고·차단·이용 정지·운영자), README(운영자 설정·신고 처리 방법), 배포 설정에 `CHZZK_ADMIN_MEMBER_IDS`(GitHub Secrets).
 - 병합·배포 뒤 공개 서버에서 테스트 계정 두 개로 확인.
 - Files: `templates/legal/privacy.html`, `GLOSSARY.md`, `README.md`, 배포 설정(`deploy/`·`k8s/` 중 환경 변수 넣는 곳), 테스트
 
