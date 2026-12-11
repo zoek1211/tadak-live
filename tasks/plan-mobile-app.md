@@ -39,13 +39,14 @@ Source spec: `SPEC-mobile-app.md`(2026-12-11 승인) · 모듈 지도: `CAPABILI
 ### 2. 탐색: 웹 화면 이동·복귀, User-Agent, WebRTC
 
 - 버리는 코드로 확인한다(브랜치에서만, 병합하지 않음).
-- 확인할 것: ① 메인 웹뷰를 `https://tadak.zoek.im/login`으로 이동한 뒤 쿠키가 유지되는가 ② iOS에서 원격 페이지 → 앱 로컬 주소(`tauri://localhost`)로 돌아갈 수 있는가, 안 되면 `history.back()` ③ Android 뒤로 가기 버튼 동작 ④ 플랫폼 설정의 `userAgent`가 서버 요청에 실리는가 ⑤ 라이브 시청 화면에서 WebRTC 영상이 나오는가(iOS는 iPhone 실기기, Android는 에뮬레이터)
+- 확인할 것: ① 메인 웹뷰를 `https://tadak.zoek.im/login`으로 이동한 뒤 쿠키가 유지되는가 ② iOS에서 원격 페이지 → 앱 로컬 주소(`tauri://localhost`)로 돌아갈 수 있는가, 안 되면 `history.back()` ③ Android 뒤로 가기 버튼 동작 ④ 플랫폼 설정의 `userAgent`가 서버 요청에 실리는가 ⑤ 라이브 시청 화면에서 WebRTC 영상이 나오는가(iOS는 iPhone 실기기, Android는 에뮬레이터) ⑥ `userAgent` 설정이 기본 UA를 바꾸는지 덧붙이는지, 기본 UA 전체를 얻는 방법 ⑦ 막다른 화면: 서버에 닿지 않을 때, 다른 도메인 링크, 404 화면에서 iOS 앱으로 돌아올 수 있는가 ⑧ Rust 탐색 가로채기로 다른 도메인을 브라우저로 돌릴 수 있는가
 - Acceptance: 다섯 항목 결과와 선택한 복귀 방식을 스펙에 적는다. 복귀가 안 되면 Risks의 대안 중 하나를 사용자와 정한다.
 
 ### 3. 플랫폼 분기: 모바일은 같은 창 이동
 
 - Acceptance: 모바일이면 `openInApp`이 `navigate`를 부르고 새 창을 만들지 않는다. 데스크톱 동작과 기존 테스트는 그대로다. `tauri-plugin-os`가 JS·Rust 양쪽에 등록되고 capabilities에 `os:default`가 들어간다.
 - Verify: `pnpm test`, `pnpm typecheck`, 시뮬레이터에서 로그인 → 시청 화면 이동
+- 함께: 웹 화면으로 이동하기 전에 서버 연결을 확인하고(닿지 않으면 앱 화면 안내), Rust 탐색 가로채기로 `tadak.zoek.im` 밖 주소는 기본 브라우저로 연다.
 - Files: `src/platform.ts`(새로), `src/web.ts`, `test/web.test.ts`, `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml`·`package.json`
 
 ### 4. 폰 화면 CSS와 safe-area
@@ -58,11 +59,12 @@ Source spec: `SPEC-mobile-app.md`(2026-12-11 승인) · 모듈 지도: `CAPABILI
 
 - Acceptance: User-Agent에 앱 표시가 있으면 시청 화면에 후원 영역이 없고, 일반 브라우저에서는 그대로 있다. `ios`일 때만 "앱 목록으로" 막대가 보인다(링크 방식은 2번 탐색 결과를 따름).
 - Verify: `./gradlew test`(MockMvc: User-Agent 세 가지 — 없음·ios·android)
-- Files: 새 advice(예: `AppClientAdvice.java`)와 테스트, `templates/live/watch.html`, 다시 보기 시청 템플릿, `fragments/layout.html`(막대)
+- 함께: 404·500을 같은 레이아웃의 `templates/error.html`로 그려 iOS 막대가 오류 화면에도 보이게 한다.
+- Files: 새 advice(예: `AppClientAdvice.java`)와 테스트, `templates/live/watch.html`, 다시 보기 시청 템플릿, `fragments/layout.html`(막대), `templates/error.html`(새로)
 
 ### 6. README 모바일 절과 수동 확인
 
-- Acceptance: README에 모바일 개발 실행 방법(준비물, `ios dev`·`android dev`)이 있다. 5번이 공개 서버에 배포된 뒤 Success Criteria 3~11을 iOS 시뮬레이터·iPhone 실기기·Android 에뮬레이터에서 확인하고 결과를 이슈에 남긴다.
+- Acceptance: README에 모바일 개발 실행 방법(준비물, `ios dev`·`android dev`)이 있고, 설계 문서 링크 목록에 `SPEC-mobile-app.md`·`CAPABILITY-MAP-mobile.md`가 있다. 5번이 공개 서버에 배포된 뒤 Success Criteria 3~11을 iOS 시뮬레이터·iPhone 실기기·Android 에뮬레이터에서 확인하고 결과를 이슈에 남긴다.
 - Files: `README.md`
 
 모든 작업 라벨은 `ready-for-human`(사용자가 직접 구현, 에이전트는 힌트·리뷰).
@@ -79,4 +81,5 @@ Source spec: `SPEC-mobile-app.md`(2026-12-11 승인) · 모듈 지도: `CAPABILI
 | 모바일 빌드 환경 구축이 하루를 넘김 | High | 1번에서 iOS·Android 중 먼저 되는 쪽으로 2번 탐색을 시작한다. 일정의 중심인 iOS를 우선 |
 | iOS 복귀가 웹 쪽 방법으로 안 됨 | High | 2번 Checkpoint에서 대안 결정. 네이티브 버튼이 필요하면 목표일을 다시 잡는다 |
 | 5번 템플릿 변경이 서버 모듈 작업과 충돌 | Medium | 작은 PR로 먼저 병합 |
+| App Store 4.2 반려 | High | 스펙 결정 6: 12월은 TestFlight로 충족, 1월에 댓글 읽기 앱 화면으로 보강 |
 | Android 실기기가 없어 WebRTC·뒤로 가기를 에뮬레이터로만 확인 | Medium | 에뮬레이터 결과로 판단하고 "브라우저로 열기"를 우회로로 둔다. iOS는 iPhone 실기기로 확인 |
