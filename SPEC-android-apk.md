@@ -33,6 +33,7 @@ Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
 7. **PR에서는 빌드만 확인한다.** `desktop/**`를 바꾸는 PR에서 서명 없는 APK 빌드가 되는지 확인한다(Secret이 필요 없게). 트리거는 `pull_request`만 쓰고 **`pull_request_target`은 쓰지 않는다.** `pull_request_target`은 포크 PR의 코드를 Secret이 있는 환경에서 돌릴 수 있어 서명 키가 새어 나갈 수 있다. 시간이 오래 걸리면 PR 확인은 Deferred로 미룬다.
 8. **워크플로 권한과 비밀 정리.**
    - **job을 둘로 나눈다.** `build` job(`contents: read`, Secret 없음)이 서명 없는 APK를 만들어 아티팩트로 올리고, `release` job(`main` 푸시에서만, `contents: write`)이 아티팩트를 받아 서명하고 Release를 만든다. 빌드와 Release가 한 job이면 빌드 중 도는 의존성 코드도 쓰기 토큰을 갖게 되기 때문이다. `release` job은 의존성을 설치하지 않고 SDK 도구(`zipalign`, `apksigner`)와 `gh`만 쓴다.
+   - **옛 빌드가 새 빌드를 덮지 않게 한다.** `concurrency`는 `release` job에만 걸리므로 `build` job은 나란히 돌고, 늦게 끝난 옛 빌드가 나중에 Release를 만들 수 있다. 그래서 `release` job은 서명 전에 `android-latest`에 올라간 APK의 `versionCode`(본문에 적어 둔 값)를 읽어, 이 빌드의 값이 더 클 때만 진행하고 아니면 건너뛴다(실패가 아니라 "더 새 빌드가 이미 있음" 안내).
    - 키스토어 base64와 비밀번호 Secret은 `release` job 안에서도 **서명 단계의 `env`에만** 넣는다. 비밀번호는 `${{ secrets.* }}`로만 써서 로그에서 자동으로 가려지게 하고, `echo`·`set -x`로 찍지 않는다.
    - 서드파티 액션(공식 `actions/*` 밖)은 태그가 아니라 커밋 SHA로 고정한다. 서명 키가 있는 작업에서 태그가 바뀐 액션이 돌면 키가 새어 나갈 수 있다.
    - 서명 단계와 Release 단계는 **`main` 푸시에서만**(`if: github.event_name == 'push' && github.ref == 'refs/heads/main'`) 돈다. PR 실행에는 Secret이 아예 쓰이지 않는다.

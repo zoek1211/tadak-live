@@ -87,6 +87,7 @@ src/main/java/kr/devcourse/chzzk/live/…, broadcast/…               → Membe
 src/main/java/kr/devcourse/chzzk/member/DeletedMemberFilter.java    → 탈퇴한 회원의 남은 세션 끊기(가정 4 A)
 src/main/java/kr/devcourse/chzzk/member/SecurityConfig.java         → /account/** 로그인 필요, 필터 등록
 src/main/java/kr/devcourse/chzzk/comment/CommentService.java        → MemberDeleting 리스너: 회원의 댓글 모두 삭제
+src/main/java/kr/devcourse/chzzk/report/MemberDeletingListener.java → MemberDeleting 리스너: 신고·차단 정리(ugc-moderation 가정 10)
 src/main/java/kr/devcourse/chzzk/donation/…                         → MemberDeleting 리스너: 보낸 후원 메시지 지우기, 대기 주문 닫기
 src/main/resources/templates/member/account.html, account-delete.html
 src/main/resources/templates/fragments/layout.html                  → 닉네임 → /account 링크, 탈퇴 안내

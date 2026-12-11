@@ -25,7 +25,7 @@ Apple 1.2가 요구하는 것과 이 모듈의 대응:
 
 1. **신고는 로그인한 회원만.** 비로그인 신고를 받으면 스팸 신고를 막을 방법이 없다. 대상은 댓글, 녹화방송, 라이브 방송, 회원. 사유는 고르기(스팸·광고, 혐오·괴롭힘, 성적인 콘텐츠, 폭력·위험, 기타) + 선택 설명(200자). 같은 회원이 같은 대상을 두 번 신고할 수 없다(DB 유일 제약). 신고당한 사람에게 누가 신고했는지 알리지 않는다.
 2. **신고 버튼 위치.** 댓글마다(남의 댓글에만), 녹화방송 상세, 라이브 시청 화면, 댓글 작성자 닉네임 옆 메뉴(회원 신고·차단). 신고 화면은 별도 페이지 `GET /reports/new?type=…&id=…` → `POST /reports`. 앱 웹 화면에서도 그대로 쓰도록 자바스크립트 팝업 대신 페이지로 한다.
-   **회원 DB id를 화면에 내보내지 않는다(CODING_STANDARDS).** 회원 신고·차단은 회원 번호 대신 **댓글 번호나 방송 번호**를 받는다(`type=COMMENT_AUTHOR&id=<댓글 번호>`, `type=BROADCAST_OWNER&id=<방송 번호>`). 서버가 그 댓글의 작성자·방송의 소유자를 찾는다. 차단 해제는 차단 행의 번호로 한다(회원 번호가 아님).
+   **회원 DB id를 화면에 내보내지 않는다(CODING_STANDARDS).** 회원 신고·차단은 회원 번호 대신 **댓글 번호나 방송 번호**를 받는다(`type=COMMENT_AUTHOR&id=<댓글 번호>`, `type=BROADCAST_OWNER&id=<방송 번호>`). 서버가 그 댓글의 작성자·방송의 소유자를 찾는다. 차단 해제는 차단 행의 번호로 한다(회원 번호가 아님). **서버는 그 행의 차단한 회원(`blocker_id`)이 지금 로그인한 회원일 때만 지운다.** 행 번호는 차례로 늘어나는 값이라 추측할 수 있으므로, 남의 차단 행이면 404로 답하고 아무것도 바꾸지 않는다(CODING_STANDARDS "권한").
 3. **차단 효과.** A가 B를 차단하면:
    - A가 보는 웹 화면에서 B의 댓글이 안 보인다(`CommentService.list`가 보는 사람 기준으로 거름).
    - A가 보는 웹 방송 목록에서 B의 방송이 안 보인다.
@@ -33,7 +33,7 @@ Apple 1.2가 요구하는 것과 이 모듈의 대응:
    - **한계:** 앱의 방송 목록은 쿠키 없는 공개 API(`/api/broadcasts`)로 그리므로 누가 보는지 몰라 거를 수 없다. 1.0에서는 앱 목록에 차단한 회원의 방송이 보일 수 있다. **이 한계는 심사 메모에 사실대로 적는다**(`ios-release` Boundaries "심사자를 속이는 설명 금지"). 반려되면 1.1 범위(로그인한 사용자용 목록)를 당긴다. 차단 관리(해제)는 `/account`의 "차단한 회원" 목록에서 한다.
 4. **금지어 필터.** `src/main/resources/moderation/banned-words.txt`(한 줄에 한 단어, 한국어·영어 기본 목록)를 읽어, 댓글 본문·방송 제목·닉네임을 저장하기 전에 검사한다. 대소문자와 공백을 무시하고 포함 여부로 본다. 걸리면 저장하지 않고 "사용할 수 없는 표현이 있습니다. 잘못 걸렸다면 support@zoek.im으로 알려 주세요"를 보여 준다(어느 단어인지는 보여 주지 않는다). 닉네임은 가입을 막을 수 있으므로 오탐 신고 경로를 안내 문구에 넣는다. 완벽한 필터가 아니고, 신고·운영자 처리와 함께 쓰는 첫 번째 거름망이다. 기존 데이터는 검사하지 않는다.
 5. **이용약관과 동의.** `GET /terms`(이용약관): 금지 콘텐츠, **부적절한 콘텐츠와 괴롭힘에 무관용**, 신고는 24시간 안에 확인, 위반 시 콘텐츠 삭제·이용 정지. 회원가입 화면에 "이용약관에 동의합니다" **필수 체크박스**를 두고 서버가 확인한다. 기존 회원에게 다시 동의를 받지는 않는다(심사 계정은 새로 만든다). `legal-pages`의 바닥글에 "이용약관"을 더한다. 동의 시각은 저장하지 않는다(Open Questions 2).
-6. **운영자.** 역할 테이블을 새로 만들지 않고, 설정 `chzzk.moderation.admin-member-ids`(환경변수 `CHZZK_ADMIN_MEMBER_IDS`, 쉼표로 구분)에 적힌 **회원 번호**를 운영자로 본다. **로그인 아이디로 판정하지 않는다:** 가입이 열려 있고 탈퇴하면 아이디를 비워 주므로(`account-deletion` 가정 1), 운영자가 탈퇴했거나 설정에 적은 아이디가 아직 가입되지 않았으면 아무나 그 아이디로 가입해 운영자가 될 수 있다. 회원 번호는 바뀌지 않고, 탈퇴한 운영자의 번호는 익명화된 행이라 로그인할 수 없다. 이 회원 번호는 화면에 나가지 않고 설정에만 있다. 기본값은 비어 있다(운영자 없음). 운영자 여부는 기존 소유자 검사처럼 컨트롤러·서비스가 확인한다. 운영자 회원 번호는 비밀 값은 아니지만 공개할 이유도 없으므로 GitHub Secrets → 배포 환경 변수로 넣는다.
+6. **운영자.** 역할 테이블을 새로 만들지 않고, 설정 `chzzk.moderation.admin-member-ids`(환경변수 `CHZZK_ADMIN_MEMBER_IDS`, 쉼표로 구분)에 적힌 **회원 번호**를 운영자로 본다. **로그인 아이디로 판정하지 않는다:** 가입이 열려 있고 탈퇴하면 아이디를 비워 주므로(`account-deletion` 가정 1), 운영자가 탈퇴했거나 설정에 적은 아이디가 아직 가입되지 않았으면 아무나 그 아이디로 가입해 운영자가 될 수 있다. 회원 번호는 바뀌지 않고, 탈퇴한 운영자의 번호는 익명화된 행이라 로그인할 수 없다. 이 회원 번호는 화면에 나가지 않고 설정에만 있다. 기본값은 비어 있다(운영자 없음). 운영자 여부는 기존 소유자 검사처럼 컨트롤러·서비스가 확인한다. 운영자 회원 번호는 비밀 값은 아니지만 공개할 이유도 없으므로 GitHub Secrets → 배포 환경 변수로 넣는다. **번호와 로그인 아이디를 함께 적는다**(`CHZZK_ADMIN_MEMBER_IDS=12:zoe`, 쉼표로 여러 명). 둘 다 맞아야 운영자다. DB를 초기화해 번호가 1부터 다시 매겨져도, 그 번호를 받은 낯선 가입자는 아이디가 달라 운영자가 되지 않는다. 운영자가 탈퇴하면 아이디가 `deleted-…`로 바뀌어 역시 맞지 않는다.
 7. **운영자 신고 처리 화면 `/admin/reports`.** 처리 안 된 신고를 최신순으로 보여 준다(대상 미리보기·링크, 사유, 같은 대상 신고 수). 행동은 셋:
    - **콘텐츠 삭제:** 댓글 삭제, 녹화방송 삭제(영상 파일 포함), 라이브는 종료 후 삭제. 기존 삭제 흐름을 운영자 권한으로 부른다.
    - **이용 정지:** 회원에 `suspendedAt`을 기록한다. 정지된 회원은 로그인할 수 없고, 남은 세션은 `account-deletion` #69의 필터가 끊는다(필터가 `deletedAt`과 함께 `suspendedAt`도 본다). **정지된 회원의 탈퇴:** 로그인할 수 없어 스스로 탈퇴할 수 없으므로, 지원 페이지와 처리방침에 "이용이 정지된 회원은 `support@zoek.im`으로 탈퇴를 요청하면 운영자가 처리한다"고 적는다.
@@ -56,7 +56,7 @@ Apple 1.2가 요구하는 것과 이 모듈의 대응:
 ./gradlew test --tests 'kr.devcourse.chzzk.ModerationWebTest'
 ./gradlew test
 # 로컬 H2에서 운영자로 쓸 계정을 가입한 뒤 그 회원 번호를 넣는다(1을 그대로 쓰면 DB를 초기화할 때 처음 가입한 사람이 운영자가 된다)
-CHZZK_ADMIN_MEMBER_IDS=<내 회원 번호> ./gradlew bootRun   # http://localhost:8080/admin/reports
+CHZZK_ADMIN_MEMBER_IDS=<내 회원 번호>:<내 아이디> ./gradlew bootRun   # http://localhost:8080/admin/reports
 ```
 
 ## Project Structure
@@ -69,7 +69,7 @@ src/main/java/kr/devcourse/chzzk/report/       → 위 층(comment·broadcast·l
   Report.java, ReportRepository.java, ReportService.java, ReportController.java   → 신고
   BlockController.java                 → 차단·해제 화면(댓글·방송 번호를 회원 번호로 바꾸는 일은 이 층이 함)
   MemberDeletingListener.java          → 탈퇴 시 신고·차단 정리(moderation의 BlockService를 부름)
-  ModerationProperties.java            → chzzk.moderation.admin-member-ids
+  ModerationProperties.java            → chzzk.moderation.admin-member-ids(번호:아이디 쌍)
   AdminReportController.java           → /admin/reports, 처리 행동
   AdminMemberController.java           → POST /admin/members/delete(정지된 회원 대리 탈퇴, isAdmin 검사 후 execute)
 src/main/java/kr/devcourse/chzzk/member/…   → suspendedAt, 로그인 거부, 가입 시 약관 동의 확인, 필터가 정지도 확인

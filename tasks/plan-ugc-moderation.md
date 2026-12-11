@@ -11,7 +11,7 @@ Source spec: `SPEC-ugc-moderation.md`(2026-12-11 승인) · 모듈 지도: `CAPA
 ## Architecture Decisions
 
 - **패키지 두 층(의존은 한 방향).** `moderation`(아래 층: 금지어 `BannedWords`, 차단 저장 `MemberBlock`·`BlockService`)은 어떤 도메인도 import하지 않는다(`member` 포함, 회원은 `Long` 번호로만). `report`(위 층: 신고 `Report`, 운영자 처리, `ModerationProperties`)가 도메인 서비스와 `moderation`을 부른다. 운영자 삭제는 각 도메인 서비스의 운영자 메서드로, 방송 → 댓글은 지금처럼 이벤트로.
-- **운영자 검사는 `ModerationProperties.isAdmin(memberId)` 한 곳.** 설정 `chzzk.moderation.admin-member-ids`(**회원 번호**, GitHub Secrets → 배포 환경 변수). 로그인 아이디로 판정하면 탈퇴·미가입 아이디를 가로챌 수 있다.
+- **운영자 검사는 `ModerationProperties.isAdmin(memberId)` 한 곳.** 설정 `chzzk.moderation.admin-member-ids`(**회원 번호:로그인 아이디** 쌍, 둘 다 맞아야 운영자, GitHub Secrets → 배포 환경 변수). 로그인 아이디로 판정하면 탈퇴·미가입 아이디를 가로챌 수 있다.
 - **회원 DB id를 화면에 내보내지 않는다.** 회원 신고·차단은 댓글·방송 번호로 받고 서버가 작성자·소유자를 찾는다. 차단 해제는 차단 행 번호로.
 - **이용 정지는 `account-deletion` #69의 필터를 넓힌다.** 필터가 `deletedAt`과 함께 `suspendedAt`도 본다. 로그인 거부는 `MemberDetailsService`에서.
 - **차단은 보는 사람 기준 거르기.** `CommentService.list`와 웹 목록이 `BlockService.blockedBy(viewerId)`로 거른다. 데이터는 지우지 않는다.
