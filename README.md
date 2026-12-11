@@ -33,6 +33,8 @@
 | --- | --- |
 | 웹 서비스 | <https://tadak.zoek.im> |
 | 앱 받기(다운로드 페이지) | <https://tadak.zoek.im/download> |
+| 개인정보처리방침 | <https://tadak.zoek.im/privacy> |
+| 지원(문의) | <https://tadak.zoek.im/support> |
 | 방송 목록 API | <https://tadak.zoek.im/api/broadcasts> |
 | 상태 확인 | <https://tadak.zoek.im/actuator/health> |
 | 데스크톱 설치 파일 | [GitHub Releases(최신)](https://github.com/zoek1211/tadak-live/releases/latest) |
@@ -191,6 +193,17 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
 | [templates/download/index.html](src/main/resources/templates/download/index.html) | 페이지: OS별 받기, 지원 대상, macOS·Windows 경고 넘기는 법, 휴대폰 안내, "이 컴퓨터용" 표시 |
 | [templates/fragments/layout.html](src/main/resources/templates/fragments/layout.html) | 모든 화면 머리글의 **앱 받기** 링크 |
 | [application.properties](src/main/resources/application.properties) | `chzzk.desktop.download-base`(환경변수 `CHZZK_DESKTOP_DOWNLOAD_BASE`, 기본: GitHub Releases 최신) |
+
+### 개인정보처리방침·지원
+
+`/privacy`, `/support` 도 백엔드 안 Thymeleaf 페이지(비로그인 공개)이고, App Store Connect의 "개인정보 처리방침 URL"·"지원 URL"에 넣는 주소입니다. 계약: [SPEC-legal-pages.md](SPEC-legal-pages.md)
+
+| 파일 | 역할 |
+| --- | --- |
+| [legal/LegalController.java](src/main/java/kr/devcourse/chzzk/legal/LegalController.java) | `GET /privacy`, `GET /support` |
+| [legal/LegalProperties.java](src/main/java/kr/devcourse/chzzk/legal/LegalProperties.java) | 연락 이메일 `chzzk.legal.contact-email`(환경변수 `CHZZK_LEGAL_CONTACT_EMAIL`, 기본 `support@zoek.im`), 시행일 `chzzk.legal.effective-date`, 탈퇴 안내를 고르는 `chzzk.account.deletion-enabled` |
+
+처리방침은 코드가 실제로 저장하는 것만 적습니다. **저장하는 항목을 바꾸는 PR은 [privacy.html](src/main/resources/templates/legal/privacy.html)과 시행일도 함께 고칩니다.**
 
 ### 비밀 값과 결제 정보
 
