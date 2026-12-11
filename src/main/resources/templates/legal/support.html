@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<!--/* 지원 페이지. 스토어 등록 정보의 "지원 URL"이 이 페이지를 가리킨다. 계약: SPEC-legal-pages.md 가정 6 */-->
+<head th:replace="~{fragments/layout :: head('지원')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<main class="container legal">
+    <h1>지원</h1>
+    <p>타닥 라이브는 모닥불처럼 둘러앉아 보는 라이브 방송·다시 보기 서비스입니다.</p>
+
+    <section aria-labelledby="contact">
+        <h2 id="contact">문의</h2>
+        <p>궁금한 점, 오류, 개인정보 관련 요청은 이메일로 보내 주세요.
+            <a th:href="|mailto:${legal.contactEmail()}|" th:text="${legal.contactEmail()}" href="#">연락 이메일</a></p>
+    </section>
+
+    <section aria-labelledby="faq">
+        <h2 id="faq">자주 묻는 것</h2>
+
+        <h3>부적절한 방송이나 댓글을 신고하려면?</h3>
+        <!--/* 신고 화면은 ugc-moderation 에서 만든다. 그 전까지는 이메일로 받는다 */-->
+        <p>신고할 방송 주소나 댓글 내용을 적어 위 이메일로 보내 주세요.</p>
+
+        <h3>회원 탈퇴는 어떻게 하나요?</h3>
+        <!--/* 탈퇴 기능은 chzzk.account.deletion-enabled 로 켜진다(SPEC-legal-pages.md 가정 4) */-->
+        <p th:if="${legal.deletionEnabled()}"><a th:href="@{/account}" href="/account">계정 화면</a>에서 탈퇴할 수 있습니다.</p>
+        <p th:unless="${legal.deletionEnabled()}">탈퇴 기능을 준비하고 있습니다. 그동안은 위 이메일로 아이디를 적어 탈퇴를 요청해 주세요.</p>
+
+        <h3>앱은 어디서 받나요?</h3>
+        <p><a th:href="@{/download}" href="/download">앱 받기</a> 페이지에서 받을 수 있습니다.</p>
+    </section>
+
+    <p><a th:href="@{/privacy}" href="/privacy">개인정보처리방침</a></p>
+</main>
+</body>
+</html>

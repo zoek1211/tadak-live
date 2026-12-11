@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+  개인정보처리방침. 스토어 등록 정보의 "개인정보 처리방침 URL"이 이 페이지를 가리킨다.
+  코드가 실제로 저장하는 것만 적는다(SPEC-legal-pages.md 가정 2~4). 저장 항목을 바꾸는 PR은 이 문서도 함께 고친다.
+*/-->
+<head th:replace="~{fragments/layout :: head('개인정보처리방침')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<main class="container legal">
+    <h1>개인정보처리방침</h1>
+    <p class="meta">시행일: <span th:text="${legal.effectiveDateText()}">2026년 12월 15일</span></p>
+    <p>타닥 라이브는 개인이 운영하는 포트폴리오 방송 서비스입니다. 이 문서는 서비스가 어떤 정보를 왜 저장하고, 언제 지우는지 설명합니다.</p>
+
+    <section aria-labelledby="items">
+        <h2 id="items">1. 저장하는 정보</h2>
+        <!--/* 표의 각 줄은 엔티티·설정에 근거한다: Member, RecordedBroadcast·LiveBroadcast, Comment, DonationOrder, SecurityConfig */-->
+        <table>
+            <thead><tr><th scope="col">구분</th><th scope="col">저장하는 것</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">회원</th>
+                <td>아이디, 닉네임, 가입 시각, 비밀번호 해시(BCrypt로 바꾼 값이며 비밀번호 원문은 저장하지 않습니다)</td></tr>
+            <tr><th scope="row">방송</th>
+                <td>다시 보기: 제목, 영상 파일(서버 디스크) 또는 영상 주소, 등록 시각, 올린 회원<br>
+                    라이브: 제목, 방송 상태, 시작·종료 시각, 방송한 회원</td></tr>
+            <tr><th scope="row">라이브 영상·음성</th>
+                <td>라이브 영상·음성은 서버에 저장하지 않습니다. 방송하는 기기와 시청하는 기기가 직접(WebRTC P2P) 주고받고, 서버는 연결에 필요한 정보만 전달합니다.
+                    <!--/* TURN 을 설정하면(chzzk.ice.turn-url) 직접 연결이 안 될 때 영상이 중계 서버를 거친다 */-->
+                    <th:block th:if="${legal.turnRelayEnabled()}">기기끼리 직접 연결되지 않을 때는 중계 서버(TURN)를 거쳐 전달됩니다.</th:block></td></tr>
+            <tr><th scope="row">댓글</th>
+                <td>본문, 작성·수정 시각, 작성한 회원, 댓글을 단 방송</td></tr>
+            <tr><th scope="row">후원</th>
+                <td>주문 번호, 결제 키, 금액, 후원 메시지, 결제 상태·실패 사유, 후원한 회원, 받은 회원, 후원한 방송, 주문·승인 시각</td></tr>
+            <tr><th scope="row">로그인 상태</th>
+                <td>세션 쿠키(JSESSIONID)와 요청 위조 방지 쿠키(XSRF-TOKEN). 로그인 세션은 서버에 저장됩니다.</td></tr>
+            <tr><th scope="row">접속 기록</th>
+                <td>요청마다 남는 접속 기록(access log)을 따로 남기도록 설정하지 않습니다. 다만 서버 실행 기록(오류 등)은 남을 수 있습니다.</td></tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section aria-labelledby="purpose">
+        <h2 id="purpose">2. 이용 목적</h2>
+        <ul>
+            <li>회원 확인과 로그인 유지</li>
+            <li>라이브 방송·다시 보기·댓글 기능 제공(닉네임은 방송과 댓글에 표시됩니다)</li>
+            <li>후원 결제 처리와 결제 기록 보관</li>
+        </ul>
+        <p>광고, 분석, 추적 목적의 쿠키나 도구는 쓰지 않습니다.</p>
+    </section>
+
+    <section aria-labelledby="retention">
+        <h2 id="retention">3. 보유 기간과 삭제</h2>
+        <p>회원 정보는 탈퇴할 때까지 보관합니다.
+            <!--/* 탈퇴 기능은 플래그(chzzk.account.deletion-enabled)로 켜지므로, 꺼진 동안은 계정 화면 대신 이메일 요청으로 안내한다 */-->
+            <th:block th:if="${legal.deletionEnabled()}"><a th:href="@{/account}" href="/account">계정 화면</a>에서 탈퇴할 수 있습니다.</th:block>
+            <th:block th:unless="${legal.deletionEnabled()}">탈퇴 기능을 준비하고 있습니다. 그동안은
+                <a th:href="|mailto:${legal.contactEmail()}|" th:text="${legal.contactEmail()}" href="#">연락 이메일</a>로 탈퇴를 요청해 주세요.</th:block>
+        </p>
+        <!--/* 아래 처리 범위는 탈퇴 기능(#67~#69)이 들어가야 사실이 되므로, 플래그가 켜졌을 때만 보인다 */-->
+        <th:block th:if="${legal.deletionEnabled()}">
+        <p>탈퇴하면 바로 다음처럼 처리합니다.</p>
+        <ul>
+            <li><strong>지웁니다:</strong> 아이디·닉네임·비밀번호 해시(알아볼 수 없는 값으로 덮어씀), 내 방송(영상 파일 포함), 내 댓글, 내가 보낸 후원 메시지</li>
+            <li><strong>익명화해 남깁니다:</strong> 회원 기록(회원 번호와 가입 시각만 남고 누구인지 알 수 없음). 후원 기록과 연결되어 있기 때문입니다.</li>
+            <li><strong>남깁니다:</strong> 후원 기록(주문 번호, 결제 키, 금액, 결제 상태·실패 사유, 시각). 후원한·받은 회원은 "탈퇴한 회원"으로 표시됩니다.</li>
+        </ul>
+        </th:block>
+        <p>후원 기록은 전자상거래 등에서의 소비자보호에 관한 법률의 대금결제 기록 보존 기간(5년)을 근거로 <strong>5년 이상 보관</strong>하며, 기간이 지나도 자동으로 지우지 않습니다.</p>
+    </section>
+
+    <section aria-labelledby="processors">
+        <h2 id="processors">4. 처리 위탁</h2>
+        <table>
+            <thead><tr><th scope="col">받는 곳</th><th scope="col">맡기는 일</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">토스페이먼츠</th>
+                <td>후원 결제 처리. 지금은 테스트 결제만 쓰므로 실제 돈이 오가지 않고, 실제 카드 등 결제 수단 정보를 받지 않습니다.</td></tr>
+            <tr><th scope="row">Oracle(Oracle Cloud)</th>
+                <td>서버 운영과 위 정보의 보관</td></tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section aria-labelledby="transfer">
+        <h2 id="transfer">5. 국외 이전</h2>
+        <p>서버가 해외에 있어 위 1의 정보가 국외에 저장됩니다.</p>
+        <ul>
+            <li>받는 곳: Oracle(Oracle Cloud Infrastructure)</li>
+            <li>국가: 싱가포르(싱가포르 리전 서버)</li>
+            <li>항목: 위 1의 저장하는 정보</li>
+            <li>시기와 방법: 서비스를 이용할 때 네트워크로 서버에 전송되어 저장</li>
+            <li>보유 기간: 위 3과 같음</li>
+        </ul>
+    </section>
+
+    <section aria-labelledby="external">
+        <h2 id="external">6. 외부 서비스 연결</h2>
+        <p>아래 연결에서는 브라우저가 해당 서버에 직접 접속하므로 IP 주소와 브라우저 정보가 그쪽에 전달될 수 있습니다.</p>
+        <ul>
+            <li>화면 글꼴: Google Fonts에서 글꼴을 불러옵니다.</li>
+            <li>라이브 연결: 기기끼리 연결할 주소를 찾으려고 Google의 공개 STUN 서버에 접속합니다.</li>
+            <li th:if="${legal.turnRelayEnabled()}">라이브 중계: 기기끼리 직접 연결되지 않으면 중계 서버(TURN)에 접속해 영상·음성을 주고받습니다.</li>
+            <li>라이브 방송은 기기끼리 직접 연결하므로, 방송하는 사람과 시청하는 사람의 IP 주소가 서로에게 전달될 수 있습니다.</li>
+            <li>후원 결제 화면: 토스페이먼츠 결제 창을 불러옵니다.</li>
+        </ul>
+    </section>
+
+    <section aria-labelledby="rights">
+        <h2 id="rights">7. 이용자의 권리</h2>
+        <p>내 정보의 열람, 정정, 삭제, 처리 정지를 요청할 수 있습니다. 아래 이메일로 요청하면 본인인지 확인한 뒤 처리하고 결과를 알려 드립니다.</p>
+    </section>
+
+    <section aria-labelledby="contact">
+        <h2 id="contact">8. 개인정보 보호책임자와 문의</h2>
+        <p>개인정보 보호책임자: 타닥 라이브 운영자 ·
+            <a th:href="|mailto:${legal.contactEmail()}|" th:text="${legal.contactEmail()}" href="#">연락 이메일</a></p>
+        <p>이 방침이 바뀌면 이 페이지에 새 시행일과 함께 올립니다.</p>
+    </section>
+
+    <p><a th:href="@{/support}" href="/support">지원 페이지로</a></p>
+</main>
+</body>
+</html>
