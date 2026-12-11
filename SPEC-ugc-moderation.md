@@ -36,7 +36,8 @@ Apple 1.2가 요구하는 것과 이 모듈의 대응:
 6. **운영자.** 역할 테이블을 새로 만들지 않고, 설정 `chzzk.moderation.admin-member-ids`(환경변수 `CHZZK_ADMIN_MEMBER_IDS`, 쉼표로 구분)에 적힌 **회원 번호**를 운영자로 본다. **로그인 아이디로 판정하지 않는다:** 가입이 열려 있고 탈퇴하면 아이디를 비워 주므로(`account-deletion` 가정 1), 운영자가 탈퇴했거나 설정에 적은 아이디가 아직 가입되지 않았으면 아무나 그 아이디로 가입해 운영자가 될 수 있다. 회원 번호는 바뀌지 않고, 탈퇴한 운영자의 번호는 익명화된 행이라 로그인할 수 없다. 이 회원 번호는 화면에 나가지 않고 설정에만 있다. 기본값은 비어 있다(운영자 없음). 운영자 여부는 기존 소유자 검사처럼 컨트롤러·서비스가 확인한다. 운영자 회원 번호는 비밀 값은 아니지만 공개할 이유도 없으므로 GitHub Secrets → 배포 환경 변수로 넣는다.
 7. **운영자 신고 처리 화면 `/admin/reports`.** 처리 안 된 신고를 최신순으로 보여 준다(대상 미리보기·링크, 사유, 같은 대상 신고 수). 행동은 셋:
    - **콘텐츠 삭제:** 댓글 삭제, 녹화방송 삭제(영상 파일 포함), 라이브는 종료 후 삭제. 기존 삭제 흐름을 운영자 권한으로 부른다.
-   - **이용 정지:** 회원에 `suspendedAt`을 기록한다. 정지된 회원은 로그인할 수 없고, 남은 세션은 `account-deletion` #69의 필터가 끊는다(필터가 `deletedAt`과 함께 `suspendedAt`도 본다). **정지된 회원의 탈퇴:** 로그인할 수 없어 스스로 탈퇴할 수 없으므로, 지원 페이지와 처리방침에 "이용이 정지된 회원은 `support@zoek.im`으로 탈퇴를 요청하면 운영자가 처리한다"고 적는다운영자는 `/admin`에서 운영자 확인 뒤 `account-deletion`의 `AccountDeletionService.execute(memberId)`를 부른다(비밀번호 검사 없는 유일한 진입점, `account-deletion` 가정 6). **한계:** 탈퇴하면 아이디가 풀리므로, 정지된 사람이 탈퇴를 요청한 뒤 같은 아이디로 다시 가입할 수 있다. 1.0은 이를 막지 않는다(Risks "정지 회피"와 같은 한계). **방송 중인 라이브는 기존 종료 경로(`LiveBroadcastService.end`)로 끝낸다.** 시청자 종료 알림과 클러스터의 Redis 전파가 그대로 따라오고(알림은 커밋 뒤), 방이 닫히면서 방송자의 시그널링 WebSocket도 닫힌다. **알려진 한계:** 정지된 회원이 *시청자*로 열어 둔 시그널링 WebSocket은 바로 끊지 않는다. 이 연결로는 영상만 받고 글을 쓸 수 없으며(채팅이 없고 댓글은 HTTP라 필터가 막음), 연결이 끊기면 다시 들어올 수 없다.
+   - **이용 정지:** 회원에 `suspendedAt`을 기록한다. 정지된 회원은 로그인할 수 없고, 남은 세션은 `account-deletion` #69의 필터가 끊는다(필터가 `deletedAt`과 함께 `suspendedAt`도 본다). **정지된 회원의 탈퇴:** 로그인할 수 없어 스스로 탈퇴할 수 없으므로, 지원 페이지와 처리방침에 "이용이 정지된 회원은 `support@zoek.im`으로 탈퇴를 요청하면 운영자가 처리한다"고 적는다.
+   - **운영자 대리 탈퇴 화면:** `/admin/reports` 화면 아래에 "회원 대리 탈퇴" 폼(로그인 아이디 입력 + 확인 체크)을 둔다. 요청 메일에는 회원 번호가 아니라 로그인 아이디가 오므로 아이디로 찾는다. `POST /admin/members/delete`는 `report/AdminMemberController`가 받고, **이 컨트롤러가 `ModerationProperties.isAdmin`으로 먼저 검사**한 뒤 `member`의 아이디 조회 → `AccountDeletionService.execute(memberId)`를 부른다(비밀번호 검사 없는 유일한 진입점, `account-deletion` 가정 6). 정지된 회원만 대상으로 한다(정지되지 않은 회원은 스스로 탈퇴할 수 있으므로 "정지된 회원만 대리 탈퇴할 수 있습니다" 오류). **한계:** 탈퇴하면 아이디가 풀리므로, 정지된 사람이 탈퇴를 요청한 뒤 같은 아이디로 다시 가입할 수 있다. 1.0은 이를 막지 않는다(Risks "정지 회피"와 같은 한계). **방송 중인 라이브는 기존 종료 경로(`LiveBroadcastService.end`)로 끝낸다.** 시청자 종료 알림과 클러스터의 Redis 전파가 그대로 따라오고(알림은 커밋 뒤), 방이 닫히면서 방송자의 시그널링 WebSocket도 닫힌다. **알려진 한계:** 정지된 회원이 *시청자*로 열어 둔 시그널링 WebSocket은 바로 끊지 않는다. 이 연결로는 영상만 받고 글을 쓸 수 없으며(채팅이 없고 댓글은 HTTP라 필터가 막음), 연결이 끊기면 다시 들어올 수 없다.
    - **문제 없음:** 신고만 닫는다.
    - 같은 대상의 신고는 한 번에 함께 닫힌다. 대상이 이미 지워졌으면 "이미 삭제됨"으로 보여 준다.
    - 운영자가 로그인하면 머리글에 처리 안 된 신고 수가 보인다.
@@ -69,6 +70,7 @@ src/main/java/kr/devcourse/chzzk/report/       → 위 층(comment·broadcast·l
   MemberDeletingListener.java          → 탈퇴 시 신고·차단 정리(moderation의 BlockService를 부름)
   ModerationProperties.java            → chzzk.moderation.admin-member-ids
   AdminReportController.java           → /admin/reports, 처리 행동
+  AdminMemberController.java           → POST /admin/members/delete(정지된 회원 대리 탈퇴, isAdmin 검사 후 execute)
 src/main/java/kr/devcourse/chzzk/member/…   → suspendedAt, 로그인 거부, 가입 시 약관 동의 확인, 필터가 정지도 확인
 src/main/java/kr/devcourse/chzzk/comment/CommentService.java → 보는 사람 기준 차단 거르기, 금지어 검사, 차단당한 회원의 댓글 쓰기 거부
 src/main/java/kr/devcourse/chzzk/broadcast/…, live/…        → 제목 금지어 검사, 운영자 삭제
@@ -115,6 +117,7 @@ public class BlockService {
   - 차단: 차단하면 차단한 사람 화면에서 그 회원의 댓글·방송(웹 목록)이 안 보임, 다른 사람 화면에는 보임, 차단당한 회원은 차단한 사람의 방송에 댓글을 못 씀, 해제하면 다시 보임
   - 금지어: 댓글·제목·닉네임에 목록 단어(대소문자·공백 섞어도) → 저장 안 됨, 안내 문구
   - 약관: 동의 체크 없이 가입 → 거부, `/terms` 200, 바닥글에 링크
+  - 대리 탈퇴: 비로그인 `POST /admin/members/delete` → 로그인 화면 302, 운영자 아님 → 403·회원 그대로, 정지 안 된 회원 → 오류·그대로, 정지된 회원 → 탈퇴 처리(익명화·방송·댓글 정리)
   - 운영자: 비로그인이면 `/admin/reports` 로그인 화면으로 302, 로그인했지만 운영자가 아니면 403, 운영자는 목록·삭제·정지·문제 없음, 정지된 회원은 로그인 실패·남은 세션 끊김·새 WebSocket 핸드셰이크(`/ws/**`) 거부·방송 중이던 라이브 종료(시청자 종료 알림), 같은 대상 신고가 함께 닫힘
   - 탈퇴: 탈퇴한 회원의 신고·차단이 지워짐
 - **수동:** 공개 서버에서 테스트 계정 두 개로 신고 → 운영자 처리, 차단, 앱 웹 화면에서 같은 흐름.

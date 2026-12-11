@@ -58,7 +58,7 @@ Source spec: `SPEC-ugc-moderation.md`(2026-12-11 승인) · 모듈 지도: `CAPA
 - Files: `moderation/BannedWords.java`, `resources/moderation/banned-words.txt`, 댓글·방송·회원가입 서비스, 테스트
 
 ### 7. 마무리
-- 처리방침에 신고·차단·정지 항목, `report`의 `MemberDeleting` 리스너(차단은 `moderation`의 `BlockService`로)로 탈퇴한 회원의 신고·차단 정리와 탈퇴한 회원 대상 신고 닫기(`member`는 두 패키지를 모름), 지원 페이지·처리방침에 정지 회원의 탈퇴 요청 방법, GLOSSARY(신고·차단·이용 정지·운영자), README(운영자 설정·신고 처리 방법), 배포 설정에 `CHZZK_ADMIN_MEMBER_IDS`(GitHub Secrets).
+- 처리방침에 신고·차단·정지 항목, `report`의 `MemberDeleting` 리스너(차단은 `moderation`의 `BlockService`로)로 탈퇴한 회원의 신고·차단 정리와 탈퇴한 회원 대상 신고 닫기(`member`는 두 패키지를 모름), 지원 페이지·처리방침에 정지 회원의 탈퇴 요청 방법, 운영자 대리 탈퇴(`report/AdminMemberController`, `POST /admin/members/delete`, 정지된 회원만), GLOSSARY(신고·차단·이용 정지·운영자), README(운영자 설정·신고 처리 방법), 배포 설정에 `CHZZK_ADMIN_MEMBER_IDS`(GitHub Secrets).
 - 병합·배포 뒤 공개 서버에서 테스트 계정 두 개로 확인.
 - Files: `templates/legal/privacy.html`, `member/AccountDeletionService.java`, `GLOSSARY.md`, `README.md`, 배포 설정(`deploy/`·`k8s/` 중 환경 변수 넣는 곳), 테스트
 

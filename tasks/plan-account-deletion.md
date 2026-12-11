@@ -38,6 +38,8 @@ Source spec: `SPEC-account-deletion.md`(2026-12-11 승인) · 모듈 지도: `CA
 
 ### 2. 탈퇴 기본 흐름
 
+- 로그인 시 `MemberDetailsService`는 `deletedAt`이 있는 회원을 "없는 회원"으로 다룬다. 익명화 해시(BCrypt 형식 아님)를 `matches`에 넘기면 경고 로그가 쌓이므로, 비밀번호 비교 전에 걸러 낸다.
+
 - 테스트 먼저: 비밀번호가 틀리면 400·오류 문구·변화 없음 / 같은 세션에서 5번째로 틀리면 세션이 끝나 로그인 화면으로, 그 세션으로 `/account` 접근 시 로그인 화면(4번째까지는 그대로 다시 입력 가능) / 성공하면 로그아웃, 옛 아이디로 로그인 실패, 같은 아이디로 새로 가입 성공, 내가 쓴 댓글 없음, 내가 보낸 후원은 "탈퇴한 회원"·메시지 없이 남고 합계 그대로 / 익명화 아이디에 회원 번호가 들어가지 않고 길이가 `loginId` 컬럼(20자)을 넘지 않음(`deleted-` + 무작위 12자) / 리스너 하나가 실패하면 전부 롤백 / 승인 직후 주문이 실패로 닫혀 있으면 리다이렉트 경로가 이 주문의 결제를 취소함(스펙 가정 8) / 중간 실패 시 변화 없음.
 - 함께: ADR 0005(익명화 결정), GLOSSARY "탈퇴"·"탈퇴한 회원", "후원"·"후원자" 정의 보충. 결정 문서를 코드와 같은 PR에 둔다.
 - Files: `member/Member.java`, `member/AccountDeletionService.java`, `member/AccountController.java`, `templates/member/account-delete.html`, `comment/CommentService.java`, 후원 서비스, `AccountDeletionWebTest.java`, `docs/adr/0005-anonymize-member-on-deletion.md`, `GLOSSARY.md`
