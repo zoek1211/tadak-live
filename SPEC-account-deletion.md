@@ -58,10 +58,10 @@ Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
    - 지원 페이지(`legal-pages`)의 "회원 탈퇴 방법"이 `/account`를 가리킨다.
    - **켜는 시점(설정 `chzzk.account.deletion-enabled`, 기본 꺼짐).** 작업마다 병합하면 바로 공개 서버에 배포된다. 방송 정리(#68)·세션 끊기(#69)가 들어가기 전에 탈퇴가 켜지면 "탈퇴했는데 방송이 남고 다른 기기는 로그인된" 중간 상태가 공개된다. 그래서 꺼져 있으면 `/account`에 탈퇴 링크를 보이지 않고 `/account/delete`는 404로 둔다. 마지막 작업(#70)에서 켠다.
    - **비밀번호 다시 입력의 시도 횟수 제한은 두지 않는다.** 지금 로그인에도 제한이 없다. 로그인과 탈퇴에 함께 적용할 제한은 Deferred.
-6. **처리는 한 트랜잭션.** 새 `AccountDeletionService`가 기존 서비스(라이브 종료·삭제, 녹화방송 삭제, 댓글 삭제)를 순서대로 부르고 마지막에 회원을 익명화한다. 중간에 실패하면 전부 되돌린다. 영상 파일 삭제는 DB 커밋 뒤에 한다(커밋 전에 지웠다가 롤백되면 파일만 사라지므로). 지금 `RecordedBroadcastService.delete`가 파일을 언제 지우는지 구현 때 확인하고, 커밋 전이면 커밋 뒤로 옮긴다.
+6. **처리는 한 트랜잭션, 다른 도메인 정리는 이벤트로.** `live`·`broadcast`·`comment`·`donation`은 이미 `member`를 import한다. 그래서 `member`의 `AccountDeletionService`가 이 서비스들을 직접 부르면 `member → 도메인 → member` 순환이 생겨 CODING_STANDARDS "모듈 경계"(한 방향 의존)를 깬다. 대신 **`AccountDeletionService`는 비밀번호를 확인한 뒤 `MemberDeleting(memberId)` 이벤트를 내고, 마지막에 회원을 익명화한다.** 각 도메인은 이 이벤트를 `@EventListener`(동기, 같은 트랜잭션)로 받아 자기 데이터를 자기 서비스로 정리한다(`live`: 방송 중이면 종료 후 삭제, `broadcast`: 녹화방송 삭제, `comment`: 내 댓글 삭제, `donation`: 메시지 지우기·대기 주문 닫기, `moderation`·`report`: 신고·차단 정리). 방송→댓글 방향에서 이미 쓰는 방식이다. 리스너가 동기라 하나라도 실패하면 전부 되돌린다(`@TransactionalEventListener`를 쓰면 커밋 뒤에 돌아 되돌릴 수 없으므로 쓰지 않는다). 영상 파일 삭제는 DB 커밋 뒤에 한다(커밋 전에 지웠다가 롤백되면 파일만 사라지므로). 지금 `RecordedBroadcastService.delete`가 파일을 언제 지우는지 구현 때 확인하고, 커밋 전이면 커밋 뒤로 옮긴다.
 7. **방송 중인 라이브 종료는 기존 종료 경로를 쓴다.** 시청자에게 종료 알림이 가고, 클러스터 모드에서는 Redis로 다른 인스턴스에도 퍼진다(ADR 0004). **알림·Redis 전파는 커밋 뒤에 나간다:** 종료 경로는 `LiveEnded` 이벤트만 내고, 받는 쪽 `SignalingHandler.onLiveEnded`가 `@TransactionalEventListener`(기본 AFTER_COMMIT)라 탈퇴 트랜잭션이 롤백되면 알림도 나가지 않는다. 테스트로 "탈퇴가 롤백되면 종료 알림이 없다"를 고정한다.
 8. **탈퇴와 결제 승인이 겹칠 때 돈이 빠져나간 채 실패로 남지 않게 한다.** 성공 리다이렉트는 토스 승인 API를 부른 뒤 조건부 갱신(`confirmIfPending`)을 하는데, 그 사이에 탈퇴가 주문을 실패로 닫으면 지금 코드는 승인된 결제를 취소하지 않고 `ALREADY_FINISHED`만 돌려준다(`DonationService.confirm`의 `updated == 0` 경로). 이때 **이 주문의 결제(응답 `orderId`가 같음)이고 리다이렉트 경로면 `cancelQuietly`로 되돌린다.** 웹훅은 ADR 0003대로 취소하지 않는다. 승인 전에 이미 닫힌 주문은 승인 API를 부르지 않으므로 결제가 확정되지 않는다(토스 결제창 인증만 된 결제는 승인 없이 만료). 테스트: "승인 직후 주문이 실패로 바뀌면 결제를 취소한다". 테스트 결제라 실제 돈은 오가지 않지만, 실결제로 바꾸기 전에 막아 둘 구멍이다.
-8. **GLOSSARY에 "탈퇴"와 "탈퇴한 회원"을 더한다.** "후원"·"후원자" 정의에 탈퇴 뒤 표시를 덧붙인다.
+9. **GLOSSARY에 "탈퇴"와 "탈퇴한 회원"을 더한다.** "후원"·"후원자" 정의에 탈퇴 뒤 표시를 덧붙인다.
 
 ## Tech Stack
 
@@ -80,11 +80,13 @@ Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
 ```
 src/main/java/kr/devcourse/chzzk/member/Member.java                 → deleted_at, anonymize()
 src/main/java/kr/devcourse/chzzk/member/AccountController.java      → GET /account, GET·POST /account/delete
-src/main/java/kr/devcourse/chzzk/member/AccountDeletionService.java → 탈퇴 처리(한 트랜잭션)
+src/main/java/kr/devcourse/chzzk/member/AccountDeletionService.java → 탈퇴 처리(한 트랜잭션, MemberDeleting 발행 후 익명화)
+src/main/java/kr/devcourse/chzzk/member/MemberDeleting.java         → 탈퇴 이벤트(다른 도메인이 받아 정리)
+src/main/java/kr/devcourse/chzzk/live/…, broadcast/…               → MemberDeleting 리스너: 방송 종료·삭제
 src/main/java/kr/devcourse/chzzk/member/DeletedMemberFilter.java    → 탈퇴한 회원의 남은 세션 끊기(가정 4 A)
 src/main/java/kr/devcourse/chzzk/member/SecurityConfig.java         → /account/** 로그인 필요, 필터 등록
-src/main/java/kr/devcourse/chzzk/comment/CommentService.java        → 회원의 댓글 모두 삭제
-src/main/java/kr/devcourse/chzzk/donation/…                         → 회원이 보낸 후원 메시지 지우기
+src/main/java/kr/devcourse/chzzk/comment/CommentService.java        → MemberDeleting 리스너: 회원의 댓글 모두 삭제
+src/main/java/kr/devcourse/chzzk/donation/…                         → MemberDeleting 리스너: 보낸 후원 메시지 지우기, 대기 주문 닫기
 src/main/resources/templates/member/account.html, account-delete.html
 src/main/resources/templates/fragments/layout.html                  → 닉네임 → /account 링크, 탈퇴 안내
 src/test/java/kr/devcourse/chzzk/AccountDeletionWebTest.java
@@ -97,7 +99,8 @@ GLOSSARY.md
 ```java
 /**
  * 회원 탈퇴: 내 방송·댓글을 지우고, 후원 기록은 남기되 회원을 알아볼 수 없게 바꾼다(ADR 0005).
- * 기존 삭제 흐름을 그대로 불러 댓글·영상 파일 정리 규칙을 한 곳에만 둔다.
+ * 다른 도메인은 member를 알므로 직접 부르지 않고 MemberDeleting 이벤트로 알린다(순환 의존 방지).
+ * 각 도메인의 동기 리스너가 같은 트랜잭션 안에서 자기 데이터를 정리한다.
  */
 @Service
 public class AccountDeletionService {
@@ -109,12 +112,13 @@ public class AccountDeletionService {
      */
     @Transactional
     public void delete(Long memberId, String rawPassword) {
-        // ... 방송 중 라이브 종료 → 내 방송 삭제 → 내 댓글 삭제 → 보낸 후원 메시지 지움 → 회원 익명화
+        // ... 비밀번호 확인 → events.publishEvent(new MemberDeleting(memberId)) → 회원 익명화
+        // 동기 리스너라 도메인 정리 중 예외가 나면 이 트랜잭션 전체가 롤백된다.
     }
 }
 ```
 
-- 회원 패키지 안에 두되, 다른 도메인의 데이터는 그 도메인 서비스를 통해서만 지운다(리포지토리를 직접 부르지 않음).
+- 회원 패키지는 다른 도메인을 import하지 않는다. 다른 도메인의 데이터는 그 도메인의 `MemberDeleting` 리스너가 자기 서비스로 지운다(리포지토리를 직접 부르지 않음).
 - 화면 문구는 한국어, 오류는 무엇을 하면 되는지 한 문장(CODING_STANDARDS).
 
 ## Testing Strategy

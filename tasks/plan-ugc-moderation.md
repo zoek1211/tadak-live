@@ -42,7 +42,7 @@ Source spec: `SPEC-ugc-moderation.md`(2026-12-11 승인) · 모듈 지도: `CAPA
 - Files: `moderation/Report.java`·`ReportRepository.java`·`ReportService.java`·`ReportController.java`, `templates/moderation/report-new.html`, `templates/fragments/comments.html`, 녹화방송 상세·라이브 시청 템플릿(신고 버튼), `ModerationWebTest.java`
 
 ### 3. 운영자 신고 처리 화면
-- 테스트 먼저: 운영자 아님 → 403, 운영자는 처리 안 된 신고 목록·같은 대상 신고 수, 콘텐츠 삭제(댓글·녹화방송·라이브 종료 후 삭제), 문제 없음, 같은 대상 신고 함께 닫힘, 이미 지워진 대상은 "이미 삭제됨", 운영자 머리글에 신고 수.
+- 테스트 먼저: 비로그인 → 로그인 화면 302, 운영자 아님 → 403, 운영자는 처리 안 된 신고 목록·같은 대상 신고 수, 콘텐츠 삭제(댓글·녹화방송·라이브 종료 후 삭제), 문제 없음, 같은 대상 신고 함께 닫힘, 이미 지워진 대상은 "이미 삭제됨", 운영자 머리글에 신고 수.
 - Files: `moderation/ModerationProperties.java`, `moderation/AdminReportController.java`, `templates/moderation/admin-reports.html`, 각 도메인 서비스의 운영자 삭제 메서드, `templates/fragments/layout.html`, 테스트
 
 ### 4. 이용 정지
@@ -58,7 +58,7 @@ Source spec: `SPEC-ugc-moderation.md`(2026-12-11 승인) · 모듈 지도: `CAPA
 - Files: `moderation/BannedWords.java`, `resources/moderation/banned-words.txt`, 댓글·방송·회원가입 서비스, 테스트
 
 ### 7. 마무리
-- 처리방침에 신고·차단·정지 항목, `AccountDeletionService`에 탈퇴한 회원의 신고·차단 정리와 탈퇴한 회원 대상 신고 닫기, GLOSSARY(신고·차단·이용 정지·운영자), README(운영자 설정·신고 처리 방법), 배포 설정에 `CHZZK_ADMIN_LOGIN_IDS`(GitHub Secrets).
+- 처리방침에 신고·차단·정지 항목, `MemberDeleting` 리스너(`moderation`·`report`)로 탈퇴한 회원의 신고·차단 정리와 탈퇴한 회원 대상 신고 닫기(`member`는 두 패키지를 모름), 지원 페이지·처리방침에 정지 회원의 탈퇴 요청 방법, GLOSSARY(신고·차단·이용 정지·운영자), README(운영자 설정·신고 처리 방법), 배포 설정에 `CHZZK_ADMIN_MEMBER_IDS`(GitHub Secrets).
 - 병합·배포 뒤 공개 서버에서 테스트 계정 두 개로 확인.
 - Files: `templates/legal/privacy.html`, `member/AccountDeletionService.java`, `GLOSSARY.md`, `README.md`, 배포 설정(`deploy/`·`k8s/` 중 환경 변수 넣는 곳), 테스트
 

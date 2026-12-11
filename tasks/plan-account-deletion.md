@@ -10,8 +10,8 @@ Source spec: `SPEC-account-deletion.md`(2026-12-11 승인) · 모듈 지도: `CA
 
 ## Architecture Decisions
 
-- **회원 익명화(ADR 0005).** `Member`에 `deletedAt`과 `anonymize()`를 둔다. 아이디 `deleted-<id>`, 닉네임 `탈퇴한 회원`, BCrypt 형식이 아닌 비밀번호 해시. 후원 기록의 외래 키는 그대로 둔다.
-- **`AccountDeletionService`가 순서를 갖고, 실제 삭제는 각 도메인 서비스가 한다.** 회원 패키지가 다른 도메인의 리포지토리를 직접 부르지 않는다. 그래서 각 도메인 서비스에 "회원의 것을 모두" 처리하는 메서드를 더한다(`CommentService.deleteAllByAuthor`, 후원 메시지 지우기, 방송 정리).
+- **회원 익명화(ADR 0005).** `Member`에 `deletedAt`과 `anonymize()`를 둔다. 아이디 `deleted-<무작위 12자>`(정확히 20자, 회원 번호를 쓰지 않음), 닉네임 `탈퇴한 회원`, BCrypt 형식이 아닌 비밀번호 해시. 후원 기록의 외래 키는 그대로 둔다.
+- **`AccountDeletionService`는 `MemberDeleting` 이벤트를 내고, 실제 삭제는 각 도메인의 동기 리스너가 한다.** 다른 도메인이 이미 `member`를 알기 때문에 회원 패키지가 그 서비스들을 부르면 순환 의존이 생긴다(스펙 가정 6). 각 도메인 서비스에 "회원의 것을 모두" 처리하는 메서드(`CommentService.deleteAllByAuthor`, 후원 메시지 지우기, 방송 정리)를 더하고 그 도메인의 `@EventListener`가 부른다.
 - **한 트랜잭션, 파일 삭제는 커밋 뒤.** 3번 작업에서 `RecordedBroadcastService.delete`의 파일 삭제 시점을 확인하고, 커밋 전이면 `@TransactionalEventListener(phase = AFTER_COMMIT)` 등으로 옮긴다.
 - **다른 세션 끊기는 필터(`DeletedMemberFilter`).** 로그인된 요청마다 회원의 `deletedAt`을 확인한다(정적 리소스 제외). 단독·클러스터 모드에서 같은 구현이다.
 - **탈퇴 기능은 설정 `chzzk.account.deletion-enabled`(기본 꺼짐)로 숨겨 두고 #70에서 켠다.** 작업마다 병합하면 바로 배포되므로, 방송 정리·세션 끊기가 들어가기 전의 중간 상태가 공개되지 않게 한다.
@@ -38,7 +38,7 @@ Source spec: `SPEC-account-deletion.md`(2026-12-11 승인) · 모듈 지도: `CA
 
 ### 2. 탈퇴 기본 흐름
 
-- 테스트 먼저: 비밀번호가 틀리면 400·오류 문구·변화 없음 / 성공하면 로그아웃, 옛 아이디로 로그인 실패, 같은 아이디로 새로 가입 성공, 내가 쓴 댓글 없음, 내가 보낸 후원은 "탈퇴한 회원"·메시지 없이 남고 합계 그대로 / 익명화 아이디에 회원 번호가 들어가지 않음(`deleted-` + 무작위) / 승인 직후 주문이 실패로 닫혀 있으면 리다이렉트 경로가 이 주문의 결제를 취소함(스펙 가정 8) / 중간 실패 시 변화 없음.
+- 테스트 먼저: 비밀번호가 틀리면 400·오류 문구·변화 없음 / 성공하면 로그아웃, 옛 아이디로 로그인 실패, 같은 아이디로 새로 가입 성공, 내가 쓴 댓글 없음, 내가 보낸 후원은 "탈퇴한 회원"·메시지 없이 남고 합계 그대로 / 익명화 아이디에 회원 번호가 들어가지 않고 길이가 `loginId` 컬럼(20자)을 넘지 않음(`deleted-` + 무작위 12자) / 리스너 하나가 실패하면 전부 롤백 / 승인 직후 주문이 실패로 닫혀 있으면 리다이렉트 경로가 이 주문의 결제를 취소함(스펙 가정 8) / 중간 실패 시 변화 없음.
 - 함께: ADR 0005(익명화 결정), GLOSSARY "탈퇴"·"탈퇴한 회원", "후원"·"후원자" 정의 보충. 결정 문서를 코드와 같은 PR에 둔다.
 - Files: `member/Member.java`, `member/AccountDeletionService.java`, `member/AccountController.java`, `templates/member/account-delete.html`, `comment/CommentService.java`, 후원 서비스, `AccountDeletionWebTest.java`, `docs/adr/0005-anonymize-member-on-deletion.md`, `GLOSSARY.md`
 
@@ -46,7 +46,7 @@ Source spec: `SPEC-account-deletion.md`(2026-12-11 승인) · 모듈 지도: `CA
 
 - 테스트 먼저: 탈퇴하면 내 녹화방송·라이브 방송이 없고 영상 파일도 지워짐, 그 방송에 남이 쓴 댓글도 지워짐, 방송 중이던 라이브는 종료된 뒤 삭제됨(시청자 종료 알림) / 탈퇴가 롤백되면 종료 알림이 나가지 않음(알림은 커밋 뒤, 스펙 가정 7).
 - 구현 첫 단계: 녹화방송 삭제의 파일 삭제 시점 확인(Architecture Decisions).
-- Files: `AccountDeletionService.java`, `live/LiveBroadcastService.java`, `broadcast/RecordedBroadcastService.java`, `AccountDeletionWebTest.java`
+- Files: `live/`·`broadcast/`의 `MemberDeleting` 리스너, `live/LiveBroadcastService.java`, `broadcast/RecordedBroadcastService.java`, `AccountDeletionWebTest.java`
 
 ### 4. 다른 세션 끊기 필터
 

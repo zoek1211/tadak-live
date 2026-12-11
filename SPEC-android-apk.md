@@ -35,6 +35,7 @@ Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
    - 워크플로 기본 권한은 `contents: read`, Release를 만드는 작업에만 `permissions: contents: write`를 준다.
    - 서명 단계와 Release 단계는 **`main` 푸시에서만**(`if: github.event_name == 'push' && github.ref == 'refs/heads/main'`) 돈다. PR 실행에는 Secret이 아예 쓰이지 않는다.
    - 키스토어를 파일로 푼 뒤에는 실패해도 지우도록 `if: always()` 정리 단계를 둔다.
+   - `concurrency: { group: android-release, cancel-in-progress: false }`로 Release 실행을 한 번에 하나만 돌린다. 푸시가 연달아 들어와 두 실행이 겹치면 오래된 빌드가 `android-latest`에 나중에 올라가거나, APK와 본문의 SHA-256이 서로 다른 빌드의 것이 될 수 있다.
 
 ## Tech Stack
 
