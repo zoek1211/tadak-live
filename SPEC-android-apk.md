@@ -19,7 +19,7 @@ Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
    - 키스토어 파일은 base64로 GitHub Secret(`ANDROID_KEYSTORE_BASE64`)에, 비밀번호·별칭은 각각 Secret에 둔다. CI가 실행 중에만 파일로 풀고 끝나면 지운다.
    - **키스토어를 잃어버리면 이미 설치한 사람들이 업데이트를 받을 수 없다**(같은 키로 서명해야 업데이트로 인정). 그래서 원본을 비밀번호 관리자에도 백업한다. 나중에 Google Play에 올릴 때 이 키를 업로드 키로 쓸 수 있다.
    - Tauri가 만든 `gen/android/app/build.gradle.kts`에 서명 설정을 더한다. 로컬에서는 git에 넣지 않는 `keystore.properties`에서, CI에서는 환경변수에서 읽는다.
-4. **버전.** `1.0.<워크플로 실행 번호>`. Tauri는 `versionCode`를 따로 주지 않으면 `major×1000000 + minor×1000 + patch`로 만든다. 그러면 실행 번호가 1000을 넘을 때 `1.1.0`과 같은 값이 되는 등 꼬일 수 있으므로 **`versionCode`를 실행 번호로 직접 준다**(`bundle.android.versionCode`를 `--config`로 덮어씀). 실행 번호는 늘 커지므로 업데이트 설치가 된다. 만든 APK의 `versionCode`를 `aapt dump badging`으로 확인한다.
+4. **버전.** `1.0.<워크플로 실행 번호>`. Tauri는 `versionCode`를 따로 주지 않으면 `major×1000000 + minor×1000 + patch`로 만든다. 그러면 실행 번호가 1000을 넘을 때 `1.1.0`과 같은 값이 되는 등 꼬일 수 있으므로 **`versionCode`를 실행 번호로 직접 준다**(`bundle.android.versionCode`를 `--config`로 덮어씀). 실행 번호는 늘 커지므로 업데이트 설치가 된다. 만든 APK의 `versionCode`를 `aapt dump badging`으로 확인한다. **주의:** 워크플로 파일을 새로 만들거나 이름을 바꾸면 실행 번호가 1로 돌아가 업데이트 설치가 막힌다. 그럴 때는 `versionCode = 오프셋 + 실행 번호`로 마지막 값보다 크게 만든다.
 5. **Releases와 "latest" 문제.** 데스크톱 워크플로는 Release를 `--latest`로 만들고, 다운로드 페이지가 `releases/latest/download/<파일>`로 데스크톱 파일을 가리킨다. Android Release가 "latest"가 되면 **데스크톱 다운로드 링크가 깨진다.** 그래서:
    - 버전별 Release `android-v1.0.N`은 `--latest=false`로 만든다(기록용). **`android-latest` Release를 처음 만들 때도 `--latest=false`를 준다.** 빠뜨리면 그 순간 데스크톱 링크가 깨진다.
    - 고정 주소용으로 **움직이는 Release `android-latest`** 하나를 두고, 빌드마다 같은 이름의 APK를 덮어쓴다(`gh release upload --clobber`). 다운로드 주소는 `…/releases/download/android-latest/Tadak-Live-android-arm64.apk`로 고정된다.
@@ -33,6 +33,7 @@ Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
 7. **PR에서는 빌드만 확인한다.** `desktop/**`를 바꾸는 PR에서 서명 없는 APK 빌드가 되는지 확인한다(Secret이 필요 없게). 트리거는 `pull_request`만 쓰고 **`pull_request_target`은 쓰지 않는다.** `pull_request_target`은 포크 PR의 코드를 Secret이 있는 환경에서 돌릴 수 있어 서명 키가 새어 나갈 수 있다. 시간이 오래 걸리면 PR 확인은 Deferred로 미룬다.
 8. **워크플로 권한과 비밀 정리.**
    - 워크플로 기본 권한은 `contents: read`, Release를 만드는 작업에만 `permissions: contents: write`를 준다.
+   - 서드파티 액션(공식 `actions/*` 밖)은 태그가 아니라 커밋 SHA로 고정한다. 서명 키가 있는 작업에서 태그가 바뀐 액션이 돌면 키가 새어 나갈 수 있다.
    - 서명 단계와 Release 단계는 **`main` 푸시에서만**(`if: github.event_name == 'push' && github.ref == 'refs/heads/main'`) 돈다. PR 실행에는 Secret이 아예 쓰이지 않는다.
    - 키스토어를 파일로 푼 뒤에는 실패해도 지우도록 `if: always()` 정리 단계를 둔다.
    - `concurrency: { group: android-release, cancel-in-progress: false }`로 Release 실행을 한 번에 하나만 돌린다. 푸시가 연달아 들어와 두 실행이 겹치면 오래된 빌드가 `android-latest`에 나중에 올라가거나, APK와 본문의 SHA-256이 서로 다른 빌드의 것이 될 수 있다.
