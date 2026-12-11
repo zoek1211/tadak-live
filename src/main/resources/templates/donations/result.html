@@ -18,5 +18,6 @@
         <a class="button" th:href="${kind.name() == 'LIVE'} ? @{/live/{id}(id=${broadcastId})} : @{/broadcasts/{id}(id=${broadcastId})}" th:text="${success} ? '방송으로 돌아가기' : '다시 시도하기'">방송으로 돌아가기</a>
     </p>
 </main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

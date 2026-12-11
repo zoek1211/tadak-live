@@ -36,5 +36,13 @@
         <a class="button button-ghost" th:href="@{/download}">앱 받기</a>
     </nav>
 </header>
+<!--/* 모든 화면 바닥글. 스토어 심사자와 이용자가 어느 화면에서든 처리방침·지원으로 갈 수 있게 한다(SPEC-legal-pages.md 가정 7) */-->
+<footer th:fragment="footer" class="site-footer">
+    <nav aria-label="정책과 지원">
+        <a th:href="@{/privacy}" href="/privacy">개인정보처리방침</a>
+        <span aria-hidden="true">·</span>
+        <a th:href="@{/support}" href="/support">지원</a>
+    </nav>
+</footer>
 </body>
 </html>
