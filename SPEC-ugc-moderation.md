@@ -1,0 +1,161 @@
+# Spec: ugc-moderation — V1
+
+Status: proposed · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("심사 요건: 신고·차단") · 목표: 12/17 공개 서버 배포 · 함께 쓰는 것: `account-deletion` #69의 세션 끊기 필터
+
+## Objective
+
+라이브·녹화방송·댓글은 **사용자 생성 콘텐츠(UGC)**라서, Apple 가이드라인 1.2가 요구하는 장치를 서버(웹 화면)에 만든다. 앱은 웹 화면을 열어 같은 기능을 쓴다(지도 공통 결정 3).
+
+Apple 1.2가 요구하는 것과 이 모듈의 대응:
+
+| Apple 1.2 요구 | 이 모듈 |
+|---|---|
+| 부적절한 콘텐츠가 올라가지 않게 거르는 방법 | 금지어 필터(댓글·방송 제목·닉네임) |
+| 부적절한 콘텐츠를 신고하는 방법과 빠른 대응 | 신고 + 운영자 신고 처리 화면, 24시간 안 처리 약속 |
+| 괴롭히는 사용자를 차단하는 기능 | 회원 차단 |
+| 공개된 연락처 | `legal-pages`의 `support@zoek.im` |
+| (심사 실무) 부적절한 콘텐츠에 무관용이라는 약관에 사용자가 동의 | 이용약관 `/terms` + 가입 시 필수 동의 |
+
+사용자:
+- **회원:** 문제 있는 댓글·방송·회원을 신고하고, 보기 싫은 회원을 차단한다.
+- **운영자(나):** 신고 목록을 보고 콘텐츠를 지우거나 회원 이용을 정지한다.
+- **심사자:** 테스트 계정으로 신고·차단을 눌러 본다.
+
+## 가정
+
+1. **신고는 로그인한 회원만.** 비로그인 신고를 받으면 스팸 신고를 막을 방법이 없다. 대상은 댓글, 녹화방송, 라이브 방송, 회원. 사유는 고르기(스팸·광고, 혐오·괴롭힘, 성적인 콘텐츠, 폭력·위험, 기타) + 선택 설명(200자). 같은 회원이 같은 대상을 두 번 신고할 수 없다(DB 유일 제약). 신고당한 사람에게 누가 신고했는지 알리지 않는다.
+2. **신고 버튼 위치.** 댓글마다(남의 댓글에만), 녹화방송 상세, 라이브 시청 화면, 댓글 작성자 닉네임 옆 메뉴(회원 신고·차단). 신고 화면은 별도 페이지 `GET /reports/new?type=…&id=…` → `POST /reports`. 앱 웹 화면에서도 그대로 쓰도록 자바스크립트 팝업 대신 페이지로 한다.
+3. **차단 효과.** A가 B를 차단하면:
+   - A가 보는 웹 화면에서 B의 댓글이 안 보인다(`CommentService.list`가 보는 사람 기준으로 거름).
+   - A가 보는 웹 방송 목록에서 B의 방송이 안 보인다.
+   - B는 A의 방송에 댓글을 쓸 수 없다.
+   - **한계:** 앱의 방송 목록은 쿠키 없는 공개 API(`/api/broadcasts`)로 그리므로 누가 보는지 몰라 거를 수 없다. 1.0에서는 앱 목록에 차단한 회원의 방송이 보일 수 있다(Risks). 차단 관리(해제)는 `/account`의 "차단한 회원" 목록에서 한다.
+4. **금지어 필터.** `src/main/resources/moderation/banned-words.txt`(한 줄에 한 단어, 한국어·영어 기본 목록)를 읽어, 댓글 본문·방송 제목·닉네임을 저장하기 전에 검사한다. 대소문자와 공백을 무시하고 포함 여부로 본다. 걸리면 저장하지 않고 "사용할 수 없는 표현이 있습니다"를 보여 준다(어느 단어인지는 보여 주지 않는다). 완벽한 필터가 아니고, 신고·운영자 처리와 함께 쓰는 첫 번째 거름망이다. 기존 데이터는 검사하지 않는다.
+5. **이용약관과 동의.** `GET /terms`(이용약관): 금지 콘텐츠, **부적절한 콘텐츠와 괴롭힘에 무관용**, 신고는 24시간 안에 확인, 위반 시 콘텐츠 삭제·이용 정지. 회원가입 화면에 "이용약관에 동의합니다" **필수 체크박스**를 두고 서버가 확인한다. 기존 회원에게 다시 동의를 받지는 않는다(심사 계정은 새로 만든다). `legal-pages`의 바닥글에 "이용약관"을 더한다. 동의 시각은 저장하지 않는다(Open Questions 2).
+6. **운영자.** 역할 테이블을 새로 만들지 않고, 설정 `chzzk.moderation.admin-login-ids`(환경변수 `CHZZK_ADMIN_LOGIN_IDS`, 쉼표로 구분)에 적힌 아이디를 운영자로 본다. 기본값은 비어 있다(운영자 없음). 운영자 여부는 기존 소유자 검사처럼 컨트롤러·서비스가 확인한다. 운영자 아이디는 비밀 값은 아니지만 공개할 이유도 없으므로 GitHub Secrets → 배포 환경 변수로 넣는다.
+7. **운영자 신고 처리 화면 `/admin/reports`.** 처리 안 된 신고를 최신순으로 보여 준다(대상 미리보기·링크, 사유, 같은 대상 신고 수). 행동은 셋:
+   - **콘텐츠 삭제:** 댓글 삭제, 녹화방송 삭제(영상 파일 포함), 라이브는 종료 후 삭제. 기존 삭제 흐름을 운영자 권한으로 부른다.
+   - **이용 정지:** 회원에 `suspendedAt`을 기록한다. 정지된 회원은 로그인할 수 없고, 남은 세션은 `account-deletion` #69의 필터가 끊는다(필터가 `deletedAt`과 함께 `suspendedAt`도 본다).
+   - **문제 없음:** 신고만 닫는다.
+   - 같은 대상의 신고는 한 번에 함께 닫힌다. 대상이 이미 지워졌으면 "이미 삭제됨"으로 보여 준다.
+   - 운영자가 로그인하면 머리글에 처리 안 된 신고 수가 보인다.
+8. **알림은 만들지 않는다.** 서버에서 메일을 보내는 수단이 없다. 운영자가 하루 한 번 이상 `/admin/reports`를 확인한다. 이용약관의 "24시간 안 확인" 약속은 이 운영 습관으로 지킨다(Risks).
+9. **처리방침 갱신.** 신고·차단은 새로 저장하는 개인정보다. `legal-pages`가 12/15에 먼저 배포되므로, 이 모듈이 처리방침 표에 "신고(신고한 회원·대상·사유·설명·시각)", "차단(차단한·차단된 회원·시각)", "이용 정지 시각"을 더한다.
+10. **탈퇴와의 관계.** 탈퇴한 회원이 한 신고·차단은 지운다(탈퇴한 회원의 것). 탈퇴한 회원을 대상으로 한 신고는 "이미 삭제됨"으로 닫는다. `account-deletion`의 `AccountDeletionService`에 이 정리를 한 줄 더한다.
+
+## Tech Stack
+
+기존 그대로: Spring Boot 4.1, Spring Security, Spring Data JPA(`ddl-auto=update`로 새 테이블 `report`, `member_block`, `member.suspended_at`), Thymeleaf, JUnit 5 + MockMvc. 새 의존성 없음.
+
+## Commands
+
+```bash
+./gradlew test --tests 'kr.devcourse.chzzk.ModerationWebTest'
+./gradlew test
+CHZZK_ADMIN_LOGIN_IDS=admin ./gradlew bootRun     # http://localhost:8080/admin/reports
+```
+
+## Project Structure
+
+```
+src/main/java/kr/devcourse/chzzk/moderation/
+  Report.java, ReportRepository.java, ReportService.java, ReportController.java   → 신고
+  MemberBlock.java, MemberBlockRepository.java, BlockService.java, BlockController.java → 차단
+  BannedWords.java                     → 금지어 목록 읽기·검사
+  ModerationProperties.java            → chzzk.moderation.admin-login-ids
+  AdminReportController.java           → /admin/reports, 처리 행동
+src/main/java/kr/devcourse/chzzk/member/…   → suspendedAt, 로그인 거부, 가입 시 약관 동의 확인, 필터가 정지도 확인
+src/main/java/kr/devcourse/chzzk/comment/CommentService.java → 보는 사람 기준 차단 거르기, 금지어 검사, 차단당한 회원의 댓글 쓰기 거부
+src/main/java/kr/devcourse/chzzk/broadcast/…, live/…        → 제목 금지어 검사, 운영자 삭제
+src/main/resources/moderation/banned-words.txt
+src/main/resources/templates/moderation/report-new.html, admin-reports.html
+src/main/resources/templates/legal/terms.html              → 이용약관(legal 패키지 컨트롤러에 GET /terms 추가)
+src/main/resources/templates/legal/privacy.html            → 신고·차단 항목 추가
+src/main/resources/templates/fragments/comments.html, layout.html, member/signup.html, member/account.html
+src/test/java/kr/devcourse/chzzk/ModerationWebTest.java
+GLOSSARY.md                                                → 신고, 차단, 이용 정지, 운영자
+```
+
+## Code Style
+
+```java
+/**
+ * 차단: 회원이 다른 회원을 차단한다. 차단은 보는 사람 기준이라 화면을 그릴 때 거르고, 데이터는 지우지 않는다.
+ */
+@Service
+public class BlockService {
+
+    /** 보는 사람(viewerId)이 차단한 회원 번호들. 비로그인이면 빈 집합(거르지 않음). */
+    @Transactional(readOnly = true)
+    public Set<Long> blockedBy(Long viewerId) {
+        if (viewerId == null) {
+            return Set.of();
+        }
+        return blocks.findBlockedIds(viewerId);
+    }
+}
+```
+
+- 새 도메인 패키지 `moderation`. 다른 도메인 데이터 삭제는 그 도메인 서비스로(운영자 권한 메서드를 더함).
+- 운영자 검사는 `ModerationProperties.isAdmin(loginId)` 한 곳.
+
+## Testing Strategy
+
+- **MockMvc(`ModerationWebTest`), 테스트 먼저:**
+  - 신고: 비로그인 → 로그인 화면, 댓글·녹화방송·라이브·회원 신고 성공, 같은 대상 두 번 → 안내, 자기 콘텐츠 신고 불가
+  - 차단: 차단하면 차단한 사람 화면에서 그 회원의 댓글·방송(웹 목록)이 안 보임, 다른 사람 화면에는 보임, 차단당한 회원은 차단한 사람의 방송에 댓글을 못 씀, 해제하면 다시 보임
+  - 금지어: 댓글·제목·닉네임에 목록 단어(대소문자·공백 섞어도) → 저장 안 됨, 안내 문구
+  - 약관: 동의 체크 없이 가입 → 거부, `/terms` 200, 바닥글에 링크
+  - 운영자: 운영자가 아니면 `/admin/reports` 403, 운영자는 목록·삭제·정지·문제 없음, 정지된 회원은 로그인 실패·남은 세션 끊김, 같은 대상 신고가 함께 닫힘
+  - 탈퇴: 탈퇴한 회원의 신고·차단이 지워짐
+- **수동:** 공개 서버에서 테스트 계정 두 개로 신고 → 운영자 처리, 차단, 앱 웹 화면에서 같은 흐름.
+
+## Boundaries
+
+- **Always:** 테스트 먼저, 신고자 비공개, 운영자 검사 한 곳, 처리방침에 새 저장 항목 반영.
+- **Ask first:** 역할 테이블·권한 체계 도입, 외부 콘텐츠 검사 서비스(AI 필터 등), 메일 발송 수단 추가, 기존 데이터 일괄 검사.
+- **Never:** 신고자를 신고당한 사람에게 노출, 운영자 아이디를 저장소에 커밋, 금지어에 걸린 단어를 사용자에게 그대로 보여 주기(우회 학습).
+
+## Success Criteria
+
+1. 로그인한 회원이 남의 댓글·녹화방송·라이브·회원을 신고할 수 있다.
+2. 회원을 차단하면 그 회원의 댓글이 웹 화면에서 안 보이고, 그 회원은 내 방송에 댓글을 쓸 수 없다. `/account`에서 해제할 수 있다.
+3. 금지어가 들어간 댓글·방송 제목·닉네임은 저장되지 않는다.
+4. 새로 가입하려면 이용약관(무관용 조항 포함)에 동의해야 한다.
+5. 운영자가 `/admin/reports`에서 신고를 보고 콘텐츠 삭제·이용 정지·문제 없음으로 처리할 수 있고, 운영자가 아니면 403.
+6. 정지된 회원은 로그인할 수 없고 남은 세션이 끊긴다.
+7. 처리방침에 신고·차단·정지 항목이 있다.
+8. 앱에서 연 웹 화면으로도 신고·차단이 된다.
+9. `./gradlew test` 통과, GLOSSARY 갱신.
+
+## Out of Scope (Deferred)
+
+- 앱 방송 목록에서 차단한 회원 거르기 → 1.1(로그인한 사용자용 목록 API 필요)
+- 라이브 채팅·라이브 화면 자체의 실시간 필터 → 라이브 영상은 P2P라 서버가 보지 못한다. 신고로 대응
+- 신고 알림 메일 → 메일 발송 수단이 생기면
+- 이용 정지 해제 화면 → 운영자가 드물게 DB에서. 필요하면 V2
+- 자동 숨김(신고 N건이면 자동 숨김) → V2
+
+## Risks
+
+| 위험 | 영향 | 대응 |
+|---|---|---|
+| 범위가 커서 12/17을 넘김 | 상 | 작업을 "심사에 꼭 필요한 순서"로 쪼갬: 약관 동의 → 신고 → 운영자 처리 → 차단 → 금지어. 금지어가 가장 늦게 가도 신고·차단은 먼저 배포 |
+| 앱 목록에 차단한 회원의 방송이 보여 심사에서 지적 | 중 | 심사 메모에 "차단은 댓글과 웹 목록에 적용, 앱 목록은 다음 버전"을 적지 않고, 차단 효과를 댓글 중심으로 시연. 반려되면 1.1 범위를 당김 |
+| 운영자가 24시간 안에 확인하지 못함 | 중 | 심사 기간에는 하루 두 번 확인. 머리글 신고 수 표시 |
+| 금지어 오탐(정상 단어가 걸림) | 낮 | 목록을 짧게 시작하고, 걸린 사례를 보고 조정 |
+| `account-deletion` #69 필터가 늦어짐 | 중 | 정지 작업을 #69 뒤에 둠(차단 관계) |
+
+## Decisions (승인 필요)
+
+1. **운영자는 설정의 아이디 목록**(역할 테이블 없음).
+2. **신고는 로그인한 회원만, 페이지 방식.**
+3. **차단은 댓글·웹 목록·댓글 쓰기에 적용, 앱 목록은 1.1.**
+4. **금지어 필터는 파일 목록 + 포함 검사.**
+5. **이용약관을 이 모듈에서 만들고 가입 시 필수 동의.** (`legal-pages`에서 미뤘던 이용약관을 심사 요건 때문에 당김)
+6. **이용 정지 포함**(탈퇴용 필터를 재사용해 비용이 작음).
+
+## Open Questions
+
+1. 위 결정 6가지.
+2. 약관 동의 시각을 저장할지. 저장하지 않으면 "언제 동의했나"를 증명할 수 없지만, 가입한 회원은 모두 동의한 것이므로 가입 시각으로 대신할 수 있다. 권장: 저장하지 않음.

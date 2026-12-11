@@ -1,0 +1,151 @@
+# Spec: ios-release — V1
+
+Status: proposed · 모듈 지도: `CAPABILITY-MAP-mobile.md`(iOS 단계 표) · 의도: `docs/intent/mobile-release.md` · 앞 모듈: `mobile-app` #53, `legal-pages` #61, `account-deletion` #65, `ugc-moderation`
+
+## Objective
+
+`mobile-app`이 만든 iOS 앱을 **TestFlight 공개 베타**로 내고, **App Store 정식 심사**를 제출한다. 12월 31일의 최소 성공 기준은 TestFlight 공개 링크이고, 정식 출시는 심사 통과 여부에 달려 있다(의도 문서).
+
+| 단계 | 날짜 | 조건 |
+|---|---|---|
+| App Store Connect 앱 등록, 이름 확보 | 12/13 | Apple Developer Program 가입 완료(12/11) |
+| 내부 TestFlight 업로드 | 12/14 | `mobile-app` #54 뒤. 심사 없음. 서명·업로드 경로 확인 |
+| 외부 베타 심사 제출 | 12/18 | 서버 모듈 세 개 배포 뒤 |
+| TestFlight 공개 링크 | 12/20 목표 | 베타 앱 심사 통과 |
+| App Store 정식 심사 제출 | 12/20 | 스크린샷·설명·개인정보 라벨 준비 |
+| 반려 대응 | 12/28까지 | `SPEC-mobile-app.md` 결정 6 |
+
+사용자:
+- **나(운영자):** 이 문서의 절차대로 빌드하고 올리고 심사에 답한다. 대부분 App Store Connect 웹 화면에서 하는 일이라 **사용자가 직접 하는 단계가 많다.**
+- **테스터·면접관:** 공개 링크로 TestFlight에서 설치한다.
+- **심사자:** 테스트 계정과 심사 메모로 기능을 확인한다.
+
+## 가정
+
+1. **1.0은 이 Mac에서 수동으로 빌드·업로드한다.** CI 자동화는 서명 인증서·프로비저닝·API 키를 GitHub Secrets로 옮겨야 해서 하루 이상 걸린다. 마감 안에서는 손으로 하는 편이 빠르고, 절차를 직접 겪는 것이 이번 목표(출시 경험)와도 맞다. 자동화는 Deferred.
+2. **서명은 Xcode 자동 서명.** 팀 ID는 환경변수(`APPLE_DEVELOPMENT_TEAM`)로 Tauri에 넘긴다. Tauri 2는 설정 `bundle.iOS.developmentTeam` 또는 이 환경변수를 쓴다. 팀 ID는 서명된 앱에 들어가는 값이라 비밀은 아니지만, 저장소에 두지 않고 환경에서 넣는다.
+3. **빌드·업로드 명령.** `pnpm tauri ios build --export-method app-store-connect`로 `.ipa`를 만들고, **Transporter 앱** 또는 `xcrun altool --upload-app`(App Store Connect API 키)으로 올린다. 정확한 옵션은 구현할 때 Tauri 공식 문서 "App Store" 배포 절을 따른다. API 키(`.p8`)는 `~/.appstoreconnect/private_keys/`에만 두고 저장소에 넣지 않는다.
+4. **버전.** 앱 버전 `1.0.0`(`tauri.ios.conf.json`), 빌드 번호는 올릴 때마다 1씩 늘린다. 같은 빌드 번호는 다시 올릴 수 없다.
+5. **App Store Connect 등록 정보.**
+
+   | 항목 | 값 |
+   |---|---|
+   | 이름 | 타닥 라이브(이미 쓰이면 "타닥 라이브 - 불가 방송" 등) |
+   | 번들 ID | `im.zoek.tadak` |
+   | 기본 언어 | 한국어 |
+   | 카테고리 | 엔터테인먼트(보조: 소셜 네트워킹) |
+   | 가격·판매 국가 | 무료, 대한민국 |
+   | 개인정보 처리방침 URL | `https://tadak.zoek.im/privacy` |
+   | 지원 URL | `https://tadak.zoek.im/support` |
+   | 저작권 | 2026 zoek1211 |
+   | 연령 등급 | 설문에 사실대로 답한다. 사용자 생성 콘텐츠·라이브가 있어 높은 등급이 나올 수 있다 |
+   | 제3자 콘텐츠 | 있음(사용자가 올린 영상·댓글) |
+
+6. **개인정보 라벨(App Privacy).** 앱과 앱이 여는 웹 화면에서 수집하는 것을 기준으로 답한다. 추적(Tracking)은 하지 않는다.
+
+   | 데이터 유형 | 수집 | 사용자와 연결 | 목적 |
+   |---|---|---|---|
+   | 사용자 ID(아이디) | 예 | 예 | 앱 기능 |
+   | 기타 사용자 콘텐츠(댓글·방송 제목) | 예 | 예 | 앱 기능 |
+   | 사진 또는 비디오(녹화방송 영상) | 예 | 예 | 앱 기능. 영상 등록은 웹에서 하지만 앱에서 재생된다 |
+   | 구매 내역 | 아니요 | — | 앱에서 후원을 뺐다(`SPEC-mobile-app.md` 결정 7) |
+   | 연락처·위치·진단·사용 데이터 | 아니요 | — | 수집하지 않음 |
+
+   처리방침(`legal-pages`)과 내용이 같아야 한다. 다르면 둘 다 고친다.
+7. **수출 규정(암호화).** 표준 HTTPS만 쓰므로 `Info.plist`에 `ITSAppUsesNonExemptEncryption = false`를 넣어 업로드마다 묻지 않게 한다.
+8. **개인정보 매니페스트(PrivacyInfo.xcprivacy).** Apple은 특정 API를 쓰는 앱에 사용 이유 선언을 요구한다. Tauri가 만든 iOS 프로젝트에 필요한지 확실하지 않다. 첫 업로드(12/14) 뒤 Apple이 경고 메일(ITMS-91053 등)을 보내면 그때 `gen/apple`에 추가한다.
+9. **심사용 테스트 계정.** 공개 서버에 심사 전용 회원(`appreview`)을 만든다. 비밀번호는 App Store Connect 심사 정보 칸에만 적고 저장소·문서에 남기지 않는다. 심사 중에는 이 계정의 녹화방송 하나와 댓글 몇 개를 미리 만들어 둔다.
+10. **심사 메모(영어·한국어 함께).**
+    - 테스트 계정 아이디·비밀번호
+    - 앱 구성: 방송 목록·녹화방송 플레이어는 앱 화면, 로그인·댓글·라이브 시청은 같은 서비스의 웹 화면을 앱 안에서 연다. 왜 그렇게 했는지 한 문장
+    - 라이브는 누군가 방송 중일 때만 목록에 보인다. 심사 기간에 방송이 없으면 녹화방송으로 기능을 확인해 달라는 안내
+    - UGC 대응: 신고(댓글·방송·회원), 차단, 금지어 필터, 이용약관 무관용 조항, 운영자가 24시간 안에 확인, 연락처 `support@zoek.im`
+    - 회원 탈퇴 위치: 머리글 닉네임 → 내 정보 → 회원 탈퇴
+    - 후원 기능은 앱에서 제공하지 않음
+11. **스크린샷.** iPhone 6.9인치 크기(시뮬레이터 iPhone Pro Max)로 3~5장: 방송 목록, 녹화방송 재생, 라이브 시청, 댓글. 실제 공개 서버 화면을 찍는다. 화면에 다른 사람의 개인정보가 보이지 않게 심사 계정의 콘텐츠로 찍는다.
+12. **TestFlight 그룹.** 내부 그룹(나)과 외부 그룹 "공개 베타"(공개 링크 켬, 인원 제한은 기본). 외부 그룹 첫 빌드는 베타 앱 심사를 받는다. 베타 심사 정보에도 테스트 계정과 "무엇을 테스트할지"를 적는다.
+13. **다운로드 페이지와 README.** `/download`의 "휴대폰에서는" 절이 지금 "iPhone·Android 앱은 따로 없습니다"라고 쓴다. 공개 링크가 생기면 iPhone 안내를 TestFlight(나중에 App Store) 링크로 바꾼다. 링크는 설정 값(`chzzk.mobile.ios-url`)으로 넣어 TestFlight → App Store로 바뀔 때 코드 변경 없이 바꾼다. README에 iOS 배포 절차 요약과 비용(연 99달러)을 적는다.
+14. **반려 대응.** 반려되면 Resolution Center의 사유를 이슈에 옮겨 적고, 코드 수정이 필요한지 설명만 필요한지 나눈다. 4.2(최소 기능)는 `SPEC-mobile-app.md` 결정 6을 따른다. 12월에 정식 출시가 안 되어도 TestFlight 공개 링크로 목표는 채워진다.
+
+## Tech Stack
+
+Xcode(최신 정식 버전, Apple의 최소 SDK 요건 충족), Tauri 2 iOS 빌드, App Store Connect, TestFlight, Transporter 또는 `xcrun altool`. 서버 쪽은 Spring Boot 설정 값 하나(`chzzk.mobile.ios-url`)와 다운로드 템플릿.
+
+## Commands
+
+```bash
+cd desktop
+export APPLE_DEVELOPMENT_TEAM=<팀 ID>          # 셸에서만, 커밋하지 않음
+pnpm tauri ios build --export-method app-store-connect
+# 결과 .ipa 를 Transporter 로 올리거나:
+xcrun altool --upload-app --type ios --file <ipa 경로> --apiKey <키 ID> --apiIssuer <발급자 ID>
+```
+
+## Project Structure
+
+```
+desktop/src-tauri/tauri.ios.conf.json       → 버전 1.0.0, 빌드 번호
+desktop/src-tauri/gen/apple/…/Info.plist    → ITSAppUsesNonExemptEncryption=false
+desktop/src-tauri/gen/apple/…/PrivacyInfo.xcprivacy → (필요할 때만)
+src/main/resources/templates/download/index.html    → iPhone 안내·링크
+src/main/java/kr/devcourse/chzzk/download/…          → chzzk.mobile.ios-url 설정 바인딩
+src/test/java/kr/devcourse/chzzk/DownloadPageWebTest.java
+docs/release/ios.md                         → 빌드·업로드·심사 절차, 심사 메모 원문(비밀번호 제외), 반려 기록
+README.md
+```
+
+## Code Style
+
+설정 바인딩은 `DesktopDownloads`와 같은 방식이다. 절차 문서(`docs/release/ios.md`)는 다음에 같은 일을 할 사람이 그대로 따라 할 수 있게 명령과 화면 위치를 순서대로 쓴다.
+
+## Testing Strategy
+
+- **MockMvc:** `/download`의 iPhone 안내에 설정한 링크가 나오고, 설정이 비어 있으면 지금처럼 "브라우저로 쓰세요" 안내가 나온다.
+- **TestFlight 내부 테스트(iPhone 실기기):** `SPEC-mobile-app.md` Success Criteria 3~10을 TestFlight 빌드로 다시 확인한다(시뮬레이터 빌드와 릴리스 빌드는 다를 수 있다).
+- **심사 전 점검표(`docs/release/ios.md`):** 테스트 계정 로그인, 신고·차단, 탈퇴 위치, 처리방침·지원 URL 열림, 후원이 앱에 없음, 카메라·마이크 권한 요청 없음.
+
+## Boundaries
+
+- **Always:** 비밀 값(API 키, 테스트 계정 비밀번호, 인증서)은 이 Mac과 App Store Connect에만, 빌드 번호 올리기, 처리방침과 개인정보 라벨 일치, 심사 메모에 사실만.
+- **Ask first:** 앱 이름·카테고리·판매 국가 변경, 심사 메모 제출, 심사 제출 버튼, 공개 링크 공유, 반려에 대한 이의 제기.
+- **Never:** 비밀 값 커밋, 심사자를 속이는 설명(예: 없는 기능을 있다고 쓰기), 심사 중 서버에서 심사 대상 기능을 끄기.
+
+## Success Criteria
+
+1. App Store Connect에 `im.zoek.tadak` 앱이 등록돼 있다.
+2. 내부 TestFlight 빌드가 iPhone 실기기에 설치되고 `mobile-app` 확인 항목을 통과한다.
+3. 외부 베타 심사를 통과하고 **TestFlight 공개 링크**로 누구나 설치할 수 있다(12/20 목표, 12/31 필수).
+4. App Store 정식 심사가 제출돼 있다. 통과하면 App Store 링크가 생긴다.
+5. `/download`의 iPhone 안내가 공개 링크를 가리킨다.
+6. `docs/release/ios.md`에 절차·심사 메모·반려 기록이 있고, 비밀 값은 없다.
+7. README에 iOS 배포 요약과 비용이 있다.
+
+## Out of Scope (Deferred)
+
+- CI에서 iOS 빌드·업로드 자동화(fastlane 또는 `xcodebuild` + API 키) → 1.1 이후
+- 영어 등 다른 언어 등록 정보, 다른 나라 판매 → 필요하면
+- 앱 미리보기 영상 → 선택 사항
+- iPad 전용 지원 → 폰 레이아웃 그대로
+
+## Risks
+
+| 위험 | 영향 | 대응 |
+|---|---|---|
+| 베타 앱 심사·정식 심사가 연말에 느림 | 상 | 일정의 하루 여유, 12/31 기준은 TestFlight 공개 링크 |
+| 4.2·1.2·5.1.1(v)로 반려 | 상 | 서버 모듈 세 개로 1.2·5.1.1(v) 대응, 4.2는 `mobile-app` 결정 6 |
+| 앱 이름이 이미 쓰임 | 중 | 12/13에 등록하며 확인, 대체 이름 준비 |
+| 서명·프로비저닝 오류로 업로드 실패 | 중 | 12/14 내부 업로드로 일찍 발견 |
+| 개인정보 매니페스트·SDK 요건 경고 | 중 | 첫 업로드 뒤 메일 확인, `gen/apple`에 추가 |
+| 심사 기간에 라이브가 없어 라이브 기능을 못 봄 | 낮 | 심사 메모에 안내, 녹화방송으로 확인 |
+
+## Decisions (승인 필요)
+
+1. **1.0은 수동 빌드·업로드**, CI는 나중.
+2. **판매 국가 대한민국, 무료, 카테고리 엔터테인먼트.**
+3. **개인정보 라벨은 가정 6 표대로.**
+4. **다운로드 페이지 iPhone 링크는 설정 값**(TestFlight → App Store로 코드 없이 교체).
+
+## Open Questions
+
+1. 위 결정 4가지.
+2. 앱 이름 "타닥 라이브"를 App Store에서 쓸 수 있는지 — 12/13 등록 때 확인.

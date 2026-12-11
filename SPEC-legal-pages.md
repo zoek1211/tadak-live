@@ -116,7 +116,7 @@ class LegalController {
 
 ## Out of Scope (Deferred)
 
-- 이용약관 → 스토어 필수가 아니다. 필요하면 V2
+- 이용약관 → `ugc-moderation`에서 만든다(UGC 심사 실무상 무관용 약관 동의가 필요해 당김)
 - 영어 페이지 → 1.0은 한국 스토어만
 - 쿠키 동의 배너 → 필수 쿠키(로그인·CSRF)만 쓴다
 - 신고·탈퇴 화면 자체 → `ugc-moderation`, `account-deletion`
