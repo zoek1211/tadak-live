@@ -71,8 +71,17 @@ class LegalPagesWebTest {
         void 처리방침에_보유_기간이_스펙_문구대로_있다() throws Exception {
             String html = page(context, "/privacy");
             assertThat(html).contains("5년 이상 보관", "자동으로 지우지 않습니다");
-            // 탈퇴 시 처리 범위(스펙 가정 4): 지움 / 익명화해 남김 / 남김
-            assertThat(html).contains("지웁니다", "익명화해 남깁니다", "탈퇴한 회원");
+        }
+
+        @Test
+        void 탈퇴_기능이_꺼져_있으면_아직_없는_처리_범위를_약속하지_않는다() throws Exception {
+            // 처리 범위는 #67~#69가 들어가야 사실이 된다
+            assertThat(page(context, "/privacy")).doesNotContain("익명화해 남깁니다");
+        }
+
+        @Test
+        void TURN을_설정하지_않으면_중계_서버를_적지_않는다() throws Exception {
+            assertThat(page(context, "/privacy")).doesNotContain("TURN");
         }
 
         @Test
@@ -114,6 +123,7 @@ class LegalPagesWebTest {
             registry.add("chzzk.legal.contact-email", () -> "help@example.com");
             registry.add("chzzk.legal.effective-date", () -> "2027-01-02");
             registry.add("chzzk.account.deletion-enabled", () -> "true");
+            registry.add("chzzk.ice.turn-url", () -> "turn:turn.example.com:3478");
         }
 
         @Autowired
@@ -136,6 +146,17 @@ class LegalPagesWebTest {
                 assertThat(html).as(path).contains("href=\"/account\"");
                 assertThat(html).as(path).doesNotContain("탈퇴 기능을 준비하고 있습니다");
             }
+        }
+
+        @Test
+        void 탈퇴_기능이_켜져_있으면_처리_범위를_스펙_문구대로_적는다() throws Exception {
+            // 스펙 가정 4: 지움 / 익명화해 남김 / 남김
+            assertThat(page(context, "/privacy")).contains("지웁니다", "익명화해 남깁니다", "탈퇴한 회원");
+        }
+
+        @Test
+        void TURN을_설정하면_영상이_중계_서버를_거칠_수_있다고_적는다() throws Exception {
+            assertThat(page(context, "/privacy")).contains("중계 서버(TURN)를 거쳐 전달됩니다", "라이브 중계");
         }
     }
 }

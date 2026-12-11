@@ -201,7 +201,7 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
 | 파일 | 역할 |
 | --- | --- |
 | [legal/LegalController.java](src/main/java/kr/devcourse/chzzk/legal/LegalController.java) | `GET /privacy`, `GET /support` |
-| [legal/LegalProperties.java](src/main/java/kr/devcourse/chzzk/legal/LegalProperties.java) | 연락 이메일 `chzzk.legal.contact-email`(환경변수 `CHZZK_LEGAL_CONTACT_EMAIL`, 기본 `support@zoek.im`), 시행일 `chzzk.legal.effective-date`, 탈퇴 안내를 고르는 `chzzk.account.deletion-enabled` |
+| [legal/LegalProperties.java](src/main/java/kr/devcourse/chzzk/legal/LegalProperties.java) | 연락 이메일 `chzzk.legal.contact-email`(환경변수 `CHZZK_LEGAL_CONTACT_EMAIL`, 기본 `support@zoek.im`), 시행일 `chzzk.legal.effective-date`, 탈퇴 안내·처리 범위를 고르는 `chzzk.account.deletion-enabled`, 중계 서버 안내를 고르는 `chzzk.ice.turn-url` |
 
 처리방침은 코드가 실제로 저장하는 것만 적습니다. **저장하는 항목을 바꾸는 PR은 [privacy.html](src/main/resources/templates/legal/privacy.html)과 시행일도 함께 고칩니다.**
 

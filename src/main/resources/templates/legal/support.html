@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
-<!-- 지원 페이지. 스토어 등록 정보의 "지원 URL"이 이 페이지를 가리킨다. 계약: SPEC-legal-pages.md 가정 6 -->
+<!--/* 지원 페이지. 스토어 등록 정보의 "지원 URL"이 이 페이지를 가리킨다. 계약: SPEC-legal-pages.md 가정 6 */-->
 <head th:replace="~{fragments/layout :: head('지원')}"></head>
 <body>
 <header th:replace="~{fragments/layout :: header}"></header>
@@ -18,11 +18,11 @@
         <h2 id="faq">자주 묻는 것</h2>
 
         <h3>부적절한 방송이나 댓글을 신고하려면?</h3>
-        <!-- 신고 화면은 ugc-moderation 에서 만든다. 그 전까지는 이메일로 받는다 -->
+        <!--/* 신고 화면은 ugc-moderation 에서 만든다. 그 전까지는 이메일로 받는다 */-->
         <p>신고할 방송 주소나 댓글 내용을 적어 위 이메일로 보내 주세요.</p>
 
         <h3>회원 탈퇴는 어떻게 하나요?</h3>
-        <!-- 탈퇴 기능은 chzzk.account.deletion-enabled 로 켜진다(SPEC-legal-pages.md 가정 4) -->
+        <!--/* 탈퇴 기능은 chzzk.account.deletion-enabled 로 켜진다(SPEC-legal-pages.md 가정 4) */-->
         <p th:if="${legal.deletionEnabled()}"><a th:href="@{/account}" href="/account">계정 화면</a>에서 탈퇴할 수 있습니다.</p>
         <p th:unless="${legal.deletionEnabled()}">탈퇴 기능을 준비하고 있습니다. 그동안은 위 이메일로 아이디를 적어 탈퇴를 요청해 주세요.</p>
 
