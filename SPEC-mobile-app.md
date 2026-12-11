@@ -1,0 +1,185 @@
+# Spec: mobile-app — V1
+
+Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md`(2026-12-11 승인) · 의도: `docs/intent/mobile-release.md` · 바탕: `SPEC-desktop-app.md`(implemented) · 쓰는 API: `SPEC-broadcast-api.md`(implemented)
+
+## Objective
+
+`desktop/`의 Tauri 2 앱을 **iOS·Android에서도 돌아가게** 넓힌다. 목록·녹화방송 플레이어는 데스크톱과 같은 코드를 쓰고, 데스크톱에서 "새 창"으로 열던 웹 화면(라이브 시청·로그인·회원가입·댓글)은 모바일에서 **한 창 안에서 이동**하는 방식으로 바꾼다. 이 모듈의 결과물은 **시뮬레이터·에뮬레이터와 실기기에서 실행되는 디버그·릴리스 빌드**까지다. 서명, 스토어 등록, 배포는 `ios-release`와 `android-apk`가 맡는다.
+
+사용자:
+- **시청자(iPhone·Android 폰):** 앱을 열면 방송 목록이 보이고, 녹화방송을 바로 재생하고, 라이브는 눌러서 본다. 로그인하면 댓글을 쓸 수 있다.
+- **심사자(Apple):** 테스트 계정으로 로그인해 목록·시청·댓글을 확인하고, 웹 화면에서 신고·차단·탈퇴로 갈 수 있다(그 기능 자체는 서버 모듈들이 만든다).
+- **기존 데스크톱 사용자:** 아무것도 달라지지 않는다.
+
+## 가정
+
+1. **같은 코드베이스, 같은 폴더.** `desktop/`에 모바일 대상을 더한다(지도 공통 결정 1). `pnpm tauri android init`·`pnpm tauri ios init`이 만드는 `src-tauri/gen/android`·`src-tauri/gen/apple`은 **커밋한다.** Tauri가 권장하는 방식이고, 권한 문구·아이콘 같은 네이티브 설정이 이 안에 들어가기 때문이다.
+2. **모바일 설정은 플랫폼별 파일로 덮어쓴다.** `tauri.conf.json`은 그대로 두고 `tauri.ios.conf.json`·`tauri.android.conf.json`에 모바일 값만 적는다. Tauri가 빌드 대상에 맞춰 이 파일을 기본 설정 위에 합친다.
+3. **모바일 식별자는 `im.zoek.tadak`.** 소유한 도메인 `zoek.im`을 거꾸로 쓴 형태다. 데스크톱 식별자 `live.tadak.desktop`은 바꾸지 않는다(지도 공통 결정 2). **스토어에 한 번 올리면 바꿀 수 없다.** 2026-12-11 확정.
+4. **웹 화면은 같은 창 안에서 이동한다.** 모바일에는 `WebviewWindow`(새 창)가 없다. 그래서 `web.ts`가 플랫폼을 보고, 모바일이면 앱의 메인 웹뷰를 웹 주소로 이동시킨다. 데스크톱은 지금처럼 새 창을 연다. 로그인 쿠키는 메인 웹뷰 하나에 남으니, 한 번 로그인하면 이후 시청·댓글 화면도 로그인된 상태다.
+5. **원격 웹 화면에는 앱 권한이 없다.** 메인 웹뷰가 `https://tadak.zoek.im`으로 이동해도 capabilities에 원격 출처(`remote`)를 넣지 않으므로 그 페이지는 Tauri 명령을 부를 수 없다. 데스크톱의 보안 결정과 같다.
+6. **앱으로 돌아오는 길은 두 가지.** Android는 시스템 뒤로 가기 버튼이 웹뷰 기록을 되돌린다. iOS는 시스템 뒤로 가기가 없으므로, 앱에서 연 웹 화면 위에 서버가 **"앱 목록으로" 막대**를 보여 준다(아래 9번의 앱 표시를 보고). 막대는 앱의 로컬 주소로 돌아간다. 이 방식이 실제로 되는지는 첫 작업(탐색)에서 확인한다.
+   **막다른 화면을 만들지 않는다.** 막대는 서버 템플릿이 그리므로, 우리 템플릿이 아닌 화면에서는 돌아갈 길이 없어진다. 그래서 책임을 이렇게 나눈다.
+   - **서버:** 404·500 오류 화면도 같은 레이아웃의 `error.html` 템플릿으로 그려 막대를 보여 준다. 지금은 `templates/error*`·`server.error` 설정이 없어 Spring 기본 오류 페이지라 막대가 없다(2026-12-11 확인).
+   - **앱:** 메인 웹뷰가 허용 출처가 아닌 주소로 이동하려 하면 막고 기본 브라우저로 연다(Rust 쪽 탐색 가로채기). **허용 출처:** 서버 주소(`VITE_TADAK_API_BASE`의 출처, 기본 `https://tadak.zoek.im`)와 **앱 로컬 출처**(iOS `tauri://localhost`, Android `http://tauri.localhost`, 개발 중 `http://localhost:1420`). `http://localhost:1420`은 **디버그 빌드에서만** 허용하고 릴리스 빌드에는 넣지 않는다(Rust `cfg(debug_assertions)`). 앱 로컬 출처가 빠지면 "앱 목록으로" 막대가 막힌다.
+   - **앱:** 웹 화면으로 이동하기 전에 서버에 닿는지 확인하고, 닿지 않으면 이동하지 않고 앱 화면에서 안내한다. 이동한 뒤 연결이 끊겼을 때 WKWebView가 어떻게 동작하는지는 탐색에서 확인한다.
+   - 그래도 막다른 경우가 남으면 Risks의 대안 ②(앱 위에 남는 네이티브 닫기 버튼)로 간다.
+7. **"브라우저로 열기"는 모바일에서도 남긴다.** 웹뷰에서 막히는 화면이 있으면 기본 브라우저(Safari·Chrome)로 연다. `tauri-plugin-opener`가 모바일도 지원한다.
+8. **카메라·마이크 권한은 요청하지 않는다.** 1.0은 시청만 하고 송출은 1.1이다. 쓰지 않는 권한을 선언하면 심사에서 이유를 묻는다. 라이브 시청은 수신만 하므로 권한이 필요 없다.
+9. **앱은 자기를 알린다.** 모바일 웹뷰의 User-Agent 끝에 `TadakLiveApp (<ios|android>)` 표시를 붙인다. Tauri 창 설정 `userAgent`는 기본 UA에 **덧붙이는 게 아니라 통째로 바꾸는** 값일 가능성이 크다. 그러면 `Safari/…`·`Mobile/…` 같은 토큰이 사라져 UA를 보고 동작이 갈리는 페이지(미디어·WebRTC 처리)가 달라질 수 있다. 그래서 **그 기기의 기본 UA 전체 + 앱 표시**를 값으로 써야 하고, 기본 UA를 얻는 방법은 탐색에서 확인한다. 안 되면 Risks의 쿼리·쿠키 대안으로 간다. 버전은 넣지 않는다. 설정 파일에 적은 버전은 앱 버전과 어긋나기 쉽고, 서버는 버전이 필요 없기 때문이다.
+   **형식의 기준은 이 문장이다:** 앱 표시는 정확히 `TadakLiveApp (ios)` 또는 `TadakLiveApp (android)`이고, 서버는 `TadakLiveApp \((ios|android)\)` 정규식으로 찾는다(대소문자 구분). 다른 문서·이슈의 표기가 다르면 이 문장을 따른다. 서버는 이 표시를 보고 ① 후원("장작 넣기") 영역을 숨기고(지도 공통 결정 4), ② iOS에서 "앱 목록으로" 막대를 보여 준다. User-Agent는 위조할 수 있지만 **보안 판단에는 쓰지 않고 화면 표시에만** 쓰므로 문제없다. 이 부분은 백엔드 템플릿 변경이 필요하다(2026-12-11 승인).
+10. **화면 크기 대응.** 데스크톱 CSS는 최소 너비 720px 창을 기준으로 했다. 폰 너비(360~430px)에서 목록 카드가 한 줄에 하나로 쌓이고, 플레이어 영상이 화면 너비에 맞게 줄어들도록 `styles.css`에 미디어 쿼리를 더한다. iPhone 노치·홈 바 영역은 `env(safe-area-inset-*)`로 비운다.
+11. **아이콘은 기존 로고에서 만든다.** `pnpm tauri icon app-icon.svg`가 iOS·Android 아이콘을 `gen/` 안에 만든다.
+12. **서버 주소는 데스크톱과 같다.** `VITE_TADAK_API_BASE`(기본 `https://tadak.zoek.im`). 모바일 웹뷰의 출처(iOS `tauri://localhost`, Android `http://tauri.localhost`)에서 `GET /api/broadcasts`는 이미 열려 있다(`SecurityConfig.apiCors`가 모든 출처의 GET 허용). 이 부분은 서버 변경이 없다.
+13. **CI는 이 모듈에서 만들지 않는다.** 모바일 빌드를 CI에서 할지는 `android-apk`·`ios-release`에서 정한다. 이 모듈은 로컬 빌드만 확인한다. 기존 `desktop.yml`은 데스크톱 빌드가 깨지지 않는지만 계속 확인한다.
+
+## Tech Stack
+
+- Tauri 2(최신 2.x), Rust stable, `@tauri-apps/cli`, `@tauri-apps/api`, `tauri-plugin-opener`
+- 새로 더함: `@tauri-apps/plugin-os` + `tauri-plugin-os`(플랫폼 확인). 2026-12-11 승인. 대안이던 `navigator.userAgent`로 추측하는 방식은 정확하지 않아서 쓰지 않는다.
+- Vite + TypeScript(strict), 테스트 Vitest(jsdom)
+- 모바일 준비물(로컬): Xcode, Android Studio(SDK·NDK), JDK, Rust 대상 `aarch64-apple-ios`·`aarch64-apple-ios-sim`·`aarch64-linux-android`·`x86_64-linux-android` 등. 정확한 목록은 Tauri 공식 문서 "Prerequisites"의 모바일 절을 따른다.
+
+## Commands
+
+```bash
+cd desktop
+pnpm install
+pnpm test                         # Vitest: 기존 + 플랫폼별 웹 화면 열기
+pnpm typecheck                    # tsc --noEmit
+
+# 처음 한 번(gen/ 생성, 커밋함)
+pnpm tauri android init
+pnpm tauri ios init
+pnpm tauri icon app-icon.svg
+
+# 개발 실행
+pnpm tauri android dev            # 에뮬레이터 또는 USB 연결 기기
+pnpm tauri ios dev                # 시뮬레이터(기기 이름을 물으면 선택)
+
+# 빌드(서명·배포는 다른 모듈)
+pnpm tauri android build --apk    # 디버그 서명 APK
+pnpm tauri ios build              # Xcode 프로젝트로 빌드(서명 팀 필요 → ios-release)
+
+# 데스크톱이 안 깨졌는지
+pnpm tauri build
+```
+
+## Project Structure
+
+```
+desktop/
+  src/
+    web.ts                     → 바뀜: 플랫폼이 모바일이면 같은 창 이동, 데스크톱이면 새 창(지금처럼)
+    platform.ts                → 새로: 지금 플랫폼(desktop | ios | android)을 한 곳에서 판단
+    styles.css                 → 바뀜: 폰 너비 미디어 쿼리, safe-area
+  test/
+    web.test.ts                → 바뀜: 모바일·데스크톱 경로 각각
+  src-tauri/
+    tauri.ios.conf.json        → 새로: 식별자, userAgent
+    tauri.android.conf.json    → 새로: 식별자, userAgent
+    capabilities/default.json  → 바뀜: platforms 를 데스크톱으로 한정($schema 도 함께 확인)
+    capabilities/mobile.json   → 새로: 모바일 main 창 권한(`core:webview:allow-create-webview-window` 없음)
+    gen/android/, gen/apple/   → 새로(생성물, 커밋)
+    src/lib.rs                 → 바뀜: tauri-plugin-os 등록, 다른 도메인 이동을 브라우저로 돌리는 탐색 가로채기
+src/main/resources/templates/  → 바뀜: 앱 표시를 보고 후원 영역 숨김, iOS "앱 목록으로" 막대, 새 error.html(오류 화면에도 막대)
+src/main/java/.../             → 바뀜: User-Agent 의 앱 표시를 화면 모델에 넣는 advice
+```
+
+## Code Style
+
+```ts
+/**
+ * 웹 화면 열기. 데스크톱은 앱 안 새 창, 모바일은 창이 하나라 같은 창에서 이동한다.
+ * 어느 쪽이든 원격 페이지에는 Tauri 권한이 없다(capabilities 에 remote 출처 없음).
+ */
+export async function openInApp(url: string, title: string, api: WindowApi = tauriWindows, os: Platform = currentPlatform()): Promise<void> {
+  const href = webUrl(url).href;
+  // 모바일에는 WebviewWindow 가 없어서 새 창을 만들 수 없다
+  if (os !== "desktop") {
+    api.navigate(href);
+    return;
+  }
+  // ... 데스크톱: 기존 로직(있으면 앞으로, 없으면 새 창, 실패하면 브라우저)
+}
+```
+
+- 플랫폼 판단은 `platform.ts` 한 곳에서만 한다. 다른 파일이 `navigator.userAgent`를 직접 보지 않는다.
+- 플랫폼과 창 API는 **인자로 주입**한다(지금 `WindowApi`처럼). 그래야 Vitest에서 모바일 경로를 시뮬레이터 없이 테스트할 수 있다.
+- 사용자 글은 `textContent`로만, 화면 문구는 한국어(CODING_STANDARDS, 기존 규칙 그대로).
+- Rust 쪽은 플러그인 등록과 탐색 가로채기(다른 도메인은 브라우저로) 외 로직을 두지 않는다(최소 셸).
+
+## Testing Strategy
+
+- **Vitest(단위):** `openInApp` — 모바일이면 `navigate`를 부르고 새 창을 만들지 않음, 데스크톱이면 기존 동작 유지(있는 창은 앞으로, 실패하면 브라우저). `http(s)`가 아닌 주소는 두 경로 모두 거부. `currentPlatform()`이 알 수 없는 값을 `desktop`으로 처리.
+- **서버(JUnit·MockMvc):** User-Agent에 앱 표시가 있으면 시청 화면에 후원 영역이 없고, 없으면 지금처럼 있음. iOS 표시일 때만 "앱 목록으로" 막대가 보임. 없는 주소(404)와 권한 없는 요청(403, Spring Security 필터 단계에서 나는 오류)도 `error.html`로 그려지고 iOS 표시일 때 막대가 보임. 보안 필터 단계 오류는 다른 경로를 탈 수 있으므로 반드시 따로 확인한다.
+- **타입·빌드:** `pnpm typecheck`, `pnpm tauri build`(데스크톱 회귀), `pnpm tauri android build --apk`, `pnpm tauri ios build`.
+- **수동(사용자와):** iOS는 시뮬레이터와 **사용자 iPhone 실기기**, Android는 **에뮬레이터만**(Android 실기기 없음). 아래 Success Criteria 3~10번.
+
+## Boundaries
+
+- **Always:** TS 로직은 테스트 먼저, 플랫폼·창 API 주입, capabilities 최소, 데스크톱 동작 유지, `gen/` 커밋, 사용자 글 `textContent`.
+- **Ask first:** 가정 9를 넘는 백엔드 변경, 위 외의 의존성 추가, 새 권한(카메라·마이크·알림 등) 선언, CI 워크플로 추가·변경, 프런트엔드 프레임워크 도입.
+- **Never:** 원격 웹 페이지에 Tauri IPC 허용, 앱에 비밀 값(키·인증서) 넣기, 서명 인증서·키스토어 커밋, 1.0에 송출·후원 넣기(의도 "하지 않는 것"), 데스크톱 식별자 변경, `zoek1211/chzzk` 수정.
+
+## Success Criteria
+
+1. `pnpm test`·`pnpm typecheck` 통과. 데스크톱 `pnpm tauri build`가 여전히 성공하고 데스크톱 동작(웹 화면 새 창)이 그대로다.
+2. `src-tauri/gen/android`·`gen/apple`이 커밋돼 있고, 모바일 식별자가 `im.zoek.tadak`이다.
+3. iOS 시뮬레이터와 Android 에뮬레이터에서 앱이 열리고 공개 서버의 방송 목록이 "지금 타는 중"·"다시 보기"로 보인다. 폰 너비에서 가로 스크롤이 없고, iPhone 노치·홈 바에 내용이 가려지지 않는다.
+4. 녹화방송을 누르면 앱 안에서 재생되고 탐색이 된다.
+5. "로그인"을 누르면 같은 창에서 로그인 화면으로 이동하고, 로그인한 뒤 라이브 시청 화면에서 댓글을 쓸 수 있다(쿠키 유지).
+6. 앱에서 연 시청 화면에 **후원 영역이 보이지 않는다.** 같은 화면을 일반 브라우저로 열면 후원 영역이 그대로 있다.
+7. 웹 화면에서 앱 목록으로 돌아갈 수 있다. Android는 뒤로 가기 버튼, iOS는 "앱 목록으로" 막대(또는 탐색에서 정한 대안)를 쓴다. **오류 화면(404·500), 다른 도메인 링크, 서버에 닿지 않을 때도** 앱을 강제 종료하지 않고 돌아갈 수 있다.
+8. 앱에서 연 원격 페이지는 Tauri 명령을 부를 수 없다(capabilities에 원격 출처 없음).
+9. 라이브 방송이 있을 때 **iPhone 실기기** 앱 안에서 시청 화면의 영상이 재생된다(WebRTC 수신). Android는 에뮬레이터 결과로 판단한다. 안 되면 "브라우저로 열기"로 볼 수 있고, 그 사실을 Risks에 기록한다.
+10. 앱이 카메라·마이크 권한을 선언하지 않는다(`Info.plist`, `AndroidManifest.xml` 확인).
+11. README 데스크톱 앱 절 옆에 모바일 개발 실행 방법(준비물, `android dev`·`ios dev`)이 있다.
+
+## Out of Scope (Deferred)
+
+- 송출(카메라·마이크 권한, 실기기 WebRTC 송신) → 1.1, 의도 "하지 않는 것"
+- 모바일 후원 → 결정 7. 앱에서는 빼고 웹에만 둔다. Apple 인앱결제(StoreKit, 소모성 상품 "장작", 서버 영수증 검증)는 1월 이후 별도 스펙 후보
+- 서명, App Store Connect, TestFlight, 심사 → `ios-release`
+- 서명한 APK, Releases, 다운로드 페이지 → `android-apk`
+- 신고·차단·탈퇴·개인정보처리방침 화면 → `ugc-moderation`, `account-deletion`, `legal-pages`(이 모듈은 그 화면으로 가는 길만 보장)
+- 모바일 CI 빌드 → 배포 모듈에서 결정
+- 푸시 알림, 딥 링크, 앱 안 설정 화면 → V2
+- 태블릿 전용 레이아웃 → 폰 레이아웃이 늘어나는 것으로 충분
+
+## Risks
+
+| 위험 | 영향 | 대응 |
+|---|---|---|
+| iOS에서 원격 페이지 → 앱 로컬 주소(`tauri://localhost`)로 돌아가는 이동이 막힘 | 상 | **첫 작업으로 탐색.** 대안 순서: ① 막대가 `history.back()`으로 앱 첫 화면까지 되돌림 ② 앱 화면 위에 남는 네이티브 닫기 버튼(Rust/Swift 쪽 작업이라 일정 영향) ③ 웹 화면을 전부 "브라우저로 열기"로 돌림(Apple 4.2 위험 증가) |
+| 모바일 웹뷰에서 라이브 WebRTC 수신이 안 됨 | 중 | iOS WKWebView는 14.3부터 WebRTC 지원(iPhone 실기기로 확인). Android는 실기기가 없어 에뮬레이터로만 확인. 안 되면 "브라우저로 열기"로 시청 |
+| Android 모바일 빌드 환경 구축(SDK·NDK·JDK 버전)에 시간 소요 | 중 | 첫 날 `android init`·`android dev`까지 확인. 막히면 iOS를 먼저 진행 |
+| `userAgent` 설정이 기본 UA를 통째로 바꾸거나 모바일에서 적용되지 않음 | 중 | 탐색에서 확인. 대안: 앱이 웹 주소에 `?app=ios` 쿼리를 붙이고 서버가 쿠키에 기억 |
+| iOS에서 우리 템플릿이 아닌 화면(오류·외부 사이트·오프라인)에 갇힘 | 상 | 가정 6의 책임 분담(서버 `error.html`, 앱 탐색 가로채기·이동 전 연결 확인). 남으면 네이티브 닫기 버튼 |
+| **App Store 4.2(최소 기능) 반려.** 로그인·댓글·라이브 시청이 모두 웹 화면이고 네이티브 화면은 목록·플레이어뿐이라 웹사이트를 감싼 앱으로 보일 수 있음 | 상 | 결정 6 참고. 12월 목표는 TestFlight 공개 베타로 채우고, 반려되면 1월에 네이티브 화면을 보강해 다시 제출 |
+| 데스크톱 CSS 변경이 데스크톱 화면을 깨뜨림 | 낮 | 미디어 쿼리는 좁은 화면에만 적용, 데스크톱 수동 확인 |
+
+## Decisions (2026-12-11 승인)
+
+1. **모바일 식별자 `im.zoek.tadak`** — 한 번 정하면 못 바꾼다.
+2. **`tauri-plugin-os` 추가** — 플랫폼 판단용.
+3. **백엔드 템플릿 변경 포함** — 앱 표시(User-Agent)를 보고 후원 영역 숨김, iOS "앱 목록으로" 막대. 보안 판단에는 쓰지 않는다.
+4. **웹 화면은 같은 창 이동** — 첫 탐색 결과에 따라 Risks의 대안으로 바뀔 수 있다.
+5. **돌아가기 책임 분담(2026-12-11)** — 서버는 모든 HTML 화면(오류 포함)에 막대, 앱은 다른 도메인 차단과 이동 전 연결 확인. 가정 6.
+6. **4.2 반려 대응(2026-12-11)** — 반려되어도 12월 목표는 TestFlight 공개 베타로 충족한다(의도 문서 성공 기준). 정식 심사 재제출 전 1순위 보강은 시청 화면의 **댓글 읽기를 앱 화면으로** 그리는 것이다. 이미 있는 JSON API(`GET /broadcasts/{id}/comments`, `GET /live/{id}/comments`)를 쓴다. 다만 이 두 경로는 `/api/**` 밖이라 `SecurityConfig.apiCors()`의 CORS 허용을 받지 못해 앱 출처(`tauri://localhost`, `http://tauri.localhost`)의 요청이 막힌다. 그래서 **서버 작업이 필요하다:** 두 GET 경로를 CORS 허용에 더하거나 `/api/**` 아래로 옮긴다. `apiCors`는 `allowCredentials=false`라 앱 출처 요청에는 로그인 쿠키가 실리지 않으므로, 응답의 `mine`(내가 쓴 댓글인지)은 앱에서 항상 `false`다. 댓글 읽기 화면은 `mine`에 기대지 않게 만든다(수정·삭제 버튼은 웹 화면에서). 댓글 쓰기와 로그인은 로그인 API가 필요해 별도 스펙으로 한다. 심사 메모에는 네이티브 화면(목록·플레이어)과 웹 화면을 쓰는 이유를 적는다.
+7. **모바일 앱에서는 후원을 뺀다(2026-12-11).** 앱 표시가 있으면 시청 화면의 후원 프래그먼트(`fragments/donations`)를 그리지 않는 것으로 끝낸다. 서버가 `POST /donations`를 앱 표시로 거절하는 코드는 **만들지 않는다.** 근거는 후원 관련 경로를 하나씩 확인한 결과다(2026-12-11).
+   | 경로 | 앱에서 닿을 수 있나 |
+   |---|---|
+   | `POST /donations`(주문 만들기) | 주소창 이동은 GET이라 POST를 보낼 수 없다. 이 요청을 보내는 곳은 `fragments/donations.html`의 스크립트뿐이고, 이 프래그먼트는 `live/watch.html`·`broadcasts/detail.html` 두 곳에서만 쓰인다. 둘 다 앱 표시가 있으면 그리지 않는다 |
+   | `GET /donations/success` | 토스가 결제 후 돌려보내는 주소. `paymentKey`·`orderId`·`amount`가 필요하고 서버가 토스에 승인을 다시 확인하므로(ADR 0003), 주소를 직접 열어도 후원이 생기지 않는다 |
+   | `GET /donations/fail` | 실패 안내만 보여 준다 |
+   | `POST /donations/webhook` | 토스 서버가 부르는 경로라 앱과 관계없다 |
+   그래서 앱 안에서 결제를 시작할 방법이 없다. #58 구현 때 다른 템플릿에 후원 링크가 새로 생기지 않았는지 다시 확인하고, 앱 표시로 두 시청 화면을 요청하면 후원 영역이 없다는 테스트를 둔다.
+   - 방식을 바꾸지 않은 이유: Apple 인앱결제는 네이티브 플러그인·상품 등록·서버 영수증 검증이 필요해 이번 달 일정에 맞지 않는다. 외부 결제 링크는 한국 스토어에서 별도 권한 신청이 필요하다. "개인 간 선물" 예외(3.2.1)는 방송을 보며 주는 후원에 적용된다는 확신이 없다. 지금 후원이 토스 **테스트** 결제라 미완성 기능(2.1)으로 보일 위험도 있다.
+   - 웹(브라우저)의 후원은 그대로 둔다.
+
+## Open Questions
+
+1. iOS에서 원격 페이지 → 앱으로 돌아오는 방법 — 첫 작업(탐색)으로 답한다.
+2. ~~테스트용 실기기~~ → 2026-12-11 답: **iPhone만 있음.** iOS는 실기기로, Android는 에뮬레이터로만 확인한다.
+3. ~~앱 표시일 때 후원 시작 요청도 서버가 거절할지~~ → 2026-12-11 결정 7로 닫음: **거절하지 않는다.**
