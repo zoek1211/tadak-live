@@ -1,6 +1,6 @@
 # Spec: ugc-moderation — V1
 
-Status: proposed · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("심사 요건: 신고·차단") · 목표: 12/17 공개 서버 배포 · 함께 쓰는 것: `account-deletion` #69의 세션 끊기 필터
+Status: approved(2026-12-12) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("심사 요건: 신고·차단") · 목표: 12/17 공개 서버 배포 · 함께 쓰는 것: `account-deletion` #69의 세션 끊기 필터
 
 ## Objective
 
@@ -146,7 +146,7 @@ public class BlockService {
 | 금지어 오탐(정상 단어가 걸림) | 낮 | 목록을 짧게 시작하고, 걸린 사례를 보고 조정 |
 | `account-deletion` #69 필터가 늦어짐 | 중 | 정지 작업을 #69 뒤에 둠(차단 관계) |
 
-## Decisions (승인 필요)
+## Decisions (2026-12-12 승인)
 
 1. **운영자는 설정의 아이디 목록**(역할 테이블 없음).
 2. **신고는 로그인한 회원만, 페이지 방식.**
@@ -157,5 +157,4 @@ public class BlockService {
 
 ## Open Questions
 
-1. 위 결정 6가지.
-2. 약관 동의 시각을 저장할지. 저장하지 않으면 "언제 동의했나"를 증명할 수 없지만, 가입한 회원은 모두 동의한 것이므로 가입 시각으로 대신할 수 있다. 권장: 저장하지 않음.
+1. ~~약관 동의 시각을 저장할지~~ → 2026-12-12 권장안으로 정함: **저장하지 않는다.** 가입한 회원은 모두 동의했으므로 가입 시각으로 대신한다. 약관이 바뀌어 다시 동의를 받아야 할 때 저장을 시작한다.

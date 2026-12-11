@@ -1,6 +1,6 @@
 # Spec: android-apk — V1
 
-Status: proposed · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("Android는 서명한 APK를 다운로드 페이지에서 배포") · 앞 모듈: `mobile-app` #53 · 목표: 12/19
+Status: approved(2026-12-12) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("Android는 서명한 APK를 다운로드 페이지에서 배포") · 앞 모듈: `mobile-app` #53 · 목표: 12/19
 
 ## Objective
 
@@ -106,7 +106,7 @@ README.md                                     → Android 배포 방식, 키 백
 | Play 프로텍트가 설치를 막음 | 중 | 설치 안내에 "그래도 설치" 단계 |
 | Android 실기기가 없어 실제 폰 동작을 못 봄 | 중 | arm64 에뮬레이터 이미지로 확인(Apple Silicon Mac에서 빠름), 가능하면 지인 폰 |
 
-## Decisions (승인 필요)
+## Decisions (2026-12-12 승인)
 
 1. **CI 빌드**(늦어지면 1.0만 수동).
 2. **arm64 APK 하나.**
@@ -115,4 +115,4 @@ README.md                                     → Android 배포 방식, 키 백
 
 ## Open Questions
 
-1. 위 결정 4가지.
+없음. 결정은 2026-12-12 모두 승인.
