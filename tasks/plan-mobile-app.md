@@ -67,7 +67,7 @@ Source spec: `SPEC-mobile-app.md`(2026-12-11 승인) · 모듈 지도: `CAPABILI
 - Acceptance: README에 모바일 개발 실행 방법(준비물, `ios dev`·`android dev`)이 있고, 설계 문서 링크 목록에 `SPEC-mobile-app.md`·`CAPABILITY-MAP-mobile.md`가 있다. 5번이 공개 서버에 배포된 뒤 Success Criteria 3~11을 iOS 시뮬레이터·iPhone 실기기·Android 에뮬레이터에서 확인하고 결과를 이슈에 남긴다.
 - Files: `README.md`
 
-모든 작업 라벨은 `ready-for-human`(사용자가 직접 구현, 에이전트는 힌트·리뷰).
+#57만 `ready-for-agent`(CSS는 에이전트가 구현). 나머지는 `ready-for-human`(사용자가 직접 구현, 에이전트는 힌트·리뷰). 2026-12-11 나눔.
 
 ## 병렬 가능
 

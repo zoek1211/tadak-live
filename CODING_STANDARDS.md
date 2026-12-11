@@ -4,7 +4,9 @@
 
 ## 모듈 경계
 
-- 패키지는 도메인 단위다: `member`, `broadcast`(녹화방송), `live`(라이브 방송), `comment`, `video`, `list`. `live`는 `broadcast`를 import하지 않는다.
+- 패키지는 도메인 단위다: `member`, `broadcast`(녹화방송), `live`(라이브 방송), `comment`, `video`, `list`, `donation`(후원), `download`. 모바일 출시 작업으로 `legal`(처리방침·지원·약관 화면), `moderation`, `report`가 더해진다. `live`는 `broadcast`를 import하지 않는다.
+- `member`는 `moderation`(금지어 검사) 외의 패키지를 import하지 않는다(다른 도메인이 `member`를 안다). `moderation`은 어떤 도메인도 import하지 않으므로 이 의존은 순환을 만들지 않는다. 회원 탈퇴 정리는 `member`가 `MemberDeleting` 이벤트를 내고 각 도메인이 같은 트랜잭션의 동기 `@EventListener`로 받는다(`SPEC-account-deletion.md` 가정 6).
+- `moderation`(아래 층: 금지어 검사, 차단 저장·조회)은 어떤 도메인도 import하지 않는다. 회원은 `Long` 번호로만 다룬다. `report`(위 층: 신고·운영자 처리·이용 정지·차단 화면)는 도메인과 `moderation`을 부르고, 아무도 `report`를 import하지 않는다(`SPEC-ugc-moderation.md` Code Style).
 - 방송 모듈 → 댓글 모듈 방향의 의존은 이벤트로만 흐른다(`RecordedBroadcastDeleted`, `LiveDeleted`). 방송 모듈은 `comment`를 모른다.
 - 소유자 판단은 방송 모듈이 답한다("이 회원이 소유자인가"). 컨트롤러는 그 결과를 응답 코드로 바꾸기만 한다.
 - 트랜잭션·이벤트 발행·파일 정리는 서비스가 맡는다. 컨트롤러는 `EntityManager`를 쓰지 않는다.

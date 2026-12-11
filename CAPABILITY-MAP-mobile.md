@@ -6,7 +6,7 @@
 |---|---|---|
 | `legal-pages` | 개인정보처리방침(`/privacy`)과 지원·연락처 페이지. 두 스토어 등록에 넣을 고정 URL | — |
 | `account-deletion` | 로그인한 회원이 웹 화면에서 스스로 탈퇴. 회원이 만든 방송·댓글·후원 기록의 처리 규칙 | — |
-| `ugc-moderation` | 방송·댓글 신고, 사용자 차단(차단한 사람의 댓글 숨김), 신고 접수 확인 방법 | — |
+| `ugc-moderation` | 방송·댓글·회원 신고, 회원 차단, 금지어 필터, 이용약관(무관용)과 가입 시 동의, 운영자 신고 처리·이용 정지 | `account-deletion`(세션 끊기 필터 #69를 이용 정지에 재사용) |
 | `mobile-app` | `desktop/`의 Tauri 앱을 iOS·Android 대상으로 확장. 창 하나에서 화면 이동, 모바일 권한(capabilities), 아이콘, 플랫폼별 식별자 | — (쓰는 API는 이미 있는 `broadcast-api`) |
 | `ios-release` | 서명, App Store Connect 등록 정보, 개인정보 라벨, 스크린샷, TestFlight 공개 베타, 정식 심사 제출 | `mobile-app`, `legal-pages`, `account-deletion`, `ugc-moderation` |
 | `android-apk` | 서명한 APK 빌드, GitHub Releases 업로드, 다운로드 페이지에 Android 링크 추가 | `mobile-app` |
