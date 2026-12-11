@@ -27,13 +27,13 @@ Source spec: `SPEC-android-apk.md`(2026-12-11 승인) · 모듈 지도: `CAPABIL
 #74만 `ready-for-agent`(CI 작업은 에이전트가 구현, Secrets 등록은 사용자). 나머지는 `ready-for-human`(사용자가 직접 구현, 에이전트는 힌트·리뷰). 2026-12-11 나눔.
 
 ### 1. 키스토어와 로컬 서명 빌드
-- `keytool`로 업로드 키스토어 생성, 비밀번호 관리자에 백업, `keystore.properties`(git 제외)로 `gen/android/app/build.gradle.kts`에 서명 설정, `pnpm tauri android build --apk --target aarch64`, arm64 에뮬레이터에 설치. 버전을 하나 올려 다시 빌드해 **업데이트 설치**가 되는지 확인.
-- 루트 `.gitignore`에도 `*.jks`·`keystore.properties`를 넣어 이중으로 막는다.
-- Files: `desktop/src-tauri/gen/android/app/build.gradle.kts`, `desktop/src-tauri/gen/android/.gitignore`, `.gitignore`
+- `keytool`로 업로드 키스토어 생성, 비밀번호 관리자에 백업, `pnpm tauri android build --apk --target aarch64`로 서명 없는 APK를 만든 뒤 `zipalign` → `apksigner sign`으로 서명(gradle에는 서명 설정을 넣지 않음, 스펙 가정 3), arm64 에뮬레이터에 설치. 버전을 하나 올려 다시 빌드해 **업데이트 설치**가 되는지 확인.
+- 루트 `.gitignore`에도 `*.jks`를 넣어 이중으로 막는다.
+- Files: `desktop/src-tauri/gen/android/.gitignore`, `.gitignore`, `docs/release/android.md`(서명 명령)
 
 ### 2. CI 워크플로 `android.yml`과 Release
-- PR(`desktop/**` 변경): 서명 없는 빌드. `main` 푸시: Secrets(`ANDROID_KEYSTORE_BASE64`, 비밀번호·별칭)로 서명 빌드 → `android-v1.0.<실행 번호>`(`--latest=false`, SHA-256 본문) → `android-latest`에 덮어쓰기. 데스크톱 Release가 여전히 latest인지 워크플로에서 확인.
-- 권한: 기본 `contents: read`, Release 작업만 `contents: write`. 서명·Release 단계는 `main` 푸시에서만. 키스토어 정리 단계는 `if: always()`. Release 실행은 `concurrency` 그룹으로 하나씩. 마지막 단계에서 `gh api repos/{owner}/{repo}/releases/latest`의 태그가 `desktop-`으로 시작하는지 확인하고 아니면 실패시킨다(스펙 성공 기준 3). `versionCode`는 실행 번호로 직접 주고 `aapt dump badging`으로 확인(스펙 4·8).
+- PR(`desktop/**` 변경): 서명 없는 빌드. `main` 푸시: `build` job(Secret 없음, `contents: read`)이 서명 없는 APK를 아티팩트로 → `release` job(`contents: write`)이 Secrets(`ANDROID_KEYSTORE_BASE64`, 비밀번호·별칭)로 `zipalign`·`apksigner` 서명 → `android-v1.0.<실행 번호>`(`--latest=false`, SHA-256 본문) → `android-latest`에 덮어쓰기. 데스크톱 Release가 여전히 latest인지 워크플로에서 확인.
+- 권한: 기본 `contents: read`, `release` job만 `contents: write`. 서명·Release 단계는 `main` 푸시에서만. 키스토어 정리 단계는 `if: always()`. Release 실행은 `concurrency` 그룹으로 하나씩. 마지막 단계에서 `gh api repos/{owner}/{repo}/releases/latest`의 태그가 `desktop-`으로 시작하는지 확인하고 아니면 실패시킨다(스펙 성공 기준 3). `versionCode`는 실행 번호로 직접 주고 `aapt dump badging`으로 확인(스펙 4·8).
 - Secrets 등록은 사용자가 직접(값을 채팅에 붙여 넣지 않음).
 - Files: `.github/workflows/android.yml`
 

@@ -12,7 +12,7 @@ Source spec: `SPEC-legal-pages.md`(2026-12-11 승인) · 모듈 지도: `CAPABIL
 
 - **연락처·시행일은 `LegalProperties`(설정 `chzzk.legal.*`) 바인딩.** 기본값을 `application.properties`에 둔다(`support@zoek.im`은 공개 주소라 비밀 값이 아니다). 환경변수로 바꿀 수 있고 `.env.example`에 주석으로 적는다. `download-page`의 `chzzk.desktop.download-base`와 같은 방식이라 배포 설정은 바꾸지 않는다.
 - **처리방침 본문은 템플릿에 둔다.** 내용이 코드와 어긋나지 않게, 1번 작업에서 스펙 가정 2의 표를 엔티티와 다시 대조한다.
-- **지원 페이지의 탈퇴·신고 링크 주소는 지금 정한다**(`/account`, 각 화면의 "신고"). 그 기능이 배포되기 전에는 "준비 중"으로 보여 주지 않고 문장만 둔다. 배포 순서상 `account-deletion`(12/16)이 이 모듈(12/15)보다 늦기 때문이다.
+- **지원 페이지의 탈퇴·신고 링크 주소는 지금 정한다**(`/account`, 각 화면의 "신고"). 배포 순서상 `account-deletion`(12/16)이 이 모듈(12/15)보다 늦으므로, **탈퇴 문구는 `chzzk.account.deletion-enabled` 플래그를 따른다**(스펙 가정 4): 꺼져 있으면 "탈퇴 기능 준비 중, 그동안은 `support@zoek.im`으로 요청", 켜지면 `/account` 안내. 두 상태를 `LegalPagesWebTest`에서 확인한다. 신고 안내도 `ugc-moderation` 배포 전에는 이메일 안내만 둔다.
 
 ## Task List
 

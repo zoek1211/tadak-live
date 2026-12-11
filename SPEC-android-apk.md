@@ -18,7 +18,7 @@ Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
    - `keytool`로 업로드 키스토어를 한 번 만든다(유효기간 25년 이상). 
    - 키스토어 파일은 base64로 GitHub Secret(`ANDROID_KEYSTORE_BASE64`)에, 비밀번호·별칭은 각각 Secret에 둔다. CI가 실행 중에만 파일로 풀고 끝나면 지운다.
    - **키스토어를 잃어버리면 이미 설치한 사람들이 업데이트를 받을 수 없다**(같은 키로 서명해야 업데이트로 인정). 그래서 원본을 비밀번호 관리자에도 백업한다. 나중에 Google Play에 올릴 때 이 키를 업로드 키로 쓸 수 있다.
-   - Tauri가 만든 `gen/android/app/build.gradle.kts`에 서명 설정을 더한다. 로컬에서는 git에 넣지 않는 `keystore.properties`에서, CI에서는 환경변수에서 읽는다.
+   - **빌드와 서명을 나눈다.** gradle(`build.gradle.kts`)에는 서명 설정을 넣지 않고, `pnpm tauri android build`는 늘 서명 없는 APK를 만든다(PR 빌드와 같은 경로). 서명은 그다음에 Android SDK의 `zipalign` → `apksigner sign`으로 따로 한다. 빌드 단계에서는 pnpm 설치 스크립트·cargo `build.rs`·gradle 플러그인 같은 의존성 코드가 돌기 때문에, 키를 그 단계에 주면 의존성 코드가 키를 읽을 수 있다. 로컬에서도 같은 두 명령으로 서명한다(`keystore.properties` 불필요, 키스토어 경로와 비밀번호는 명령 인자·프롬프트로).
 4. **버전.** `1.0.<워크플로 실행 번호>`. Tauri는 `versionCode`를 따로 주지 않으면 `major×1000000 + minor×1000 + patch`로 만든다. 그러면 실행 번호가 1000을 넘을 때 `1.1.0`과 같은 값이 되는 등 꼬일 수 있으므로 **`versionCode`를 실행 번호로 직접 준다**(`bundle.android.versionCode`를 `--config`로 덮어씀). 실행 번호는 늘 커지므로 업데이트 설치가 된다. 만든 APK의 `versionCode`를 `aapt dump badging`으로 확인한다. **주의:** 워크플로 파일을 새로 만들거나 이름을 바꾸면 실행 번호가 1로 돌아가 업데이트 설치가 막힌다. 그럴 때는 `versionCode = 오프셋 + 실행 번호`로 마지막 값보다 크게 만든다.
 5. **Releases와 "latest" 문제.** 데스크톱 워크플로는 Release를 `--latest`로 만들고, 다운로드 페이지가 `releases/latest/download/<파일>`로 데스크톱 파일을 가리킨다. Android Release가 "latest"가 되면 **데스크톱 다운로드 링크가 깨진다.** 그래서:
    - 버전별 Release `android-v1.0.N`은 `--latest=false`로 만든다(기록용). **`android-latest` Release를 처음 만들 때도 `--latest=false`를 준다.** 빠뜨리면 그 순간 데스크톱 링크가 깨진다.
@@ -32,8 +32,8 @@ Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
    - 링크 주소는 설정 값(`chzzk.mobile.android-url`)으로 둔다. "휴대폰에서는" 절의 "앱이 따로 없습니다" 문장은 `ios-release`의 iPhone 안내와 함께 고친다.
 7. **PR에서는 빌드만 확인한다.** `desktop/**`를 바꾸는 PR에서 서명 없는 APK 빌드가 되는지 확인한다(Secret이 필요 없게). 트리거는 `pull_request`만 쓰고 **`pull_request_target`은 쓰지 않는다.** `pull_request_target`은 포크 PR의 코드를 Secret이 있는 환경에서 돌릴 수 있어 서명 키가 새어 나갈 수 있다. 시간이 오래 걸리면 PR 확인은 Deferred로 미룬다.
 8. **워크플로 권한과 비밀 정리.**
-   - 워크플로 기본 권한은 `contents: read`, Release를 만드는 작업에만 `permissions: contents: write`를 준다.
-   - 키스토어 base64와 비밀번호 Secret은 job 단위 `env`가 아니라 **서명 단계의 `env`에만** 넣는다. 같은 job의 다른 단계(의존성 설치, 서드파티 액션)가 볼 수 없게 하려는 것이다. 비밀번호는 `${{ secrets.* }}`로만 써서 로그에서 자동으로 가려지게 하고, `echo`·`set -x`로 찍지 않는다.
+   - **job을 둘로 나눈다.** `build` job(`contents: read`, Secret 없음)이 서명 없는 APK를 만들어 아티팩트로 올리고, `release` job(`main` 푸시에서만, `contents: write`)이 아티팩트를 받아 서명하고 Release를 만든다. 빌드와 Release가 한 job이면 빌드 중 도는 의존성 코드도 쓰기 토큰을 갖게 되기 때문이다. `release` job은 의존성을 설치하지 않고 SDK 도구(`zipalign`, `apksigner`)와 `gh`만 쓴다.
+   - 키스토어 base64와 비밀번호 Secret은 `release` job 안에서도 **서명 단계의 `env`에만** 넣는다. 비밀번호는 `${{ secrets.* }}`로만 써서 로그에서 자동으로 가려지게 하고, `echo`·`set -x`로 찍지 않는다.
    - 서드파티 액션(공식 `actions/*` 밖)은 태그가 아니라 커밋 SHA로 고정한다. 서명 키가 있는 작업에서 태그가 바뀐 액션이 돌면 키가 새어 나갈 수 있다.
    - 서명 단계와 Release 단계는 **`main` 푸시에서만**(`if: github.event_name == 'push' && github.ref == 'refs/heads/main'`) 돈다. PR 실행에는 Secret이 아예 쓰이지 않는다.
    - 키스토어를 파일로 푼 뒤에는 실패해도 지우도록 `if: always()` 정리 단계를 둔다.
@@ -50,8 +50,12 @@ GitHub Actions(`ubuntu-latest`, `actions/setup-java` 17, Android SDK·NDK 설치
 keytool -genkey -v -keystore tadak-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias tadak
 base64 -i tadak-upload.jks | pbcopy        # GitHub Secret ANDROID_KEYSTORE_BASE64 에 붙여 넣기
 
-# 로컬 릴리스 빌드(keystore.properties 필요)
+# 로컬 릴리스 빌드: 서명 없이 빌드한 뒤 따로 서명(CI와 같은 순서)
 cd desktop && pnpm tauri android build --apk --target aarch64
+# zipalign 은 서명 전에 해야 한다(apksigner 서명 뒤에 정렬하면 서명이 깨짐)
+zipalign -p -f 4 <서명 안 된 APK> aligned.apk
+apksigner sign --ks ../tadak-upload.jks --ks-key-alias tadak --out Tadak-Live-android-arm64.apk aligned.apk   # 비밀번호는 프롬프트로
+apksigner verify --print-certs Tadak-Live-android-arm64.apk
 
 # 설치 확인(에뮬레이터는 arm64 이미지 또는 실기기)
 adb install -r <apk 경로>
@@ -61,8 +65,7 @@ adb install -r <apk 경로>
 
 ```
 .github/workflows/android.yml                 → PR: 서명 없는 빌드 / main(desktop/** 변경): 서명 빌드·Release
-desktop/src-tauri/gen/android/app/build.gradle.kts → 서명 설정(keystore.properties 또는 환경변수)
-desktop/src-tauri/gen/android/.gitignore      → keystore.properties, *.jks 제외 확인
+desktop/src-tauri/gen/android/.gitignore      → *.jks 제외 확인(루트 .gitignore 에도)
 src/main/resources/templates/download/index.html → Android 카드·설치 안내
 src/main/java/kr/devcourse/chzzk/download/…   → chzzk.mobile.android-url 설정 바인딩
 src/main/resources/application.properties
@@ -84,7 +87,7 @@ README.md                                     → Android 배포 방식, 키 백
 
 - **Always:** 키스토어·비밀번호는 Secrets와 비밀번호 관리자에만, 버전별 Release는 `--latest=false`, 고정 파일 이름.
 - **Ask first:** 데스크톱 워크플로 변경, 키스토어 새로 만들기(기존 설치본 업데이트가 끊김), 원스토어·갤럭시 스토어 제출, Release 지우기.
-- **Never:** 키스토어·`keystore.properties` 커밋, 비밀 값 로그 출력, Android Release를 "latest"로 표시.
+- **Never:** 키스토어(`*.jks`) 커밋, 빌드 단계(의존성 코드가 도는 단계)에 서명 Secret 주기, 비밀 값 로그 출력, Android Release를 "latest"로 표시.
 
 ## Success Criteria
 
