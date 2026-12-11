@@ -32,7 +32,7 @@ Source spec: `SPEC-android-apk.md`(2026-12-11 승인) · 모듈 지도: `CAPABIL
 
 ### 2. CI 워크플로 `android.yml`과 Release
 - PR(`desktop/**` 변경): 서명 없는 빌드. `main` 푸시: Secrets(`ANDROID_KEYSTORE_BASE64`, 비밀번호·별칭)로 서명 빌드 → `android-v1.0.<실행 번호>`(`--latest=false`, SHA-256 본문) → `android-latest`에 덮어쓰기. 데스크톱 Release가 여전히 latest인지 워크플로에서 확인.
-- 권한: 기본 `contents: read`, Release 작업만 `contents: write`. 서명·Release 단계는 `main` 푸시에서만. 키스토어 정리 단계는 `if: always()`. Release 실행은 `concurrency` 그룹으로 하나씩. `versionCode`는 실행 번호로 직접 주고 `aapt dump badging`으로 확인(스펙 4·8).
+- 권한: 기본 `contents: read`, Release 작업만 `contents: write`. 서명·Release 단계는 `main` 푸시에서만. 키스토어 정리 단계는 `if: always()`. Release 실행은 `concurrency` 그룹으로 하나씩. 마지막 단계에서 `gh api repos/{owner}/{repo}/releases/latest`의 태그가 `desktop-`으로 시작하는지 확인하고 아니면 실패시킨다(스펙 성공 기준 3). `versionCode`는 실행 번호로 직접 주고 `aapt dump badging`으로 확인(스펙 4·8).
 - Secrets 등록은 사용자가 직접(값을 채팅에 붙여 넣지 않음).
 - Files: `.github/workflows/android.yml`
 
