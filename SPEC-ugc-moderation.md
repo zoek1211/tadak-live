@@ -33,7 +33,13 @@ Apple 1.2가 요구하는 것과 이 모듈의 대응:
    - **한계:** 앱의 방송 목록은 쿠키 없는 공개 API(`/api/broadcasts`)로 그리므로 누가 보는지 몰라 거를 수 없다. 1.0에서는 앱 목록에 차단한 회원의 방송이 보일 수 있다. **이 한계는 심사 메모에 사실대로 적는다**(`ios-release` Boundaries "심사자를 속이는 설명 금지"). 반려되면 1.1 범위(로그인한 사용자용 목록)를 당긴다. 차단 관리(해제)는 `/account`의 "차단한 회원" 목록에서 한다.
 4. **금지어 필터.** `src/main/resources/moderation/banned-words.txt`(한 줄에 한 단어, 한국어·영어 기본 목록)를 읽어, 댓글 본문·방송 제목·닉네임을 저장하기 전에 검사한다. 대소문자와 공백을 무시하고 포함 여부로 본다. 걸리면 저장하지 않고 "사용할 수 없는 표현이 있습니다. 잘못 걸렸다면 support@zoek.im으로 알려 주세요"를 보여 준다(어느 단어인지는 보여 주지 않는다). 닉네임은 가입을 막을 수 있으므로 오탐 신고 경로를 안내 문구에 넣는다. 완벽한 필터가 아니고, 신고·운영자 처리와 함께 쓰는 첫 번째 거름망이다. 기존 데이터는 검사하지 않는다.
 5. **이용약관과 동의.** `GET /terms`(이용약관): 금지 콘텐츠, **부적절한 콘텐츠와 괴롭힘에 무관용**, 신고는 24시간 안에 확인, 위반 시 콘텐츠 삭제·이용 정지. 회원가입 화면에 "이용약관에 동의합니다" **필수 체크박스**를 두고 서버가 확인한다. 기존 회원에게 다시 동의를 받지는 않는다(심사 계정은 새로 만든다). `legal-pages`의 바닥글에 "이용약관"을 더한다. 동의 시각은 저장하지 않는다(Open Questions 2).
-6. **운영자.** 역할 테이블을 새로 만들지 않고, 설정 `chzzk.moderation.admin-member-ids`(환경변수 `CHZZK_ADMIN_MEMBER_IDS`, 쉼표로 구분)에 적힌 **회원 번호**를 운영자로 본다. **로그인 아이디로 판정하지 않는다:** 가입이 열려 있고 탈퇴하면 아이디를 비워 주므로(`account-deletion` 가정 1), 운영자가 탈퇴했거나 설정에 적은 아이디가 아직 가입되지 않았으면 아무나 그 아이디로 가입해 운영자가 될 수 있다. 회원 번호는 바뀌지 않고, 탈퇴한 운영자의 번호는 익명화된 행이라 로그인할 수 없다. 이 회원 번호는 화면에 나가지 않고 설정에만 있다. 기본값은 비어 있다(운영자 없음). 운영자 여부는 기존 소유자 검사처럼 컨트롤러·서비스가 확인한다. 설정 형식(`번호:아이디`)이 틀리면 조용히 "운영자 없음"이 되지 않게 **앱 기동을 실패시킨다**(그래야 신고 처리 약속이 깨진 것을 바로 안다). 쌍 비교에는 회원 조회가 필요하므로 `/admin/**` 요청과 대리 탈퇴 `execute` 직전에만 확인하고, 모든 요청에서 하지 않는다. 운영자 회원 번호는 비밀 값은 아니지만 공개할 이유도 없으므로 GitHub Secrets → 배포 환경 변수로 넣는다. **번호와 로그인 아이디를 함께 적는다**(`CHZZK_ADMIN_MEMBER_IDS=12:zoe`, 쉼표로 여러 명). 둘 다 맞아야 운영자다. DB를 초기화해 번호가 1부터 다시 매겨져도, 그 번호를 받은 낯선 가입자는 아이디가 달라 운영자가 되지 않는다. 운영자가 탈퇴하면 아이디가 `deleted-…`로 바뀌어 역시 맞지 않는다.
+6. **운영자.** 역할 테이블을 새로 만들지 않고, 설정 `chzzk.moderation.admins`(환경변수 `CHZZK_ADMINS`)에 **`회원 번호:로그인 아이디` 쌍**을 쉼표로 적는다(예: `CHZZK_ADMINS=12:zoe`). **번호와 아이디가 둘 다 맞아야 운영자다.**
+   - 아이디만으로 판정하지 않는 이유: 가입이 열려 있고 탈퇴하면 아이디를 비워 주므로(`account-deletion` 가정 1), 운영자가 탈퇴했거나 적은 아이디가 아직 가입되지 않았으면 아무나 그 아이디로 가입해 운영자가 될 수 있다.
+   - 번호만으로 판정하지 않는 이유: DB를 새로 만들거나 초기화하면 번호가 1부터 다시 매겨져, 그 번호를 받은 낯선 가입자가 운영자가 된다.
+   - 쌍이면 둘 다 막힌다. 운영자가 탈퇴하면 아이디가 `deleted-…`로 바뀌어 맞지 않는다.
+   - 검사는 `ModerationProperties.isAdmin(MemberPrincipal)` 한 곳. 로그인 정보(`MemberPrincipal`)에 번호와 아이디가 모두 있으므로 DB 조회 없이 비교한다. 기존 소유자 검사처럼 컨트롤러·서비스가 확인한다.
+   - 설정 형식이 틀리면 조용히 "운영자 없음"이 되지 않게 **앱 기동을 실패시킨다**(그래야 신고 처리 약속이 깨진 것을 바로 안다). 빈 값은 허용(운영자 없음, 개발 기본값).
+   - 이 값은 화면에 나가지 않고 설정에만 있다. 비밀 값은 아니지만 공개할 이유도 없으므로 GitHub Secrets → 배포 환경 변수로 넣는다.
 7. **운영자 신고 처리 화면 `/admin/reports`.** 처리 안 된 신고를 최신순으로 보여 준다(대상 미리보기·링크, 사유, 같은 대상 신고 수). 행동은 셋:
    - **콘텐츠 삭제:** 댓글 삭제, 녹화방송 삭제(영상 파일 포함), 라이브는 종료 후 삭제. 기존 삭제 흐름을 운영자 권한으로 부른다.
    - **이용 정지:** 회원에 `suspendedAt`을 기록한다. 정지된 회원은 로그인할 수 없고, 남은 세션은 `account-deletion` #69의 필터가 끊는다(필터가 `deletedAt`과 함께 `suspendedAt`도 본다). **정지된 회원의 탈퇴:** 로그인할 수 없어 스스로 탈퇴할 수 없으므로, 지원 페이지와 처리방침에 "이용이 정지된 회원은 `support@zoek.im`으로 탈퇴를 요청하면 운영자가 처리한다"고 적는다.
@@ -56,7 +62,7 @@ Apple 1.2가 요구하는 것과 이 모듈의 대응:
 ./gradlew test --tests 'kr.devcourse.chzzk.ModerationWebTest'
 ./gradlew test
 # 로컬 H2에서 운영자로 쓸 계정을 가입한 뒤 그 회원 번호를 넣는다(1을 그대로 쓰면 DB를 초기화할 때 처음 가입한 사람이 운영자가 된다)
-CHZZK_ADMIN_MEMBER_IDS=<내 회원 번호>:<내 아이디> ./gradlew bootRun   # http://localhost:8080/admin/reports
+CHZZK_ADMINS=<내 회원 번호>:<내 아이디> ./gradlew bootRun   # http://localhost:8080/admin/reports
 ```
 
 ## Project Structure
@@ -69,7 +75,7 @@ src/main/java/kr/devcourse/chzzk/report/       → 위 층(comment·broadcast·l
   Report.java, ReportRepository.java, ReportService.java, ReportController.java   → 신고
   BlockController.java                 → 차단·해제 화면(댓글·방송 번호를 회원 번호로 바꾸는 일은 이 층이 함)
   MemberDeletingListener.java          → 탈퇴 시 신고·차단 정리(moderation의 BlockService를 부름)
-  ModerationProperties.java            → chzzk.moderation.admin-member-ids(번호:아이디 쌍)
+  ModerationProperties.java            → chzzk.moderation.admins(번호:아이디 쌍), isAdmin(MemberPrincipal)
   AdminReportController.java           → /admin/reports, 처리 행동
   AdminMemberController.java           → POST /admin/members/delete(정지된 회원 대리 탈퇴, isAdmin 검사 후 execute)
 src/main/java/kr/devcourse/chzzk/member/…   → suspendedAt, 로그인 거부, 가입 시 약관 동의 확인, 필터가 정지도 확인
@@ -109,7 +115,7 @@ public class BlockService {
   - `report`(위 층): 신고·운영자 처리·이용 정지·차단 화면·탈퇴 정리 리스너. 이 층이 `comment`·`broadcast`·`live`·`member`·`moderation`을 부른다. 아래 층과 도메인들은 `report`를 모른다.
   - 결과 방향: `comment`·`broadcast`·`live`·`member` → `moderation`, `report` → 모두. 순환 없음.
 - 운영자 삭제는 각 도메인 서비스의 "운영자 삭제" 메서드를 부른다. 방송 삭제 → 댓글 삭제는 지금처럼 이벤트(`RecordedBroadcastDeleted`, `LiveDeleted`)로 흐르고, 방송 모듈은 `comment`를 모르는 채로 둔다. "운영자면 소유자가 아니어도 지울 수 있다"는 판단은 방송 모듈 메서드가 답한다.
-- 운영자 검사는 `ModerationProperties.isAdmin(memberId)` 한 곳.
+- 운영자 검사는 `ModerationProperties.isAdmin(MemberPrincipal)` 한 곳(번호·아이디 쌍 비교, DB 조회 없음).
 
 ## Testing Strategy
 
@@ -126,7 +132,7 @@ public class BlockService {
 ## Boundaries
 
 - **Always:** 테스트 먼저, 신고자 비공개, 운영자 검사 한 곳, 처리방침에 새 저장 항목 반영.
-- **승인된 운영 DB 조회(예외):** 운영자 회원 번호는 화면에 내지 않으므로, 운영자 계정을 가입한 직후 DB에서 `member` 번호를 한 번 조회해 `CHZZK_ADMIN_MEMBER_IDS`에 넣는다. 드문 이용 정지 해제도 같은 예외로 DB에서 한다. 두 경우 외의 운영 DB 직접 쿼리는 여전히 Ask first(`account-deletion` Boundaries). 절차는 README 운영자 설정에 적는다(#84). **DB를 새로 만들거나 초기화하면 번호가 1부터 다시 매겨지므로**, 그때마다 `CHZZK_ADMIN_MEMBER_IDS`가 여전히 내 계정을 가리키는지 다시 확인한다(그대로 두면 엉뚱한 사람이 운영자가 된다).
+- **승인된 운영 DB 조회(예외):** 운영자 회원 번호는 화면에 내지 않으므로, 운영자 계정을 가입한 직후 DB에서 `member` 번호를 한 번 조회해 `CHZZK_ADMINS`에 넣는다. 드문 이용 정지 해제도 같은 예외로 DB에서 한다. 두 경우 외의 운영 DB 직접 쿼리는 여전히 Ask first(`account-deletion` Boundaries). 절차는 README 운영자 설정에 적는다(#84). **DB를 새로 만들거나 초기화하면 번호가 1부터 다시 매겨지므로**, 그때마다 `CHZZK_ADMINS`가 여전히 내 계정을 가리키는지 다시 확인한다(그대로 두면 엉뚱한 사람이 운영자가 된다).
 - **Ask first:** 역할 테이블·권한 체계 도입, 외부 콘텐츠 검사 서비스(AI 필터 등), 메일 발송 수단 추가, 기존 데이터 일괄 검사.
 - **Never:** 신고자를 신고당한 사람에게 노출, 운영자 회원 번호를 저장소에 커밋, 금지어에 걸린 단어를 사용자에게 그대로 보여 주기(우회 학습).
 
@@ -164,7 +170,7 @@ public class BlockService {
 
 ## Decisions (2026-12-11 승인)
 
-1. **운영자는 설정의 회원 번호 목록**(역할 테이블 없음). 2026-12-11 리뷰 반영: 아이디가 아니라 회원 번호로 판정(가로채기 방지).
+1. **운영자는 설정의 `회원 번호:로그인 아이디` 쌍 목록**(`CHZZK_ADMINS`, 역할 테이블 없음). 2026-12-11 리뷰 반영: 아이디만이면 가로채기, 번호만이면 DB 초기화 때 넘어가므로 둘 다 맞아야 한다.
 2. **신고는 로그인한 회원만, 페이지 방식.**
 3. **차단은 댓글·웹 목록·댓글 쓰기에 적용, 앱 목록은 1.1.**
 4. **금지어 필터는 파일 목록 + 포함 검사.**

@@ -36,7 +36,9 @@ Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의
    - **job을 둘로 나눈다.** `build` job(`contents: read`, Secret 없음)이 서명 없는 APK를 만들어 아티팩트로 올리고, `release` job(`main` 푸시에서만, `contents: write`)이 아티팩트를 받아 서명하고 Release를 만든다. 빌드와 Release가 한 job이면 빌드 중 도는 의존성 코드도 쓰기 토큰을 갖게 되기 때문이다. `release` job은 의존성을 설치하지 않고 SDK 도구(`zipalign`, `apksigner`)와 `gh`만 쓴다.
    - **옛 빌드가 새 빌드를 덮지 않게 한다.** `concurrency`는 `release` job에만 걸리므로 `build` job은 나란히 돌고, 늦게 끝난 옛 빌드가 나중에 Release를 만들 수 있다. 그래서 `release` job은 서명 전에 `android-latest`에 올라간 APK를 내려받아 `aapt dump badging`으로 `versionCode`를 직접 읽고(본문 값은 업로드와 본문 수정 사이에 실패하면 어긋날 수 있어 믿지 않는다), 이 빌드의 값이 더 클 때만 진행하고 아니면 건너뛴다(실패가 아니라 "더 새 빌드가 이미 있음" 안내).
    - **latest 확인 단계.** `release` job의 마지막 단계에서 `gh api repos/{owner}/{repo}/releases/latest`의 태그가 `desktop-`으로 시작하는지 확인하고, 아니면 job을 실패시킨다(성공 기준 3). 1차 방어는 `--latest=false`이고 이 단계는 깨진 것을 빨리 알리는 사후 검사다(되돌리기는 Risks).
-   - 키스토어 base64와 비밀번호 Secret은 `release` job 안에서도 **서명 단계의 `env`에만** 넣는다. 비밀번호는 `${{ secrets.* }}`로만 써서 로그에서 자동으로 가려지게 하고, `echo`·`set -x`로 찍지 않는다.
+   - 키스토어 base64와 비밀번호 Secret은 `release` job 안에서도 **한 단계에만** 넣는다: 그 단계가 base64를 파일로 풀고, `zipalign`·`apksigner`로 서명하고, 끝에서 파일을 지운다(실패 대비 `if: always()` 정리 단계는 파일만 지우고 Secret은 받지 않는다).
+   - `aapt`·`zipalign`·`apksigner`는 `sdkmanager "build-tools;<버전>"`으로 버전을 지정해 설치하고 그 경로(`$ANDROID_HOME/build-tools/<버전>/`)를 쓴다. 러너 이미지마다 미리 깔린 버전이 달라서다.
+   - `android-latest` 태그는 처음 만든 커밋에 고정되고 파일만 바뀌므로, 본문에 **빌드한 커밋 SHA**와 `versionCode`·SHA-256을 함께 적는다. 비밀번호는 `${{ secrets.* }}`로만 써서 로그에서 자동으로 가려지게 하고, `echo`·`set -x`로 찍지 않는다.
    - 서드파티 액션(공식 `actions/*` 밖)은 태그가 아니라 커밋 SHA로 고정한다. 서명 키가 있는 작업에서 태그가 바뀐 액션이 돌면 키가 새어 나갈 수 있다.
    - 서명 단계와 Release 단계는 **`main` 푸시에서만**(`if: github.event_name == 'push' && github.ref == 'refs/heads/main'`) 돈다. PR 실행에는 Secret이 아예 쓰이지 않는다.
    - 키스토어를 파일로 푼 뒤에는 실패해도 지우도록 `if: always()` 정리 단계를 둔다.

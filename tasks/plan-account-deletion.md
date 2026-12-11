@@ -10,7 +10,7 @@ Source spec: `SPEC-account-deletion.md`(2026-12-11 승인) · 모듈 지도: `CA
 
 ## Architecture Decisions
 
-- **회원 익명화(ADR 0005).** `Member`에 `deletedAt`과 `anonymize()`를 둔다. 아이디 `deleted-<무작위 12자>`(정확히 20자, 회원 번호를 쓰지 않음), 닉네임 `탈퇴한 회원`, BCrypt 형식이 아닌 비밀번호 해시. 후원 기록의 외래 키는 그대로 둔다.
+- **회원 익명화(ADR 0005).** `Member`에 `deletedAt`과 `anonymize()`를 둔다. 아이디 `deleted-<무작위 12자>`(정확히 20자, 회원 번호를 쓰지 않음), 닉네임 `탈퇴한 회원`, 무작위 값의 BCrypt 해시(값은 버림). 후원 기록의 외래 키는 그대로 둔다.
 - **`AccountDeletionService`는 `MemberDeleting` 이벤트를 내고, 실제 삭제는 각 도메인의 동기 리스너가 한다.** 다른 도메인이 이미 `member`를 알기 때문에 회원 패키지가 그 서비스들을 부르면 순환 의존이 생긴다(스펙 가정 6). 각 도메인 서비스에 "회원의 것을 모두" 처리하는 메서드(`CommentService.deleteAllByAuthor`, 후원 메시지 지우기, 방송 정리)를 더하고 그 도메인의 `@EventListener`가 부른다.
 - **한 트랜잭션, 파일 삭제는 커밋 뒤.** 3번 작업에서 `RecordedBroadcastService.delete`의 파일 삭제 시점을 확인하고, 커밋 전이면 `@TransactionalEventListener(phase = AFTER_COMMIT)` 등으로 옮긴다.
 - **다른 세션 끊기는 필터(`DeletedMemberFilter`).** 로그인된 요청마다 회원의 `deletedAt`을 확인한다(정적 리소스 제외). 단독·클러스터 모드에서 같은 구현이다.
@@ -38,7 +38,7 @@ Source spec: `SPEC-account-deletion.md`(2026-12-11 승인) · 모듈 지도: `CA
 
 ### 2. 탈퇴 기본 흐름
 
-- 로그인 시 `MemberDetailsService`는 `deletedAt`이 있는 회원을 "없는 회원"으로 다룬다. 익명화 해시(BCrypt 형식 아님)를 `matches`에 넘기면 경고 로그가 쌓이므로, 비밀번호 비교 전에 걸러 낸다.
+- 로그인 시 `MemberDetailsService`는 `deletedAt`이 있는 회원을 "없는 회원"으로 다룬다. 탈퇴 회원은 비밀번호 비교 전에 걸러 낸다(익명화 해시가 어떤 비밀번호와도 맞지 않지만 이중 방어).
 
 - 테스트 먼저: 비밀번호가 틀리면 400·오류 문구·변화 없음 / 같은 세션에서 5번째로 틀리면 세션이 끝나 로그인 화면으로, 그 세션으로 `/account` 접근 시 로그인 화면(4번째까지는 그대로 다시 입력 가능) / 성공하면 로그아웃, 옛 아이디로 로그인 실패, 같은 아이디로 새로 가입 성공, 내가 쓴 댓글 없음, 내가 보낸 후원은 "탈퇴한 회원"·메시지 없이 남고 합계 그대로 / 익명화 아이디에 회원 번호가 들어가지 않고 길이가 `loginId` 컬럼(20자)을 넘지 않음(`deleted-` + 무작위 12자) / 리스너 하나가 실패하면 전부 롤백 / 승인 직후 주문이 실패로 닫혀 있으면 리다이렉트 경로가 이 주문의 결제를 취소함(스펙 가정 8) / 중간 실패 시 변화 없음.
 - 함께: ADR 0005(익명화 결정), GLOSSARY "탈퇴"·"탈퇴한 회원", "후원"·"후원자" 정의 보충. 결정 문서를 코드와 같은 PR에 둔다.

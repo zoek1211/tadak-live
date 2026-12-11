@@ -11,7 +11,7 @@ Source spec: `SPEC-ugc-moderation.md`(2026-12-11 승인) · 모듈 지도: `CAPA
 ## Architecture Decisions
 
 - **패키지 두 층(의존은 한 방향).** `moderation`(아래 층: 금지어 `BannedWords`, 차단 저장 `MemberBlock`·`BlockService`)은 어떤 도메인도 import하지 않는다(`member` 포함, 회원은 `Long` 번호로만). `report`(위 층: 신고 `Report`, 운영자 처리, `ModerationProperties`)가 도메인 서비스와 `moderation`을 부른다. 운영자 삭제는 각 도메인 서비스의 운영자 메서드로, 방송 → 댓글은 지금처럼 이벤트로.
-- **운영자 검사는 `ModerationProperties.isAdmin(memberId)` 한 곳.** 설정 `chzzk.moderation.admin-member-ids`(**회원 번호:로그인 아이디** 쌍, 둘 다 맞아야 운영자, GitHub Secrets → 배포 환경 변수). 로그인 아이디로 판정하면 탈퇴·미가입 아이디를 가로챌 수 있다.
+- **운영자 검사는 `ModerationProperties.isAdmin(MemberPrincipal)` 한 곳.** 설정 `chzzk.moderation.admins`(**회원 번호:로그인 아이디** 쌍, 둘 다 맞아야 운영자, 로그인 정보에 둘 다 있어 DB 조회 없음, GitHub Secrets → 배포 환경 변수). 로그인 아이디로 판정하면 탈퇴·미가입 아이디를 가로챌 수 있다.
 - **회원 DB id를 화면에 내보내지 않는다.** 회원 신고·차단은 댓글·방송 번호로 받고 서버가 작성자·소유자를 찾는다. 차단 해제는 차단 행 번호로.
 - **이용 정지는 `account-deletion` #69의 필터를 넓힌다.** 필터가 `deletedAt`과 함께 `suspendedAt`도 본다. 로그인 거부는 `MemberDetailsService`에서.
 - **차단은 보는 사람 기준 거르기.** `CommentService.list`와 웹 목록이 `BlockService.blockedBy(viewerId)`로 거른다. 데이터는 지우지 않는다.
@@ -58,7 +58,7 @@ Source spec: `SPEC-ugc-moderation.md`(2026-12-11 승인) · 모듈 지도: `CAPA
 - Files: `moderation/BannedWords.java`, `resources/moderation/banned-words.txt`, 댓글·방송·회원가입 서비스, 테스트
 
 ### 7. 마무리
-- 처리방침의 신고·차단·정지 항목 확인(각 기능 작업 #79·#81·#82가 같은 PR에서 더함, 스펙 가정 9), 탈퇴 정리 리스너가 #79·#82에 들어갔는지 확인(새 데이터를 만드는 작업이 그 데이터의 탈퇴 정리도 같이 넣는다: 탈퇴는 12/16에 켜지는데 #84는 12/17이라, 여기 미루면 그 사이 탈퇴한 회원의 신고·차단 행이 남는다), 지원 페이지·처리방침에 정지 회원의 탈퇴 요청 방법, 운영자 대리 탈퇴(`report/AdminMemberController`, `POST /admin/members/delete`, 정지된 회원만), GLOSSARY(신고·차단·이용 정지·운영자), README(운영자 설정·신고 처리 방법), 배포 설정에 `CHZZK_ADMIN_MEMBER_IDS`(GitHub Secrets).
+- 처리방침의 신고·차단·정지 항목 확인(각 기능 작업 #79·#81·#82가 같은 PR에서 더함, 스펙 가정 9), 탈퇴 정리 리스너가 #79·#82에 들어갔는지 확인(새 데이터를 만드는 작업이 그 데이터의 탈퇴 정리도 같이 넣는다: 탈퇴는 12/16에 켜지는데 #84는 12/17이라, 여기 미루면 그 사이 탈퇴한 회원의 신고·차단 행이 남는다), 지원 페이지·처리방침에 정지 회원의 탈퇴 요청 방법, 운영자 대리 탈퇴(`report/AdminMemberController`, `POST /admin/members/delete`, 정지된 회원만), GLOSSARY(신고·차단·이용 정지·운영자), README(운영자 설정·신고 처리 방법), 배포 설정에 `CHZZK_ADMINS`(GitHub Secrets).
 - 병합·배포 뒤 공개 서버에서 테스트 계정 두 개로 확인.
 - Files: `templates/legal/privacy.html`, `GLOSSARY.md`, `README.md`, 배포 설정(`deploy/`·`k8s/` 중 환경 변수 넣는 곳), 테스트
 
