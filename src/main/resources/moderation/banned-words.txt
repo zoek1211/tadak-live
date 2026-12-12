@@ -1,0 +1,44 @@
+# 금지어 목록(SPEC-ugc-moderation.md 가정 4). 한 줄에 한 단어, '#' 줄과 빈 줄은 무시한다.
+# 검사는 대소문자를 무시한 "포함" 검사다. 한 글자씩 떼어 쓴 것("f u c k", "씨 발")만 붙여서 본다.
+# 낱말 안에 흔히 들어가는 말은 넣지 않는다(오탐). 일부러 뺀 예:
+#   시발(시발역), 보지·자지(보지 마, 자지 않), 새끼(강아지 새끼), 애자(애자일), 미친(미친 듯이),
+#   씨바(씨바스 리갈), 걸레, sex(Essex), rape(grape), cunt(Scunthorpe), slut(Slutsky), nigga(niggardly), dick, cock, pussy, retard
+# 걸린 단어를 바꿀 때는 BannedWordsTest 의 오탐 문장도 함께 확인한다.
+
+# 한국어 욕설
+씨발
+씨팔
+ㅅㅂ
+병신
+븅신
+좆
+개새끼
+개새기
+지랄
+니애미
+느금마
+엠창
+미친놈
+미친년
+
+# 한국어 혐오·비하 표현
+틀딱
+한남충
+김치녀
+짱깨
+쪽바리
+
+# 성적 표현
+섹스
+강간
+창녀
+
+# 영어
+fuck
+shit
+bitch
+asshole
+nigger
+faggot
+whore
+porn

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import kr.devcourse.chzzk.moderation.BannedWords;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,14 +20,16 @@ public class MemberService {
 
     private final MemberRepository members;
     private final PasswordEncoder passwordEncoder;
+    private final BannedWords bannedWords;
 
-    MemberService(MemberRepository members, PasswordEncoder passwordEncoder) {
+    MemberService(MemberRepository members, PasswordEncoder passwordEncoder, BannedWords bannedWords) {
         this.members = members;
         this.passwordEncoder = passwordEncoder;
+        this.bannedWords = bannedWords;
     }
 
     /**
-     * 규칙을 검사하고 가입시킨다. 위반, 이용약관 미동의, 아이디 중복이면 InvalidSignUpException.
+     * 규칙을 검사하고 가입시킨다. 위반(닉네임 금지어 포함), 이용약관 미동의, 아이디 중복이면 InvalidSignUpException.
      * 동의 시각은 저장하지 않는다: 가입한 회원은 모두 동의했으므로 가입 시각으로 대신한다(SPEC-ugc-moderation.md Open Questions 1).
      *
      * @param agreedToTerms 가입 화면의 "이용약관에 동의합니다" 체크 여부. 화면의 required 는 우회할 수 있어 여기서 다시 확인한다
@@ -42,6 +45,11 @@ public class MemberService {
         }
         if (nick.length() < MIN_NICKNAME || nick.length() > MAX_NICKNAME) {
             reasons.add("닉네임은 2~20자여야 합니다.");
+        }
+        // 길이 오류와 따로 본다: 두 오류를 한 번에 보여 줘야 고친 뒤 또 거절당하지 않는다.
+        if (bannedWords.containsIn(nick)) {
+            // 닉네임은 방송·댓글마다 보이므로 금지어를 막는다. 아이디는 화면에 보이지 않아 검사하지 않는다.
+            reasons.add(bannedWords.rejectionMessage());
         }
         // 다른 입력 오류와 함께 한 번에 보여 주려고 같은 목록에 넣는다.
         if (!agreedToTerms) {

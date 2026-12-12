@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import kr.devcourse.chzzk.member.Member;
+import kr.devcourse.chzzk.moderation.BannedWords;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,12 +16,14 @@ public class LiveBroadcastService {
     private final LiveBroadcastRepository broadcasts;
     private final ApplicationEventPublisher events;
     private final EntityManager entityManager;
+    private final BannedWords bannedWords;
 
     public LiveBroadcastService(LiveBroadcastRepository broadcasts, ApplicationEventPublisher events,
-                                EntityManager entityManager) {
+                                EntityManager entityManager, BannedWords bannedWords) {
         this.broadcasts = broadcasts;
         this.events = events;
         this.entityManager = entityManager;
+        this.bannedWords = bannedWords;
     }
 
     /**
@@ -30,6 +33,10 @@ public class LiveBroadcastService {
      */
     public synchronized StartedLive start(String title, Long ownerId) {
         String validTitle = LiveBroadcast.validTitle(title);
+        // 금지어는 엔티티의 길이 규칙과 달리 목록(스프링 빈)이 필요해 서비스에서 검사한다.
+        if (bannedWords.containsIn(validTitle)) {
+            throw new InvalidLiveStartException(bannedWords.rejectionMessage());
+        }
         if (broadcasts.existsByOwnerIdAndStatus(ownerId, LiveStatus.ON_AIR)) {
             throw new LiveConflictException("이미 방송 중인 라이브가 있습니다. 종료한 뒤 다시 시작해 주세요.");
         }

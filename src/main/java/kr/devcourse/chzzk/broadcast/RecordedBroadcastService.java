@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.Optional;
 import kr.devcourse.chzzk.member.Member;
+import kr.devcourse.chzzk.moderation.BannedWords;
 import kr.devcourse.chzzk.video.VideoStorage;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -23,13 +24,16 @@ public class RecordedBroadcastService {
     private final VideoStorage videoStorage;
     private final EntityManager entityManager;
     private final ApplicationEventPublisher events;
+    private final BannedWords bannedWords;
 
     public RecordedBroadcastService(RecordedBroadcastRepository broadcasts, VideoStorage videoStorage,
-                                    EntityManager entityManager, ApplicationEventPublisher events) {
+                                    EntityManager entityManager, ApplicationEventPublisher events,
+                                    BannedWords bannedWords) {
         this.broadcasts = broadcasts;
         this.videoStorage = videoStorage;
         this.entityManager = entityManager;
         this.events = events;
+        this.bannedWords = bannedWords;
     }
 
     /** 최근 등록한 것이 먼저. */
@@ -61,7 +65,7 @@ public class RecordedBroadcastService {
      *
      * @param upload 업로드 영상(없으면 null)
      * @param videoUrl 외부 영상 주소(없으면 null이나 빈 값)
-     * @throws InvalidRegistrationException 제목·영상 규칙 위반
+     * @throws InvalidRegistrationException 제목·영상 규칙 위반(제목 금지어 포함)
      */
     public RecordedBroadcast register(Long memberId, String title, String videoUrl, Upload upload)
             throws IOException {
@@ -73,14 +77,15 @@ public class RecordedBroadcastService {
                     : "영상 파일을 올리거나 영상 주소를 입력해 주세요.");
         }
 
+        // 파일을 보관하기 전에 제목(길이·공백·금지어)부터 검사해 버려질 파일이 남지 않게 한다.
+        String validTitle = RecordedBroadcast.validTitle(title);
+        requireAllowedTitle(validTitle);
         RecordedBroadcast broadcast;
         if (hasFile) {
-            // 파일을 보관하기 전에 제목부터 검사해 버려질 파일이 남지 않게 한다.
-            String validTitle = RecordedBroadcast.validTitle(title);
             String storedName = videoStorage.store(upload.content(), upload.originalFilename());
             broadcast = RecordedBroadcast.withUploadedVideo(validTitle, storedName);
         } else {
-            broadcast = RecordedBroadcast.withExternalVideo(title, videoUrl);
+            broadcast = RecordedBroadcast.withExternalVideo(validTitle, videoUrl);
         }
         broadcast.assignOwner(entityManager.getReference(Member.class, memberId));
         return broadcasts.save(broadcast);
@@ -91,11 +96,22 @@ public class RecordedBroadcastService {
      *
      * @throws RecordedBroadcastNotFoundException 없는 녹화방송
      * @throws NotRecordedBroadcastOwnerException 소유자가 아님(소유자 없는 방송 포함)
-     * @throws InvalidRegistrationException 제목 규칙 위반
+     * @throws InvalidRegistrationException 제목 규칙 위반(금지어 포함)
      */
     @Transactional
     public void rename(Long id, Long memberId, String title) {
-        findOwned(id, memberId).rename(title);
+        RecordedBroadcast broadcast = findOwned(id, memberId);
+        // 등록과 같은 순서: 길이·공백 규칙으로 다듬은 제목에 금지어 검사
+        String validTitle = RecordedBroadcast.validTitle(title);
+        requireAllowedTitle(validTitle);
+        broadcast.rename(validTitle);
+    }
+
+    /** 제목에 금지어가 있으면 InvalidRegistrationException(수정 화면에서는 컨트롤러가 InvalidRenameException 으로 바꾼다). */
+    private void requireAllowedTitle(String title) {
+        if (bannedWords.containsIn(title)) {
+            throw new InvalidRegistrationException(bannedWords.rejectionMessage());
+        }
     }
 
     /**

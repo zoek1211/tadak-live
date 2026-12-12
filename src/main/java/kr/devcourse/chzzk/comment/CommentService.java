@@ -8,6 +8,7 @@ import kr.devcourse.chzzk.broadcast.RecordedBroadcastRepository;
 import kr.devcourse.chzzk.live.LiveBroadcastRepository;
 import kr.devcourse.chzzk.live.LiveDeleted;
 import kr.devcourse.chzzk.member.Member;
+import kr.devcourse.chzzk.moderation.BannedWords;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,13 +36,15 @@ public class CommentService {
     private final RecordedBroadcastRepository recorded;
     private final LiveBroadcastRepository live;
     private final EntityManager entityManager;
+    private final BannedWords bannedWords;
 
     CommentService(CommentRepository comments, RecordedBroadcastRepository recorded,
-                   LiveBroadcastRepository live, EntityManager entityManager) {
+                   LiveBroadcastRepository live, EntityManager entityManager, BannedWords bannedWords) {
         this.comments = comments;
         this.recorded = recorded;
         this.live = live;
         this.entityManager = entityManager;
+        this.bannedWords = bannedWords;
     }
 
     /** 방송의 댓글을 오래된 순으로 돌려준다. 누구나 읽을 수 있고, {@code viewerId}(비로그인이면 null)의 댓글은 mine이 된다. */
@@ -59,7 +62,7 @@ public class CommentService {
         return list(kind, broadcastId, viewerId);
     }
 
-    /** 회원이 방송에 댓글을 단다. 없는 방송이면 {@link BroadcastNotFoundException}, 본문 규칙 위반이면 {@link InvalidCommentException}. */
+    /** 회원이 방송에 댓글을 단다. 없는 방송이면 {@link BroadcastNotFoundException}, 본문 규칙 위반(금지어 포함)이면 {@link InvalidCommentException}. */
     @Transactional
     public CommentView add(BroadcastKind kind, Long broadcastId, Long memberId, String body) {
         requireBroadcast(kind, broadcastId);
@@ -74,7 +77,7 @@ public class CommentService {
      *
      * @throws CommentNotFoundException 없는 댓글
      * @throws NotCommentAuthorException 작성자가 아님
-     * @throws InvalidCommentException 본문 규칙 위반
+     * @throws InvalidCommentException 본문 규칙 위반(금지어 포함)
      */
     @Transactional
     public Target edit(Long commentId, Long memberId, String body) {
@@ -131,12 +134,16 @@ public class CommentService {
                 c.getUpdatedAt(), c.getAuthor().getId().equals(viewerId));
     }
 
-    private static String validBody(String body) {
+    /** 작성·수정이 같이 쓰는 본문 규칙: 비어 있지 않음, 길이, 금지어(SPEC-ugc-moderation.md 가정 4). */
+    private String validBody(String body) {
         if (body == null || body.isBlank()) {
             throw new InvalidCommentException("댓글 내용을 입력해 주세요.");
         }
         if (body.length() > Comment.MAX_BODY_LENGTH) {
             throw new InvalidCommentException("댓글은 " + Comment.MAX_BODY_LENGTH + "자 이하로 입력해 주세요.");
+        }
+        if (bannedWords.containsIn(body)) {
+            throw new InvalidCommentException(bannedWords.rejectionMessage());
         }
         return body;
     }
