@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { openInApp, windowLabel, type WindowApi } from "../src/web";
 
-function fakeApi(existing: string[] = []): WindowApi & { created: unknown[]; focused: string[]; browser: string[] } {
+function fakeApi(existing: string[] = []): WindowApi & { created: unknown[]; focused: string[]; browser: string[]; navigated: string[] } {
   const api = {
     created: [] as unknown[],
     focused: [] as string[],
     browser: [] as string[],
+    navigated: [] as string[],
     async exists(label: string) {
       return existing.includes(label);
     },
@@ -18,9 +19,35 @@ function fakeApi(existing: string[] = []): WindowApi & { created: unknown[]; foc
     async openInBrowser(url: string) {
       api.browser.push(url);
     },
+    navigate(url: string) {
+      api.navigated.push(url);
+    },
   };
   return api;
 }
+
+describe("openInApp 모바일(창이 하나)", () => {
+  it.each(["ios", "android"] as const)("%s 는 새 창을 만들지 않고 같은 창에서 이동한다", async (os) => {
+    const api = fakeApi();
+    await openInApp("https://tadak.example.test/live/3", "저녁 산책 라이브", api, os);
+    expect(api.navigated).toEqual(["https://tadak.example.test/live/3"]);
+    expect(api.created).toEqual([]);
+    expect(api.browser).toEqual([]);
+  });
+
+  it("웹 주소가 아니면 이동하지 않고 거부한다", async () => {
+    const api = fakeApi();
+    await expect(openInApp("javascript:alert(1)", "x", api, "ios")).rejects.toThrow();
+    expect(api.navigated).toEqual([]);
+  });
+
+  it("데스크톱은 같은 창 이동을 쓰지 않는다", async () => {
+    const api = fakeApi();
+    await openInApp("https://tadak.example.test/live/3", "저녁 산책 라이브", api, "desktop");
+    expect(api.navigated).toEqual([]);
+    expect(api.created).toHaveLength(1);
+  });
+});
 
 describe("windowLabel", () => {
   it("웹 주소의 경로로 창 이름을 만든다(같은 화면은 같은 창)", () => {

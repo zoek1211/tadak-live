@@ -1,15 +1,20 @@
 /**
- * 웹 화면(라이브 시청·로그인·댓글·장작 넣기)을 앱 안 새 창으로 연다. 같은 화면은 같은 창을 다시 앞으로 가져온다.
- * 원격 웹 창에는 앱 권한(Tauri IPC)이 없다(capabilities 는 로컬 main 창에만). 창을 못 만들면 기본 브라우저로 연다.
+ * 웹 화면(라이브 시청·로그인·댓글·장작 넣기)을 앱 안에서 연다.
+ * 데스크톱은 새 창으로 열고 같은 화면은 같은 창을 다시 앞으로 가져온다. 창을 못 만들면 기본 브라우저로 연다.
+ * 모바일은 창이 하나라 메인 웹뷰가 그 주소로 이동한다(로그인 쿠키도 이 웹뷰 하나에 남는다).
+ * 어느 쪽이든 원격 웹 화면에는 앱 권한(Tauri IPC)이 없다(capabilities 에 원격 출처 없음).
  */
 import { getAllWebviewWindows, WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { currentPlatform, type Platform } from "./platform";
 
 export interface WindowApi {
   exists(label: string): Promise<boolean>;
   focus(label: string): Promise<void>;
   create(label: string, url: string, title: string): Promise<void>;
   openInBrowser(url: string): Promise<void>;
+  /** 모바일: 지금 웹뷰(메인 창)를 그 주소로 이동한다. 한 줄짜리지만 여기 두어야 테스트가 실제 이동 없이 확인할 수 있다. */
+  navigate(url: string): void;
 }
 
 const APP_NAME = "타닥 라이브";
@@ -28,8 +33,18 @@ export function windowLabel(url: string): string {
   return path ? `web-${path.replace(/[^a-zA-Z0-9]+/g, "-")}` : "web-home";
 }
 
-export async function openInApp(url: string, title: string, api: WindowApi = tauriWindows): Promise<void> {
+export async function openInApp(
+  url: string,
+  title: string,
+  api: WindowApi = tauriWindows,
+  os: Platform = currentPlatform(),
+): Promise<void> {
   const href = webUrl(url).href;
+  // 모바일에는 WebviewWindow(새 창)가 없어서, 만들려 하면 실패해 기본 브라우저로 넘어가 버린다
+  if (os !== "desktop") {
+    api.navigate(href);
+    return;
+  }
   const label = windowLabel(href);
   if (await api.exists(label)) {
     await api.focus(label);
@@ -64,5 +79,8 @@ export const tauriWindows: WindowApi = {
   },
   openInBrowser(url) {
     return openUrl(url);
+  },
+  navigate(url) {
+    window.location.href = url;
   },
 };
