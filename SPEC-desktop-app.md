@@ -23,7 +23,7 @@ Windows·macOS용 **타닥 라이브 데스크톱 앱**을 만든다. 앱은 배
 7. **보안:** 앱 화면(목록·플레이어)에는 원격 스크립트를 싣지 않는다. CSP는 `connect-src`·`media-src` 를 서버 주소와 외부 영상(`https:`)으로 제한. 원격 웹 창(`WebviewWindow`)에는 Tauri IPC(앱 명령)를 열지 않는다(capabilities에서 원격 출처 제외). API 응답의 사용자 글(제목·닉네임)은 `textContent` 로만 넣는다(CODING_STANDARDS).
 8. **설치 파일:** Windows는 NSIS `.exe`(x64), macOS는 유니버설 `.dmg`(arm64+x64 한 파일). 코드 서명은 하지 않는다(유료). macOS는 **ad-hoc 서명**(`signingIdentity: "-"`)만 해서 Apple Silicon에서 "손상된 앱" 대신 "확인되지 않은 개발자" 경고가 뜨게 한다. 경고 우회 안내는 `download-page` 몫이고, 이 모듈은 README에 짧게 적는다.
 9. **버전과 배포:** `main` 푸시마다 `desktop/**` 이 바뀌었을 때만 빌드한다(경로 필터). 버전은 `0.1.<워크플로 실행 번호>`. GitHub Release `desktop-v0.1.N` 을 만들고 "latest"로 표시한다. 다운로드 페이지가 고정 주소로 가리키도록 파일 이름을 고정한다: `Tadak-Live-windows-x64-setup.exe`, `Tadak-Live-macos-universal.dmg` → `https://github.com/zoek1211/tadak-live/releases/latest/download/<파일>`.
-10. **PR에서는 빌드만 확인한다.** `desktop/**` 를 바꾸는 PR에서 테스트·타입 검사와 세 플랫폼 빌드(릴리스 없이)를 돌린다. 기존 `ci.yml`·`deploy.yml` 은 바꾸지 않고 새 워크플로를 둔다.
+10. **PR에서는 빌드만 확인한다.** `desktop/**` 를 바꾸는 PR에서 테스트·타입 검사·화면 빌드(`pnpm build`)를 돌린다. Windows·macOS 앱 빌드(릴리스 없이)는 앱 껍데기에 영향을 주는 파일(`desktop/src-tauri/**`, `desktop/package.json`, `desktop/pnpm-lock.yaml`, 이 워크플로)이 바뀐 PR에서만 돌린다. 화면 코드는 Rust 빌드를 깨뜨릴 수 없고, macOS universal 빌드가 PR마다 5분 남짓 걸렸기 때문이다(#104). main 푸시는 항상 앱 빌드 후 Release를 만든다. 기존 `ci.yml`·`deploy.yml` 은 바꾸지 않고 새 워크플로를 둔다.
 11. **백엔드 변경 없음.** 필요한 API·CORS·Range는 `broadcast-api` 에서 끝났다.
 
 ## Tech Stack
@@ -61,7 +61,7 @@ desktop/
   test/                      → *.test.ts (Vitest)
   src-tauri/
     Cargo.toml, tauri.conf.json, capabilities/, icons/, src/main.rs
-.github/workflows/desktop.yml → PR: 테스트·빌드 / main 푸시(desktop/** 변경): 빌드·Release
+.github/workflows/desktop.yml → PR: 테스트·화면 빌드(+ src-tauri·의존성 변경 시 앱 빌드) / main 푸시(desktop/** 변경): 빌드·Release
 .dockerignore                 → desktop/ 추가
 README.md                     → 데스크톱 앱 절(설치 파일, 로컬 실행, 배포 방식, 서명 없음)
 ```
