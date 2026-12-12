@@ -27,6 +27,19 @@ class BannedWordsTest {
         assertThat(words.containsIn("씨\t발")).isTrue();
         // 목록 쪽 공백도 지우고 비교한다("개 새끼" → "개새끼").
         assertThat(words.containsIn("개새끼")).isTrue();
+        // 한 글자씩 떼어 쓴 것은 앞뒤 문장이 있어도 붙여 본다.
+        assertThat(words.containsIn("아 씨 발 진짜")).isTrue();
+    }
+
+    @Test
+    void 한_글자끼리가_아닌_띄어쓰기는_지우지_않아_낱말을_넘나드는_오탐이_없다() {
+        BannedWords cross = new BannedWords(List.of("강간", "병신", "씨팔", "씨발"), "support@zoek.im");
+        // 공백을 모두 지우면 "한강간다"·"물병신기하다"·"아저씨팔이" 가 되어 걸린다.
+        assertThat(cross.containsIn("한강 간다")).isFalse();
+        assertThat(cross.containsIn("물병 신기하다")).isFalse();
+        assertThat(cross.containsIn("아저씨 팔이 아파요")).isFalse();
+        // 한쪽만 한 글자("발")인 경우도 붙이지 않는다.
+        assertThat(cross.containsIn("아저씨 발 냄새")).isFalse();
     }
 
     @Test
@@ -75,7 +88,11 @@ class BannedWordsTest {
                 "강아지 새끼가 태어났어요",          // 새끼(동물)
                 "미친 듯이 재밌다",
                 "Essex grape juice cocktail", "Scunthorpe", "Moby Dick", "peacock",
-                "모닥불", "불멍", "타닥타닥");
+                "모닥불", "불멍", "타닥타닥",
+                // 낱말 사이 띄어쓰기를 넘나드는 경우(PR #100 리뷰)
+                "한강 간다", "물병 신기하다", "아저씨 바보", "아저씨 팔이 아파요", "아저씨 발 냄새",
+                // 낱말 안에 들어 있는 경우
+                "Slutsky 의 경제학", "씨바스 리갈");
         for (String text : normal) {
             assertThat(real.containsIn(text)).as(text).isFalse();
         }

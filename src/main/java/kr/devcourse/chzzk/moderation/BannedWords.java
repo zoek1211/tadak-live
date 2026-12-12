@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * 금지어 필터(SPEC-ugc-moderation.md 가정 4). resources/moderation/banned-words.txt 의 단어가 입력에 들어 있는지 본다.
- * 대소문자·공백을 무시한 포함 검사라 "F u C k" 같은 우회를 막지만, 완벽한 필터는 아니고 신고·운영자 처리와 함께 쓰는 첫 거름망이다.
+ * 대소문자와 띄어쓰기 우회("F u C k", "씨 발")를 무시한 포함 검사다. 완벽한 필터는 아니고 신고·운영자 처리와 함께 쓰는 첫 거름망이다.
  *
  * <p>moderation 은 아래 층이라 어떤 도메인도 import 하지 않는다(CODING_STANDARDS.md 모듈 경계).
  * 댓글·방송·라이브·회원 서비스가 저장하기 전에 이 클래스를 부른다.
@@ -41,7 +42,8 @@ public class BannedWords {
     BannedWords(List<String> lines, String contactEmail) {
         this.words = lines.stream()
                 .filter(line -> !line.strip().startsWith("#"))
-                .map(BannedWords::normalize)
+                // 목록의 단어는 공백 없이 비교한다(입력 쪽은 normalize 가 한 글자끼리 띄운 것만 붙인다).
+                .map(line -> normalize(line).replace(" ", ""))
                 // 빈 문자열이 금지어로 들어가면 모든 입력이 걸리므로 반드시 뺀다.
                 .filter(word -> !word.isEmpty())
                 .distinct()
@@ -71,13 +73,33 @@ public class BannedWords {
     }
 
     /**
-     * 비교용 정규화: NFKC(전각 ＦＵＣＫ → FUCK), 소문자, 모든 공백과 서식 문자(\p{Cf}: 제로폭 공백·연결자, BOM 등) 제거.
-     * 서식 문자는 화면에 보이지 않아 글자 사이에 끼워 넣는 가장 쉬운 우회로라 공백과 함께 지운다.
-     * 공백을 지우면 낱말 경계가 사라져 "시발역" 같은 정상 단어가 걸릴 수 있으므로, 목록에는 짧고 뜻이 하나인 단어만 넣는다.
+     * 비교용 정규화: NFKC(전각 ＦＵＣＫ → FUCK), 소문자, 서식 문자(\p{Cf}: 제로폭 공백·연결자, BOM 등) 제거,
+     * 그리고 <b>한 글자와 한 글자 사이의 띄어쓰기만</b> 지운다.
+     *
+     * <p>띄어쓰기를 모두 지우면 낱말 경계가 사라져 "한강 간다"가 "한강간다"(강간), "물병 신기하다"가 "물병신기하다"(병신)처럼 걸린다.
+     * 한쪽만 한 글자여도 붙이면 "아저씨 발 냄새"가 "아저씨발냄새"로 걸린다(PR #100 리뷰 중 확인).
+     * 띄어쓰기 우회는 "f u c k", "씨 발"처럼 글자를 하나씩 떼어 쓰는 모양이므로, 공백 양옆이 모두 한 글자일 때만 붙인다.
+     * 대신 "씨 발놈"처럼 한쪽만 떼어 쓴 우회는 놓친다: 오탐(정상 닉네임 가입 거절)이 놓침보다 해롭다고 보고, 놓친 것은 신고로 잡는다.
+     * 서식 문자는 화면에 보이지 않는 가장 쉬운 우회로라 항상 지운다.
      */
     static String normalize(String text) {
-        String nfkc = Normalizer.normalize(text, Normalizer.Form.NFKC);
-        return nfkc.toLowerCase(Locale.ROOT).replaceAll("[\\s\\p{Cf}]+", "");
+        String cleaned = Normalizer.normalize(text, Normalizer.Form.NFKC)
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("\\p{Cf}+", "");
+        List<String> tokens = Arrays.stream(cleaned.split("\\s+")).filter(t -> !t.isEmpty()).toList();
+        StringBuilder joined = new StringBuilder();
+        for (int i = 0; i < tokens.size(); i++) {
+            if (i > 0 && !(isSingleChar(tokens.get(i - 1)) && isSingleChar(tokens.get(i)))) {
+                joined.append(' ');
+            }
+            joined.append(tokens.get(i));
+        }
+        return joined.toString();
+    }
+
+    /** 코드 포인트 기준 한 글자인지(이모지 같은 보충 문자도 한 글자로 센다). */
+    private static boolean isSingleChar(String token) {
+        return token.codePointCount(0, token.length()) == 1;
     }
 
     private static List<String> readList() {
