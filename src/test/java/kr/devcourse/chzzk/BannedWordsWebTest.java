@@ -123,6 +123,16 @@ class BannedWordsWebTest {
     }
 
     @Test
+    void 닉네임_길이_오류와_금지어_오류를_한_번에_보여_준다() throws Exception {
+        // 21자 이상이면서 금지어가 든 닉네임: 길이를 고친 뒤에야 금지어 오류를 처음 보지 않게 두 이유를 함께 보인다.
+        String body = mvc.perform(post("/signup").param("loginId", "banned" + System.nanoTime() % 100000 + "y")
+                        .param("password", "password1").param("nickname", "병신" + "가".repeat(20)).param("agreeTerms", "true"))
+                .andExpect(status().isBadRequest())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).contains("닉네임은 2~20자여야 합니다.", MESSAGE);
+    }
+
+    @Test
     void 정상_입력은_그대로_저장된다() throws Exception {
         String detailUrl = register("시발역에서 출발하는 불멍");
         mvc.perform(post(detailUrl + "/comments").session(member).param("body", "보지 마세요, 잠을 자지 않게 돼요"))

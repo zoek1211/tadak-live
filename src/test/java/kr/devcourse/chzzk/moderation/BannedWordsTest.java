@@ -89,10 +89,10 @@ class BannedWordsTest {
                 "미친 듯이 재밌다",
                 "Essex grape juice cocktail", "Scunthorpe", "Moby Dick", "peacock",
                 "모닥불", "불멍", "타닥타닥",
-                // 낱말 사이 띄어쓰기를 넘나드는 경우(PR #100 리뷰)
+                // 낱말 사이 띄어쓰기를 넘나드는 경우(스펙 가정 4)
                 "한강 간다", "물병 신기하다", "아저씨 바보", "아저씨 팔이 아파요", "아저씨 발 냄새",
                 // 낱말 안에 들어 있는 경우
-                "Slutsky 의 경제학", "씨바스 리갈");
+                "Slutsky 의 경제학", "씨바스 리갈", "a niggardly budget");
         for (String text : normal) {
             assertThat(real.containsIn(text)).as(text).isFalse();
         }
