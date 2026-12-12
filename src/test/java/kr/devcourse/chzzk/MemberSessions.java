@@ -17,7 +17,8 @@ final class MemberSessions {
     static MockHttpSession signUpAs(MockMvc mvc, String nickname) throws Exception {
         String loginId = "member" + SEQ.incrementAndGet() + "x";
         return (MockHttpSession) mvc.perform(post("/signup")
-                        .param("loginId", loginId).param("password", "password1").param("nickname", nickname))
+                        .param("loginId", loginId).param("password", "password1").param("nickname", nickname)
+                        .param("agreeTerms", "true"))
                 .andReturn().getRequest().getSession(false);
     }
 }

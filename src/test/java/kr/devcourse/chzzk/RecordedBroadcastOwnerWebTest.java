@@ -67,7 +67,7 @@ class RecordedBroadcastOwnerWebTest {
 
         String loginId = "returner1x";
         mvc.perform(post("/signup").param("loginId", loginId).param("password", "password1")
-                .param("nickname", "돌아온이"));
+                .param("nickname", "돌아온이").param("agreeTerms", "true"));
         mvc.perform(post("/login").session(session).param("username", loginId).param("password", "password1"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("http://localhost/broadcasts/new?continue"));

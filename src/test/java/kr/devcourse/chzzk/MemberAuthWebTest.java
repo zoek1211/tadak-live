@@ -51,7 +51,13 @@ class MemberAuthWebTest {
         return "user" + SEQ.incrementAndGet() + "x";
     }
 
+    /** 이용약관에 동의한 가입 요청(보통의 가입). */
     MockHttpServletRequestBuilder signUp(String loginId, String password, String nickname) {
+        return signUpWithoutTerms(loginId, password, nickname).param("agreeTerms", "true");
+    }
+
+    /** 이용약관 동의 체크 없이 보낸 가입 요청. */
+    MockHttpServletRequestBuilder signUpWithoutTerms(String loginId, String password, String nickname) {
         return post("/signup").param("loginId", loginId).param("password", password).param("nickname", nickname);
     }
 
@@ -100,6 +106,28 @@ class MemberAuthWebTest {
         mvc.perform(signUp(id, "password2", "나중가입"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string(containsString("이미 사용 중인 아이디")));
+    }
+
+    @Test
+    void 이용약관에_동의하지_않으면_가입하지_않고_입력값을_되돌려_보인다() throws Exception {
+        String id = newLoginId();
+        // 화면의 required 는 브라우저만 막으므로, 체크 없이 보낸 요청은 서버가 거절해야 한다(스펙 가정 5).
+        mvc.perform(signUpWithoutTerms(id, "password1", "약관안봄"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("이용약관에 동의해야 가입할 수 있습니다.")))
+                .andExpect(content().string(containsString("value=\"약관안봄\"")));
+        mvc.perform(login(id, "password1")).andExpect(redirectedUrl("/login?error"));
+
+        // 값이 true 가 아니어도 동의로 보지 않는다.
+        mvc.perform(signUpWithoutTerms(id, "password1", "약관안봄").param("agreeTerms", "false"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 이용약관에_동의하면_가입된다() throws Exception {
+        mvc.perform(signUp(newLoginId(), "password1", "약관동의"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
     }
 
     @Test
@@ -199,7 +227,7 @@ class MemberAuthWebTest {
         return (MockHttpSession) strict.perform(post("/signup")
                         .cookie(new jakarta.servlet.http.Cookie("XSRF-TOKEN", "t"))
                         .param("_csrf", "t")
-                        .param("loginId", newLoginId()).param("password", "password1").param("nickname", "폼확인"))
+                        .param("loginId", newLoginId()).param("password", "password1").param("nickname", "폼확인").param("agreeTerms", "true"))
                 .andReturn().getRequest().getSession(false);
     }
 }

@@ -32,10 +32,12 @@ class AuthController {
         return "member/signup";
     }
 
+    /** 가입하고 바로 로그인시킨다. 체크하지 않은 체크박스는 아예 전송되지 않으므로 agreeTerms 기본값은 false 다. */
     @PostMapping("/signup")
     String signUp(@RequestParam String loginId, @RequestParam String password, @RequestParam String nickname,
+                  @RequestParam(defaultValue = "false") boolean agreeTerms,
                   HttpServletRequest request, HttpServletResponse response) {
-        Member member = members.signUp(loginId, password, nickname);
+        Member member = members.signUp(loginId, password, nickname, agreeTerms);
         logIn(member, request, response);
         return "redirect:/";
     }
@@ -46,6 +48,8 @@ class AuthController {
         model.addAttribute("errors", e.getReasons());
         model.addAttribute("loginId", request.getParameter("loginId"));
         model.addAttribute("nickname", request.getParameter("nickname"));
+        // 다른 칸 때문에 거절됐을 때 이미 한 체크를 다시 하지 않아도 되게 되돌려 준다(비밀번호는 되돌리지 않음).
+        model.addAttribute("agreeTerms", "true".equals(request.getParameter("agreeTerms")));
         return "member/signup";
     }
 

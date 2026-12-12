@@ -44,12 +44,12 @@ class LegalLinksWebTest {
 
     @Test
     void 여러_화면의_바닥글에_처리방침과_지원_링크가_있다() throws Exception {
-        for (String path : List.of("/broadcasts", "/download", "/login", "/signup", "/privacy", "/support")) {
+        for (String path : List.of("/broadcasts", "/download", "/login", "/signup", "/privacy", "/support", "/terms")) {
             String html = page(path);
             assertThat(html).as(path).contains("class=\"site-footer\"");
             // 바닥글 안에 두 링크가 있어야 하므로 footer 부분만 잘라 본다.
             String footer = html.substring(html.indexOf("class=\"site-footer\""));
-            assertThat(footer).as(path).contains("href=\"/privacy\"", "href=\"/support\"");
+            assertThat(footer).as(path).contains("href=\"/privacy\"", "href=\"/support\"", "href=\"/terms\"");
         }
     }
 
@@ -61,8 +61,20 @@ class LegalLinksWebTest {
         int button = html.indexOf("<button type=\"submit\" class=\"button\">가입</button>");
         assertThat(notice).isPositive();
         assertThat(notice).as("안내 문장은 가입 버튼 위").isLessThan(button);
-        // 필요한 최소 정보만 받으므로 별도 동의 체크박스는 두지 않는다(스펙 가정 7).
-        assertThat(html).doesNotContain("type=\"checkbox\"");
+        // 개인정보 처리는 동의 체크 없이 안내만 한다(SPEC-legal-pages 가정 7). 체크박스는 이용약관 하나뿐이다.
+        assertThat(html.split("type=\"checkbox\"", -1)).hasSize(2);
+    }
+
+    @Test
+    void 회원가입_화면에_이용약관_필수_동의_체크박스가_가입_버튼_위에_있다() throws Exception {
+        String html = page("/signup");
+        int checkbox = html.indexOf("name=\"agreeTerms\"");
+        int button = html.indexOf("<button type=\"submit\" class=\"button\">가입</button>");
+        assertThat(checkbox).isPositive().isLessThan(button);
+        // 체크박스 태그에 required 가 있어 브라우저에서도 먼저 막는다(서버 확인은 MemberAuthWebTest).
+        String tag = html.substring(html.lastIndexOf("<input", checkbox), html.indexOf(">", checkbox));
+        assertThat(tag).contains("type=\"checkbox\"", "required", "value=\"true\"");
+        assertThat(html).contains("href=\"/terms\"", "이용약관에 동의합니다");
     }
 
     /**

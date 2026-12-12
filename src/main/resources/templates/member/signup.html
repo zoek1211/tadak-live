@@ -23,7 +23,13 @@
             닉네임 (2~20자)
             <input type="text" name="nickname" maxlength="20" required th:value="${nickname}">
         </label>
-        <!--/* 동의 체크박스는 두지 않는다: 서비스 제공에 필요한 최소 정보만 받기 때문(SPEC-legal-pages.md 가정 7) */-->
+        <!--/* 이용약관은 필수 동의(심사 요건: 부적절한 콘텐츠 무관용에 동의, SPEC-ugc-moderation.md 가정 5).
+             required 는 브라우저만 막으므로 서버(MemberService.signUp)가 다시 확인한다 */-->
+        <label class="checkbox">
+            <input type="checkbox" name="agreeTerms" value="true" required th:checked="${agreeTerms}">
+            <span><a th:href="@{/terms}" href="/terms" target="_blank" rel="noopener">이용약관</a>(부적절한 콘텐츠·괴롭힘 무관용)을 읽었고, 이용약관에 동의합니다</span>
+        </label>
+        <!--/* 개인정보 처리는 동의 체크 없이 안내만 한다: 서비스 제공에 필요한 최소 정보만 받기 때문(SPEC-legal-pages.md 가정 7) */-->
         <p class="meta">가입하면 <a th:href="@{/privacy}" href="/privacy">개인정보처리방침</a>에 따라 정보를 처리합니다.</p>
         <button type="submit" class="button">가입</button>
     </form>

@@ -62,7 +62,7 @@ class LiveRestartPersistenceTest {
         try (ConfigurableApplicationContext first = start()) {
             MockMvc mvc = mvcOf(first);
             MockHttpSession session = (MockHttpSession) mvc.perform(post("/signup")
-                            .param("loginId", loginId).param("password", "password1").param("nickname", "소유자"))
+                            .param("loginId", loginId).param("password", "password1").param("nickname", "소유자").param("agreeTerms", "true"))
                     .andReturn().getRequest().getSession(false);
             endedId = startLive(mvc, session, "옛 라이브");
             mvc.perform(post("/live/" + endedId + "/end").session(session)).andExpect(status().isOk());

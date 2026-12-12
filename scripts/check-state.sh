@@ -26,7 +26,7 @@ post() { # post <경로> <폼 인자...>
 
 curl -s -o /dev/null -b "$JAR" -c "$JAR" "$BASE/signup" # CSRF 쿠키 받기
 post /signup --data-urlencode "loginId=$USER_ID" --data-urlencode "password=$PASSWORD" \
-  --data-urlencode "nickname=$USER_ID" >/dev/null
+  --data-urlencode "nickname=$USER_ID" --data-urlencode "agreeTerms=true" >/dev/null
 curl -s -o /dev/null -b "$JAR" -c "$JAR" "$BASE/login"
 post /login --data-urlencode "username=$USER_ID" --data-urlencode "password=$PASSWORD" >/dev/null
 curl -s -o /dev/null -b "$JAR" -c "$JAR" "$BASE/broadcasts/new" # 로그인 뒤 바뀐 CSRF 토큰 받기

@@ -51,7 +51,8 @@ class CommentWebTest {
         return (MockHttpSession) mvc.perform(post("/signup")
                         .param("loginId", "writer" + SEQ.incrementAndGet() + "x")
                         .param("password", "password1")
-                        .param("nickname", nickname))
+                        .param("nickname", nickname)
+                        .param("agreeTerms", "true"))
                 .andReturn().getRequest().getSession(false);
     }
 
