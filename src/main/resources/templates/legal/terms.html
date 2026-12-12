@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+  이용약관. 회원가입의 필수 동의 체크박스와 바닥글이 이 페이지를 가리킨다.
+  App Store 심사 요건(사용자 생성 콘텐츠): 부적절한 콘텐츠·괴롭힘 무관용, 신고 처리, 위반 시 제재를 약관에 적는다(SPEC-ugc-moderation.md 가정 5).
+  외부에 약속하는 처리 시간은 "24시간 안 확인" 하나뿐이다(가정 8). 아직 없는 기능(신고 버튼·차단)은 약속하지 않고, 그 기능의 PR에서 이 문서를 고친다.
+*/-->
+<head th:replace="~{fragments/layout :: head('이용약관')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<main class="container legal">
+    <h1>이용약관</h1>
+    <p class="meta">시행일: <span th:text="${legal.effectiveDateText()}">2026년 12월 15일</span></p>
+    <p>타닥 라이브는 개인이 운영하는 포트폴리오 방송 서비스입니다. 가입하면 이 약관에 동의한 것으로 봅니다.</p>
+
+    <section aria-labelledby="account">
+        <h2 id="account">1. 계정</h2>
+        <ul>
+            <li>계정은 본인만 쓰고, 다른 사람에게 빌려주거나 넘기지 않습니다.</li>
+            <li>비밀번호 관리는 본인 책임입니다. 다른 사람이 내 계정을 쓴 것 같으면 바로 알려 주세요.</li>
+            <li>다른 사람이나 단체를 사칭하는 아이디·닉네임은 쓸 수 없습니다.</li>
+        </ul>
+    </section>
+
+    <section aria-labelledby="prohibited">
+        <h2 id="prohibited">2. 금지하는 콘텐츠와 행동</h2>
+        <p>방송, 다시 보기, 방송 제목, 닉네임, 댓글, 후원 메시지 모두에 적용됩니다.</p>
+        <ul>
+            <li>음란하거나 성적인 콘텐츠. 미성년자와 관련된 성적 콘텐츠는 어떤 경우에도 금지하며 관계 기관에 알립니다.</li>
+            <li>괴롭힘, 따돌림, 위협, 스토킹, 특정인을 겨냥한 모욕</li>
+            <li>인종, 민족, 성별, 종교, 장애, 성적 지향 등을 이유로 한 혐오·차별 표현</li>
+            <li>폭력을 부추기거나 잔혹한 장면을 보여 주는 콘텐츠, 자해·자살을 부추기는 콘텐츠</li>
+            <li>다른 사람의 개인정보(연락처, 주소, 얼굴 등)를 허락 없이 드러내는 콘텐츠</li>
+            <li>불법 행위(도박, 마약, 불법 거래 등)를 알리거나 권하는 콘텐츠</li>
+            <li>다른 사람의 저작물을 허락 없이 올리는 것</li>
+            <li>스팸, 광고 도배, 서비스를 방해하는 행동</li>
+        </ul>
+    </section>
+
+    <section aria-labelledby="zero-tolerance">
+        <h2 id="zero-tolerance">3. 무관용 원칙</h2>
+        <p><strong>부적절한 콘텐츠와 괴롭힘은 용납하지 않습니다.</strong> 위 2의 콘텐츠나 행동을 발견하면 경고 없이 조치할 수 있습니다.</p>
+    </section>
+
+    <section aria-labelledby="reports">
+        <h2 id="reports">4. 신고와 처리</h2>
+        <!--/* 신고 버튼(#79)이 들어오면 "각 방송·댓글의 신고 버튼" 안내를 더한다 */-->
+        <p>부적절한 콘텐츠나 괴롭힘을 보면
+            <a th:href="|mailto:${legal.contactEmail()}|" th:text="${legal.contactEmail()}" href="#">연락 이메일</a>로
+            방송 주소나 댓글 내용을 적어 신고해 주세요. 신고는 <strong>24시간 안에 확인</strong>합니다.</p>
+        <p>약관을 어긴 것으로 확인되면 다음 조치를 합니다.</p>
+        <ul>
+            <li>해당 방송, 다시 보기, 댓글을 삭제합니다.</li>
+            <li>작성한 회원의 이용을 정지합니다. 정도가 심하면 다시 가입할 수 없게 할 수 있습니다.</li>
+        </ul>
+    </section>
+
+    <section aria-labelledby="live">
+        <h2 id="live">5. 라이브 방송과 후원</h2>
+        <ul>
+            <li>라이브 영상·음성은 기기끼리 직접 주고받으며 서버에 저장하지 않습니다. 방송 내용의 책임은 방송하는 사람에게 있습니다.</li>
+            <li>후원(장작 넣기)은 지금 테스트 결제로만 동작하며 실제 돈이 오가지 않습니다.</li>
+        </ul>
+    </section>
+
+    <section aria-labelledby="service">
+        <h2 id="service">6. 서비스 변경과 중단</h2>
+        <p>포트폴리오 서비스라 기능이 예고 없이 바뀌거나 서비스가 중단될 수 있습니다. 올린 영상과 댓글을 계속 보관한다고 보장하지 않으니, 필요한 원본은 직접 보관해 주세요.</p>
+    </section>
+
+    <section aria-labelledby="changes">
+        <h2 id="changes">7. 약관 변경과 문의</h2>
+        <p>약관이 바뀌면 이 페이지에 새 시행일과 함께 올립니다. 개인정보 처리는 <a th:href="@{/privacy}" href="/privacy">개인정보처리방침</a>을 따릅니다.</p>
+        <p>문의: <a th:href="|mailto:${legal.contactEmail()}|" th:text="${legal.contactEmail()}" href="#">연락 이메일</a></p>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

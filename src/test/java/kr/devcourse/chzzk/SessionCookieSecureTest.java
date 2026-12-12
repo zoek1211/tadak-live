@@ -27,7 +27,7 @@ class SessionCookieSecureTest {
         HttpResponse<String> response = anonymous.send(anonymous.request("/signup")
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(
-                        "loginId=" + TestLogin.newLoginId() + "&password=password1&nickname=tester")));
+                        "loginId=" + TestLogin.newLoginId() + "&password=password1&nickname=tester&agreeTerms=true")));
         return response.headers().allValues("Set-Cookie").stream()
                 .filter(c -> c.startsWith("JSESSIONID=")).findFirst().orElseThrow();
     }

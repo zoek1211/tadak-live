@@ -103,6 +103,18 @@ class LegalPagesWebTest {
         }
 
         @Test
+        void 이용약관이_비로그인으로_열리고_무관용과_신고_처리와_제재를_적는다() throws Exception {
+            String html = page(context, "/terms");
+            assertThat(html).contains("<title>이용약관 · 타닥 라이브</title>");
+            // 스펙 가정 5: 금지 콘텐츠, 부적절한 콘텐츠·괴롭힘 무관용, 신고는 24시간 안 확인, 위반 시 삭제·정지
+            assertThat(html).contains("금지하는 콘텐츠", "괴롭힘");
+            assertThat(html).contains("부적절한 콘텐츠와 괴롭힘은 용납하지 않습니다");
+            assertThat(html).contains("24시간 안에 확인");
+            assertThat(html).contains("삭제", "이용을 정지");
+            assertThat(html).contains("mailto:support@zoek.im", "2026년 12월 15일");
+        }
+
+        @Test
         void 지원_페이지에_연락처와_처리방침과_앱_받기_링크가_있다() throws Exception {
             String html = page(context, "/support");
             assertThat(html).contains("<title>지원 · 타닥 라이브</title>");

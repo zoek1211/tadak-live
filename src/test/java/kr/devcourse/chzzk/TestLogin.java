@@ -27,7 +27,7 @@ final class TestLogin {
     /** MockMvc: 새 회원으로 가입하고(가입하면 바로 로그인) 그 세션을 돌려준다. */
     static MockHttpSession member(MockMvc mvc) throws Exception {
         return (MockHttpSession) mvc.perform(post("/signup")
-                        .param("loginId", newLoginId()).param("password", "password1").param("nickname", "테스터"))
+                        .param("loginId", newLoginId()).param("password", "password1").param("nickname", "테스터").param("agreeTerms", "true"))
                 .andReturn().getRequest().getSession(false);
     }
 
@@ -37,7 +37,7 @@ final class TestLogin {
         HttpResponse<String> response = anonymous.send(anonymous.request("/signup")
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(
-                        "loginId=" + newLoginId() + "&password=password1&nickname=tester")));
+                        "loginId=" + newLoginId() + "&password=password1&nickname=tester&agreeTerms=true")));
         String setCookie = response.headers().allValues("Set-Cookie").stream()
                 .filter(c -> c.startsWith("JSESSIONID=")).findFirst().orElseThrow();
         return new Http(port, setCookie.substring(0, setCookie.indexOf(';')));

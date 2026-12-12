@@ -31,7 +31,7 @@ class CommentRestartPersistenceTest {
                             .param("videoUrl", "https://example.com/v.mp4"))
                     .andReturn().getResponse().getRedirectedUrl();
             MockHttpSession session = (MockHttpSession) mvc.perform(post("/signup")
-                            .param("loginId", "persist1").param("password", "password1").param("nickname", "남는사람"))
+                            .param("loginId", "persist1").param("password", "password1").param("nickname", "남는사람").param("agreeTerms", "true"))
                     .andReturn().getRequest().getSession(false);
             mvc.perform(post(detailUrl + "/comments").session(session).param("body", "재시작해도 남는 댓글"))
                     .andExpect(status().is3xxRedirection());

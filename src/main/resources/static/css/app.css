@@ -387,6 +387,9 @@ h2 { font-size: 1.25rem; font-weight: 700; margin: 0; }
     gap: 12px;
 }
 .form legend { color: var(--muted); padding: 0 4px; }
+/* 동의 체크박스: 다른 칸(위에 이름, 아래 입력)과 달리 상자와 문장을 한 줄에 둔다. 상자는 누르기 쉽게 20px */
+.form label.checkbox { flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 400; }
+.form label.checkbox input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
 .form input[type="text"], .form input[type="url"], .form input[type="password"] {
     width: 100%;
     min-height: 48px;
