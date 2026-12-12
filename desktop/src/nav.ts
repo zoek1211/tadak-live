@@ -14,12 +14,14 @@ export type ViewState = { view: "player"; id: number } | null;
 export interface HistoryLike {
   readonly state: unknown;
   pushState(data: unknown, unused: string): void;
+  replaceState(data: unknown, unused: string): void;
   back(): void;
 }
 
 /** popstate 를 보내는 곳(보통 window). 테스트에서 가짜로 바꿔 끼운다. */
 export interface PopStateSource {
   addEventListener(type: "popstate", listener: () => void): void;
+  removeEventListener(type: "popstate", listener: () => void): void;
 }
 
 export interface Nav {
@@ -29,8 +31,15 @@ export interface Nav {
   back(): void;
   /** 지금 기록이 가리키는 화면. 알아볼 수 없는 값은 목록(null)으로 본다. */
   current(): ViewState;
+  /**
+   * 지금 기록을 목록 상태로 바꾼다. 기록이 가리키는 녹화방송을 목록에서 못 찾아 목록을 보여 줄 때, 화면과 기록이 어긋나지 않게 쓴다.
+   * pushState 가 아니라 replaceState: 사용자가 이동한 게 아니라 같은 칸을 고치는 것이라 기록을 쌓으면 안 된다.
+   */
+  clear(): void;
   /** 뒤로·앞으로 이동(popstate)마다 부를 처리기를 등록한다. */
   onChange(listener: () => void): void;
+  /** popstate 처리기를 뗀다(테스트 정리용). */
+  dispose(): void;
 }
 
 /** history.state 는 다른 코드나 이전 버전 앱이 쓴 값일 수 있어 모양을 확인한다. */
@@ -47,10 +56,11 @@ export function createNav(history: HistoryLike = window.history, events: PopStat
 
   const current = (): ViewState => (isPlayerState(history.state) ? history.state : null);
 
-  events.addEventListener("popstate", () => {
+  const onPopState = () => {
     goingBack = false;
     listeners.forEach((listener) => listener());
-  });
+  };
+  events.addEventListener("popstate", onPopState);
 
   return {
     openPlayer(item) {
@@ -64,8 +74,14 @@ export function createNav(history: HistoryLike = window.history, events: PopStat
       history.back();
     },
     current,
+    clear() {
+      history.replaceState(null, "");
+    },
     onChange(listener) {
       listeners.push(listener);
+    },
+    dispose() {
+      events.removeEventListener("popstate", onPopState);
     },
   };
 }

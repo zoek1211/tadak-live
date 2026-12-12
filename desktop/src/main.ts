@@ -22,11 +22,14 @@ let shownId: number | null = null;
 /**
  * 기록이 가리키는 녹화방송을 지금 받아 둔 목록에서 찾는다. 기록에는 id 만 있어서, 새로 고침 뒤 목록을 받기 전이거나
  * 그사이 방송이 삭제되면 못 찾는다. 그때는 목록 화면을 보여 준다(영상이 안 나오는 플레이어를 남기지 않는다).
+ * 목록을 받았는데도 못 찾았다면 기록도 목록 상태로 고친다: 화면은 목록인데 nav.current() 는 플레이어라고 답하는 어긋남을 없앤다.
  */
 function playing(): RecordedItem | null {
   const view = nav.current();
   if (!view || state.kind !== "ok") return null;
-  return state.data.recorded.find((r) => r.id === view.id) ?? null;
+  const found = state.data.recorded.find((r) => r.id === view.id) ?? null;
+  if (!found) nav.clear();
+  return found;
 }
 
 const handlers: ListHandlers = {
@@ -75,8 +78,11 @@ async function load(): Promise<void> {
   }
 }
 
-/** 앱을 시작한다. 보통은 DOMContentLoaded 에서 불리고, 연결 테스트(test/app.test.ts)는 직접 부른다. */
-export function start(): void {
+/**
+ * 앱을 시작한다. 보통은 DOMContentLoaded 에서 불리고, 연결 테스트(test/app.test.ts)는 직접 부른다.
+ * 돌려주는 함수는 등록한 처리기와 타이머를 뗀다. 앱은 쓰지 않고, 테스트가 다음 테스트에 처리기를 남기지 않으려고 쓴다.
+ */
+export function start(): () => void {
   document.title = APP_TITLE;
   nav = createNav(window.history, window);
   // 뒤로·앞으로 이동(버튼의 history.back 포함)마다 기록이 가리키는 화면을 다시 그린다
@@ -86,11 +92,19 @@ export function start(): void {
   });
   render();
   void load();
-  setInterval(() => void load(), REFRESH_MS);
-  window.addEventListener("focus", () => void load());
-  document.addEventListener("visibilitychange", () => {
+  const timer = setInterval(() => void load(), REFRESH_MS);
+  const onFocus = () => void load();
+  const onVisible = () => {
     if (document.visibilityState === "visible") void load();
-  });
+  };
+  window.addEventListener("focus", onFocus);
+  document.addEventListener("visibilitychange", onVisible);
+  return () => {
+    nav.dispose();
+    clearInterval(timer);
+    window.removeEventListener("focus", onFocus);
+    document.removeEventListener("visibilitychange", onVisible);
+  };
 }
 
 if (typeof window !== "undefined" && !import.meta.env.VITEST) {
