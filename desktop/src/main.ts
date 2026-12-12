@@ -5,6 +5,7 @@ import { API_BASE } from "./config";
 import type { RecordedItem } from "./api";
 import { renderHeaderActions } from "./header";
 import { renderList, type ListHandlers, type ListState } from "./list";
+import { createNav, type Nav } from "./nav";
 import { renderPlayer } from "./player";
 import { openInApp, openInBrowser } from "./web";
 
@@ -12,15 +13,30 @@ export const APP_TITLE = "타닥 라이브";
 const REFRESH_MS = 30_000;
 
 let state: ListState = { kind: "loading" };
-/** 지금 보는 녹화방송(없으면 목록 화면). 플레이어를 보는 동안 목록 새로 고침이 화면을 덮지 않는다. */
-let playing: RecordedItem | null = null;
+/** 화면 기록. 지금 보는 녹화방송은 history 에 있다(없으면 목록 화면). start() 에서 만든다: 테스트가 이 파일을 import 할 때 window.history 에 손대지 않게. */
+let nav: Nav;
 let loading = false;
+/** 지금 화면에 그려 둔 녹화방송 id(목록이면 null). 플레이어를 보는 동안 목록 새로 고침이 화면(재생 중인 영상)을 덮지 않게 한다. */
+let shownId: number | null = null;
+
+/**
+ * 기록이 가리키는 녹화방송을 지금 받아 둔 목록에서 찾는다. 기록에는 id 만 있어서, 새로 고침 뒤 목록을 받기 전이거나
+ * 그사이 방송이 삭제되면 못 찾는다. 그때는 목록 화면을 보여 준다(영상이 안 나오는 플레이어를 남기지 않는다).
+ * 목록을 받았는데도 못 찾았다면 기록도 목록 상태로 고친다: 화면은 목록인데 nav.current() 는 플레이어라고 답하는 어긋남을 없앤다.
+ */
+function playing(): RecordedItem | null {
+  const view = nav.current();
+  if (!view || state.kind !== "ok") return null;
+  const found = state.data.recorded.find((r) => r.id === view.id) ?? null;
+  if (!found) nav.clear();
+  return found;
+}
 
 const handlers: ListHandlers = {
   onOpenLive: (item) => void openInApp(item.watchUrl, item.title),
   onOpenLiveInBrowser: (item) => void openInBrowser(item.watchUrl),
   onOpenRecorded: (item) => {
-    playing = item;
+    nav.openPlayer(item);
     render();
   },
   onRetry: () => void load(),
@@ -31,12 +47,12 @@ function root(): HTMLElement {
 }
 
 function render(): void {
-  if (playing) {
-    renderPlayer(root(), playing, {
-      onBack: () => {
-        playing = null;
-        render();
-      },
+  const item = playing();
+  shownId = item?.id ?? null;
+  if (item) {
+    renderPlayer(root(), item, {
+      // 다시 그리기는 popstate 처리기가 한다. 버튼·스와이프·Android 뒤로 가기가 같은 길을 타게 한다
+      onBack: () => nav.back(),
       onOpenWeb: (item) => void openInApp(item.watchUrl, item.title),
       onOpenInBrowser: (item) => void openInBrowser(item.watchUrl),
     });
@@ -57,22 +73,38 @@ async function load(): Promise<void> {
     }
   } finally {
     loading = false;
-    if (!playing) render();
+    // 목록을 보는 중일 때만 다시 그린다. 새로 고침 직후라면 이제 목록이 있으니 기록의 녹화방송을 찾아 플레이어를 그린다
+    if (shownId === null) render();
   }
 }
 
-function start(): void {
+/**
+ * 앱을 시작한다. 보통은 DOMContentLoaded 에서 불리고, 연결 테스트(test/app.test.ts)는 직접 부른다.
+ * 돌려주는 함수는 등록한 처리기와 타이머를 뗀다. 앱은 쓰지 않고, 테스트가 다음 테스트에 처리기를 남기지 않으려고 쓴다.
+ */
+export function start(): () => void {
   document.title = APP_TITLE;
+  nav = createNav(window.history, window);
+  // 뒤로·앞으로 이동(버튼의 history.back 포함)마다 기록이 가리키는 화면을 다시 그린다
+  nav.onChange(render);
   renderHeaderActions(document.getElementById("header-actions")!, API_BASE, {
     openWeb: (url, title) => void openInApp(url, title),
   });
   render();
   void load();
-  setInterval(() => void load(), REFRESH_MS);
-  window.addEventListener("focus", () => void load());
-  document.addEventListener("visibilitychange", () => {
+  const timer = setInterval(() => void load(), REFRESH_MS);
+  const onFocus = () => void load();
+  const onVisible = () => {
     if (document.visibilityState === "visible") void load();
-  });
+  };
+  window.addEventListener("focus", onFocus);
+  document.addEventListener("visibilitychange", onVisible);
+  return () => {
+    nav.dispose();
+    clearInterval(timer);
+    window.removeEventListener("focus", onFocus);
+    document.removeEventListener("visibilitychange", onVisible);
+  };
 }
 
 if (typeof window !== "undefined" && !import.meta.env.VITEST) {
