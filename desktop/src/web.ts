@@ -15,9 +15,22 @@ export interface WindowApi {
   openInBrowser(url: string): Promise<void>;
   /** 모바일: 지금 웹뷰(메인 창)를 그 주소로 이동한다. 한 줄짜리지만 여기 두어야 테스트가 실제 이동 없이 확인할 수 있다. */
   navigate(url: string): void;
+  /** 그 주소의 서버에 닿는가(응답이 오면 상태 코드와 상관없이 닿은 것). */
+  reachable(url: string): Promise<boolean>;
 }
 
 const APP_NAME = "타닥 라이브";
+
+/** 연결 확인을 기다리는 최대 시간. 느린 망에서도 기다리다 지치지 않게 짧게 둔다. */
+const REACHABLE_TIMEOUT_MS = 5000;
+
+/** 모바일에서 웹 화면으로 이동하기 전 서버에 닿지 않을 때. 화면에 안내할 문구를 담는다. */
+export class ServerUnreachableError extends Error {
+  constructor() {
+    super("서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.");
+    this.name = "ServerUnreachableError";
+  }
+}
 
 function webUrl(url: string): URL {
   const parsed = new URL(url);
@@ -42,6 +55,8 @@ export async function openInApp(
   const href = webUrl(url).href;
   // 모바일에는 WebviewWindow(새 창)가 없어서, 만들려 하면 실패해 기본 브라우저로 넘어가 버린다
   if (os !== "desktop") {
+    // 닿지 않는 주소로의 이동은 오류 화면 없이 조용히 실패해(#55 탐색) 눌러도 반응이 없어 보인다. 먼저 확인하고 알린다
+    if (!(await api.reachable(href))) throw new ServerUnreachableError();
     api.navigate(href);
     return;
   }
@@ -82,5 +97,17 @@ export const tauriWindows: WindowApi = {
   },
   navigate(url) {
     window.location.href = url;
+  },
+  async reachable(url) {
+    // 서버의 공개 목록 API 로 확인한다: 앱 화면(tauri://localhost)에서 부를 수 있게 CORS 가 열려 있다(SecurityConfig)
+    try {
+      await fetch(new URL("/api/broadcasts", url), {
+        cache: "no-store",
+        signal: AbortSignal.timeout(REACHABLE_TIMEOUT_MS),
+      });
+      return true;
+    } catch {
+      return false;
+    }
   },
 };

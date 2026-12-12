@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { openInApp, windowLabel, type WindowApi } from "../src/web";
+import { openInApp, ServerUnreachableError, windowLabel, type WindowApi } from "../src/web";
 
-function fakeApi(existing: string[] = []): WindowApi & { created: unknown[]; focused: string[]; browser: string[]; navigated: string[] } {
+function fakeApi(existing: string[] = [], online = true): WindowApi & { created: unknown[]; focused: string[]; browser: string[]; navigated: string[] } {
   const api = {
     created: [] as unknown[],
     focused: [] as string[],
@@ -22,6 +22,9 @@ function fakeApi(existing: string[] = []): WindowApi & { created: unknown[]; foc
     navigate(url: string) {
       api.navigated.push(url);
     },
+    async reachable() {
+      return online;
+    },
   };
   return api;
 }
@@ -38,6 +41,12 @@ describe("openInApp 모바일(창이 하나)", () => {
   it("웹 주소가 아니면 이동하지 않고 거부한다", async () => {
     const api = fakeApi();
     await expect(openInApp("javascript:alert(1)", "x", api, "ios")).rejects.toThrow();
+    expect(api.navigated).toEqual([]);
+  });
+
+  it("서버에 닿지 않으면 이동하지 않고 알려 준다(닿지 않는 주소로의 이동은 조용히 실패해 눌러도 반응이 없어 보인다)", async () => {
+    const api = fakeApi([], false);
+    await expect(openInApp("https://tadak.example.test/live/3", "x", api, "ios")).rejects.toBeInstanceOf(ServerUnreachableError);
     expect(api.navigated).toEqual([]);
   });
 

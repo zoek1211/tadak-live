@@ -7,7 +7,8 @@ import { renderHeaderActions } from "./header";
 import { renderList, type ListHandlers, type ListState } from "./list";
 import { createNav, type Nav } from "./nav";
 import { renderPlayer } from "./player";
-import { openInApp, openInBrowser } from "./web";
+import { showNotice } from "./notice";
+import { openInApp, openInBrowser, ServerUnreachableError } from "./web";
 
 export const APP_TITLE = "타닥 라이브";
 const REFRESH_MS = 30_000;
@@ -32,8 +33,15 @@ function playing(): RecordedItem | null {
   return found;
 }
 
+/** 웹 화면을 앱 안에서 연다. 열지 못하면(모바일에서 서버에 닿지 않음 등) 화면 위 안내로 알린다. */
+function openWeb(url: string, title: string): void {
+  openInApp(url, title).catch((e: unknown) => {
+    showNotice(e instanceof ServerUnreachableError ? e.message : "화면을 열지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+  });
+}
+
 const handlers: ListHandlers = {
-  onOpenLive: (item) => void openInApp(item.watchUrl, item.title),
+  onOpenLive: (item) => openWeb(item.watchUrl, item.title),
   onOpenLiveInBrowser: (item) => void openInBrowser(item.watchUrl),
   onOpenRecorded: (item) => {
     nav.openPlayer(item);
@@ -53,7 +61,7 @@ function render(): void {
     renderPlayer(root(), item, {
       // 다시 그리기는 popstate 처리기가 한다. 버튼·스와이프·Android 뒤로 가기가 같은 길을 타게 한다
       onBack: () => nav.back(),
-      onOpenWeb: (item) => void openInApp(item.watchUrl, item.title),
+      onOpenWeb: (item) => openWeb(item.watchUrl, item.title),
       onOpenInBrowser: (item) => void openInBrowser(item.watchUrl),
     });
     return;
@@ -88,7 +96,7 @@ export function start(): () => void {
   // 뒤로·앞으로 이동(버튼의 history.back 포함)마다 기록이 가리키는 화면을 다시 그린다
   nav.onChange(render);
   renderHeaderActions(document.getElementById("header-actions")!, API_BASE, {
-    openWeb: (url, title) => void openInApp(url, title),
+    openWeb,
   });
   render();
   void load();
