@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile",
+  "description": "모바일(iOS·Android) 전용. 창 만들기·포커스·최소화 해제 권한을 주지 않는다(최소 권한). #56에서 같은 창 이동으로 바꾸기 전까지 앱 안 열기는 외부 브라우저로 폴백된다.",
+  "windows": ["main"],
+  "platforms": ["iOS", "android"],
+  "permissions": [
+    "core:default",
+    "opener:default"
+  ]
+}
