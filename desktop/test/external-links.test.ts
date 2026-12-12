@@ -52,6 +52,12 @@ describe("external_links.js", () => {
     expect(w.location.href).toBe("tadak-external:https%3A%2F%2Fexample.com%2Fa");
   });
 
+  it("연락 이메일(target 없는 mailto) 링크도 메일 앱으로 넘긴다(Rust 는 감싸지 않은 mailto 를 막는다)", () => {
+    const w = install();
+    expect(click("mailto:help@zoek.im")).toBe(true);
+    expect(w.location.href).toBe("tadak-external:mailto%3Ahelp%40zoek.im");
+  });
+
   it.each([
     ["같은 출처 링크", "https://tadak.zoek.im/live/3"],
     ["앱 목록으로(iOS)", "tauri://localhost/"],
