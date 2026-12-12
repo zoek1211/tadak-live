@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "mobile",
+  "description": "모바일(iOS·Android) 전용. 모바일은 새 창을 만들지 않고 같은 창에서 화면을 이동하므로 창 만들기·포커스·최소화 해제 권한을 주지 않는다(최소 권한).",
+  "windows": ["main"],
+  "platforms": ["iOS", "android"],
+  "permissions": [
+    "core:default",
+    "opener:default"
+  ]
+}
