@@ -29,6 +29,9 @@ jobs:
       - uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # 임시: 리뷰가 비용 0 으로 바로 실패하는 원인을 로그에서 보기 위해 켠다.
+          # 로그에 대화 전체가 남으므로 원인을 찾으면 지운다
+          show_full_output: true
           prompt: |
             저장소: ${{ github.repository }}
             PR 번호: ${{ github.event.pull_request.number }}
