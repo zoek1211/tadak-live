@@ -1,4 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "identifier": "im.zoek.tadak"
+  "identifier": "im.zoek.tadak",
+  "app": {
+    "windows": [
+      { "label": "main", "title": "타닥 라이브", "userAgent": "TadakLiveApp (ios)" }
+    ]
+  }
 }
