@@ -77,16 +77,15 @@ public class RecordedBroadcastService {
                     : "영상 파일을 올리거나 영상 주소를 입력해 주세요.");
         }
 
-        // 파일을 보관하기 전에 금지어부터 본다: 거절될 등록의 영상 파일이 디스크에 남지 않게 한다.
-        requireAllowedTitle(title);
+        // 파일을 보관하기 전에 제목(길이·공백·금지어)부터 검사해 버려질 파일이 남지 않게 한다.
+        String validTitle = RecordedBroadcast.validTitle(title);
+        requireAllowedTitle(validTitle);
         RecordedBroadcast broadcast;
         if (hasFile) {
-            // 파일을 보관하기 전에 제목부터 검사해 버려질 파일이 남지 않게 한다.
-            String validTitle = RecordedBroadcast.validTitle(title);
             String storedName = videoStorage.store(upload.content(), upload.originalFilename());
             broadcast = RecordedBroadcast.withUploadedVideo(validTitle, storedName);
         } else {
-            broadcast = RecordedBroadcast.withExternalVideo(title, videoUrl);
+            broadcast = RecordedBroadcast.withExternalVideo(validTitle, videoUrl);
         }
         broadcast.assignOwner(entityManager.getReference(Member.class, memberId));
         return broadcasts.save(broadcast);
@@ -102,8 +101,10 @@ public class RecordedBroadcastService {
     @Transactional
     public void rename(Long id, Long memberId, String title) {
         RecordedBroadcast broadcast = findOwned(id, memberId);
-        requireAllowedTitle(title);
-        broadcast.rename(title);
+        // 등록과 같은 순서: 길이·공백 규칙으로 다듬은 제목에 금지어 검사
+        String validTitle = RecordedBroadcast.validTitle(title);
+        requireAllowedTitle(validTitle);
+        broadcast.rename(validTitle);
     }
 
     /** 제목에 금지어가 있으면 InvalidRegistrationException(수정 화면에서는 컨트롤러가 InvalidRenameException 으로 바꾼다). */

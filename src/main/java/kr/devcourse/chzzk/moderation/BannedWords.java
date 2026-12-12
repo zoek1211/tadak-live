@@ -71,12 +71,13 @@ public class BannedWords {
     }
 
     /**
-     * 비교용 정규화: NFKC(전각 ＦＵＣＫ → FUCK), 소문자, 모든 공백 제거.
+     * 비교용 정규화: NFKC(전각 ＦＵＣＫ → FUCK), 소문자, 모든 공백과 서식 문자(\p{Cf}: 제로폭 공백·연결자, BOM 등) 제거.
+     * 서식 문자는 화면에 보이지 않아 글자 사이에 끼워 넣는 가장 쉬운 우회로라 공백과 함께 지운다.
      * 공백을 지우면 낱말 경계가 사라져 "시발역" 같은 정상 단어가 걸릴 수 있으므로, 목록에는 짧고 뜻이 하나인 단어만 넣는다.
      */
     static String normalize(String text) {
         String nfkc = Normalizer.normalize(text, Normalizer.Form.NFKC);
-        return nfkc.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+        return nfkc.toLowerCase(Locale.ROOT).replaceAll("[\\s\\p{Cf}]+", "");
     }
 
     private static List<String> readList() {

@@ -30,6 +30,14 @@ class BannedWordsTest {
     }
 
     @Test
+    void 보이지_않는_서식_문자를_끼워도_걸린다() {
+        // 제로폭 공백(U+200B)·제로폭 연결자(U+200D)·BOM(U+FEFF)은 \s 에 걸리지 않고 NFKC 도 지우지 않는다.
+        assertThat(words.containsIn("fu\u200Bck")).isTrue();
+        assertThat(words.containsIn("씨\u200D발")).isTrue();
+        assertThat(words.containsIn("\uFEFFf\uFEFFu\uFEFFc\uFEFFk")).isTrue();
+    }
+
+    @Test
     void 전각_영문으로_바꿔_써도_걸린다() {
         // NFKC 정규화: 전각 ＦＵＣＫ 는 반각 FUCK 와 같게 본다.
         assertThat(words.containsIn("ＦＵＣＫ")).isTrue();

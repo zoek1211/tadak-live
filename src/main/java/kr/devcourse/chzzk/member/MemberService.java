@@ -45,7 +45,9 @@ public class MemberService {
         }
         if (nick.length() < MIN_NICKNAME || nick.length() > MAX_NICKNAME) {
             reasons.add("닉네임은 2~20자여야 합니다.");
-        } else if (bannedWords.containsIn(nick)) {
+        }
+        // 길이 오류와 따로 본다: 두 오류를 한 번에 보여 줘야 고친 뒤 또 거절당하지 않는다.
+        if (bannedWords.containsIn(nick)) {
             // 닉네임은 방송·댓글마다 보이므로 금지어를 막는다. 아이디는 화면에 보이지 않아 검사하지 않는다.
             reasons.add(bannedWords.rejectionMessage());
         }
