@@ -2,7 +2,9 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: iPhone 에서 노치·상태 표시줄·홈 바 뒤까지 화면을 채운다(흰 띠 대신 앱 배경).
+         대신 내용이 가려지지 않게 styles.css 가 env(safe-area-inset-*) 만큼 비운다. 데스크톱에서는 inset 이 0 이라 그대로다. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>타닥 라이브</title>
     <script type="module" src="/src/main.ts" defer></script>
   </head>
