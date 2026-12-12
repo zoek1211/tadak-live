@@ -50,6 +50,28 @@ describe("openInApp 모바일(창이 하나)", () => {
     expect(api.navigated).toEqual([]);
   });
 
+  it("연결을 확인하는 중에 다시 눌러도 확인과 이동은 한 번만 한다", async () => {
+    let answer!: (online: boolean) => void;
+    const api = fakeApi();
+    api.reachable = vi.fn(() => new Promise<boolean>((resolve) => (answer = resolve)));
+
+    const first = openInApp("https://tadak.example.test/live/3", "x", api, "ios");
+    const second = openInApp("https://tadak.example.test/live/3", "x", api, "ios");
+    answer(true);
+    await Promise.all([first, second]);
+
+    expect(api.reachable).toHaveBeenCalledTimes(1);
+    expect(api.navigated).toEqual(["https://tadak.example.test/live/3"]);
+  });
+
+  it("확인이 끝나면(실패해도) 다시 열 수 있다", async () => {
+    const api = fakeApi([], false);
+    await expect(openInApp("https://tadak.example.test/live/3", "x", api, "ios")).rejects.toBeInstanceOf(ServerUnreachableError);
+    api.reachable = async () => true;
+    await openInApp("https://tadak.example.test/live/3", "x", api, "ios");
+    expect(api.navigated).toEqual(["https://tadak.example.test/live/3"]);
+  });
+
   it("데스크톱은 같은 창 이동을 쓰지 않는다", async () => {
     const api = fakeApi();
     await openInApp("https://tadak.example.test/live/3", "저녁 산책 라이브", api, "desktop");

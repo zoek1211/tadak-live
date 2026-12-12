@@ -46,6 +46,9 @@ export function windowLabel(url: string): string {
   return path ? `web-${path.replace(/[^a-zA-Z0-9]+/g, "-")}` : "web-home";
 }
 
+/** 모바일에서 서버 연결을 확인하는 중인가(최대 5초). 그동안 다시 누른 것은 무시해 확인·이동이 두 번 일어나지 않게 한다. */
+let checking = false;
+
 export async function openInApp(
   url: string,
   title: string,
@@ -55,9 +58,15 @@ export async function openInApp(
   const href = webUrl(url).href;
   // 모바일에는 WebviewWindow(새 창)가 없어서, 만들려 하면 실패해 기본 브라우저로 넘어가 버린다
   if (os !== "desktop") {
-    // 닿지 않는 주소로의 이동은 오류 화면 없이 조용히 실패해(#55 탐색) 눌러도 반응이 없어 보인다. 먼저 확인하고 알린다
-    if (!(await api.reachable(href))) throw new ServerUnreachableError();
-    api.navigate(href);
+    if (checking) return;
+    checking = true;
+    try {
+      // 닿지 않는 주소로의 이동은 오류 화면 없이 조용히 실패해(#55 탐색) 눌러도 반응이 없어 보인다. 먼저 확인하고 알린다
+      if (!(await api.reachable(href))) throw new ServerUnreachableError();
+      api.navigate(href);
+    } finally {
+      checking = false; // 실패해도 다시 누를 수 있게
+    }
     return;
   }
   const label = windowLabel(href);

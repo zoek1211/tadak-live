@@ -6,6 +6,7 @@ import type { RecordedItem } from "./api";
 import { renderHeaderActions } from "./header";
 import { renderList, type ListHandlers, type ListState } from "./list";
 import { createNav, type Nav } from "./nav";
+import { currentPlatform } from "./platform";
 import { renderPlayer } from "./player";
 import { showNotice } from "./notice";
 import { openInApp, openInBrowser, ServerUnreachableError } from "./web";
@@ -35,6 +36,8 @@ function playing(): RecordedItem | null {
 
 /** 웹 화면을 앱 안에서 연다. 열지 못하면(모바일에서 서버에 닿지 않음 등) 화면 위 안내로 알린다. */
 function openWeb(url: string, title: string): void {
+  // 모바일은 이동 전에 서버 연결을 확인한다(최대 5초). 그동안 눌러도 반응이 없어 보이지 않게 먼저 알린다
+  if (currentPlatform() !== "desktop") showNotice("화면을 여는 중입니다…");
   openInApp(url, title).catch((e: unknown) => {
     showNotice(e instanceof ServerUnreachableError ? e.message : "화면을 열지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
   });

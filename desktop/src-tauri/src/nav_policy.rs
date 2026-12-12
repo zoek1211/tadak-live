@@ -1,9 +1,11 @@
 //! 모바일 메인 웹뷰의 이동 규칙(스펙 가정 6). 판단만 하는 순수 함수라 `cargo test` 로 확인한다.
 //!
 //! - 허용 출처(우리 서버, 앱 로컬 화면, 디버그 빌드의 개발 서버)는 웹뷰 안에서 이동한다.
-//! - 그 밖의 `http(s)` 주소와 `mailto:` 는 웹뷰에서 열지 않고 기본 브라우저(메일 앱)로 넘긴다.
-//! - `tadak-external:<주소>` 는 앱 초기화 스크립트가 `target="_blank"` 링크와 `window.open` 을 바꿔 보낸 것이다.
-//!   iOS·Android 에는 새 창 처리기(`on_new_window`)가 없어서 이 우회로를 쓴다. 안의 주소를 같은 규칙으로 브라우저에 넘긴다.
+//! - `tadak-external:<주소>` 는 앱 초기화 스크립트(external_links.js)가 **사용자가 누른** 앱 밖 링크
+//!   (다른 출처 링크, mailto, `target="_blank"`, `window.open`)를 바꿔 보낸 것이다. 안의 주소가 `http(s)`·`mailto:` 면 브라우저(메일 앱)로 넘긴다.
+//!   iOS·Android 에는 새 창 처리기(`on_new_window`)가 없어서 이 우회로를 쓴다.
+//! - 감싸지 않은 다른 출처 이동은 막는다. iOS 는 iframe 이동도 이 규칙을 거쳐 사용자 클릭과 구분할 수 없으므로,
+//!   페이지가 몰래 만든 이동(다른 출처 iframe·스크립트·리다이렉트)으로 누르지 않은 Safari 가 뜨지 않게 한다.
 //! - `file:`·`tel:`·`intent:` 등 나머지 스킴은 열지 않고 버린다.
 #![cfg_attr(not(mobile), allow(dead_code))]
 
@@ -66,9 +68,8 @@ pub fn decide(url: &Url, allowed: &[Origin]) -> Decision {
         }
         // iOS 는 iframe 안의 이동도 이 규칙을 거친다(메인 프레임 구분 없음). 페이지 안 빈 프레임·blob 은 막지 않는다
         "about" | "blob" => Decision::Allow,
-        "mailto" => Decision::OpenExternal(url.clone()),
         _ if allowed.contains(&Origin::of(url)) => Decision::Allow,
-        "http" | "https" => Decision::OpenExternal(url.clone()),
+        // 감싸지 않은 다른 출처(http(s)·mailto 포함): 사용자가 누른 링크라면 초기화 스크립트가 감쌌을 것이다
         _ => Decision::Block,
     }
 }
@@ -107,28 +108,27 @@ mod tests {
     }
 
     #[test]
-    fn 다른_도메인은_브라우저로_넘긴다() {
-        assert_eq!(
-            decide_str("https://example.com/a"),
-            external("https://example.com/a")
-        );
+    fn 감싸지_않은_다른_출처_이동은_막는다() {
+        // 다른 출처 iframe·스크립트 이동: 사용자가 누르지 않았으니 Safari 를 띄우지 않는다
+        assert_eq!(decide_str("https://example.com/a"), Decision::Block);
+        assert_eq!(decide_str("mailto:help@zoek.im"), Decision::Block);
         // 같은 호스트라도 스킴이나 포트가 다르면 다른 출처다
-        assert_eq!(
-            decide_str("http://tadak.zoek.im/"),
-            external("http://tadak.zoek.im/")
-        );
-        assert_eq!(
-            decide_str("https://tadak.zoek.im:8443/"),
-            external("https://tadak.zoek.im:8443/")
-        );
+        assert_eq!(decide_str("http://tadak.zoek.im/"), Decision::Block);
+        assert_eq!(decide_str("https://tadak.zoek.im:8443/"), Decision::Block);
     }
 
     #[test]
-    fn 메일_링크는_메일_앱으로_넘긴다() {
-        assert_eq!(
-            decide_str("mailto:help@zoek.im"),
-            external("mailto:help@zoek.im")
-        );
+    fn 초기화_스크립트와_약속한_표대로_브라우저로_넘긴다() {
+        // desktop/test/external-links.json: Vitest 가 같은 표로 스크립트 쪽(wrapped 를 만드는지)을 확인한다
+        let contract: serde_json::Value =
+            serde_json::from_str(include_str!("../../test/external-links.json")).unwrap();
+        let cases = contract["cases"].as_array().unwrap();
+        assert!(!cases.is_empty());
+        for case in cases {
+            let wrapped = case["wrapped"].as_str().unwrap();
+            let opens = case["opens"].as_str().unwrap();
+            assert_eq!(decide_str(wrapped), external(opens), "{wrapped}");
+        }
     }
 
     #[test]

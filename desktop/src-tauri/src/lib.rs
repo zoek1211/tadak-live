@@ -37,7 +37,12 @@ mod mobile {
 
     /// 웹뷰 안에서 이동해도 되는 출처: 서버, 앱 로컬 화면, 그리고 디버그 빌드에서만 개발 서버.
     fn allowed_origins(app: &App) -> Vec<Origin> {
-        let api_base = option_env!("VITE_TADAK_API_BASE").unwrap_or(DEFAULT_API_BASE);
+        // 함정: Vite 는 VITE_TADAK_API_BASE 를 .env* 파일에서도 읽지만, option_env! 는 컴파일할 때의 셸 환경 변수만 본다.
+        // 서버를 바꿀 때는 .env 파일이 아니라 셸 환경 변수로 넘겨야 두 값이 같다(CI 가 그렇게 한다). 다르면 웹 화면이 막힌다.
+        // 빈 값은 config.ts 의 `||` 처럼 기본값으로 본다
+        let api_base = option_env!("VITE_TADAK_API_BASE")
+            .filter(|base| !base.is_empty())
+            .unwrap_or(DEFAULT_API_BASE);
         // 릴리스 빌드에서는 아래 개발 서버 줄이 빠져 mut 가 필요 없다
         #[cfg_attr(not(debug_assertions), allow(unused_mut))]
         let mut origins: Vec<Origin> = std::iter::once(api_base)
