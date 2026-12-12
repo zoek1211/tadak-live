@@ -1,17 +1,25 @@
 /**
  * 앱 화면 기록: 다시 보기를 브라우저 기록(history)에 남긴다. 그래야 "← 목록으로" 버튼, iOS 스와이프, Android 뒤로 가기가
- * 모두 같은 길(history.back → popstate)로 목록에 돌아온다. 화면을 다시 그리는 일은 popstate 를 듣는 main.ts 가 맡는다.
+ * 모두 같은 길(history.back → popstate)로 목록에 돌아온다. popstate 를 받아 화면을 다시 그리는 일은 onChange 처리기(main.ts)가 한다.
  */
 import type { RecordedItem } from "./api";
 
-/** history 에 저장하는 값. 목록 화면은 null. item 을 통째로 넣는 이유: 새로 고침으로 목록에서 빠진 방송도 돌아왔을 때 다시 그릴 수 있다. */
-export type ViewState = { view: "player"; item: RecordedItem } | null;
+/**
+ * history 에 저장하는 값. 목록 화면은 null.
+ * 방송 정보는 저장하지 않고 id 만 둔다: 새로 고침 뒤에는 새로 받은 목록에서 찾아 그리므로, 그사이 삭제·수정된 방송을 옛 정보로 그리지 않는다.
+ */
+export type ViewState = { view: "player"; id: number } | null;
 
 /** window.history 중 쓰는 부분만. 테스트에서 가짜로 바꿔 끼운다. */
 export interface HistoryLike {
   readonly state: unknown;
   pushState(data: unknown, unused: string): void;
   back(): void;
+}
+
+/** popstate 를 보내는 곳(보통 window). 테스트에서 가짜로 바꿔 끼운다. */
+export interface PopStateSource {
+  addEventListener(type: "popstate", listener: () => void): void;
 }
 
 export interface Nav {
@@ -21,26 +29,43 @@ export interface Nav {
   back(): void;
   /** 지금 기록이 가리키는 화면. 알아볼 수 없는 값은 목록(null)으로 본다. */
   current(): ViewState;
+  /** 뒤로·앞으로 이동(popstate)마다 부를 처리기를 등록한다. */
+  onChange(listener: () => void): void;
 }
 
 /** history.state 는 다른 코드나 이전 버전 앱이 쓴 값일 수 있어 모양을 확인한다. */
-function isPlayerState(value: unknown): value is { view: "player"; item: RecordedItem } {
+function isPlayerState(value: unknown): value is { view: "player"; id: number } {
   if (typeof value !== "object" || value === null) return false;
-  const v = value as { view?: unknown; item?: unknown };
-  return v.view === "player" && typeof v.item === "object" && v.item !== null;
+  const v = value as { view?: unknown; id?: unknown };
+  return v.view === "player" && typeof v.id === "number";
 }
 
-export function createNav(history: HistoryLike = window.history): Nav {
+export function createNav(history: HistoryLike = window.history, events: PopStateSource = window): Nav {
+  const listeners: Array<() => void> = [];
+  // history.back() 은 비동기다. popstate 가 오기 전에 버튼을 또 누르면 기록을 두 칸 되돌려 앱 밖(또는 앞의 웹 페이지)으로 나간다
+  let goingBack = false;
+
+  const current = (): ViewState => (isPlayerState(history.state) ? history.state : null);
+
+  events.addEventListener("popstate", () => {
+    goingBack = false;
+    listeners.forEach((listener) => listener());
+  });
+
   return {
     openPlayer(item) {
-      const state: ViewState = { view: "player", item };
+      const state: ViewState = { view: "player", id: item.id };
       history.pushState(state, "");
     },
     back() {
+      // 목록 화면에서는 되돌릴 화면이 없다(되돌리면 앱 밖으로 나간다)
+      if (goingBack || current() === null) return;
+      goingBack = true;
       history.back();
     },
-    current() {
-      return isPlayerState(history.state) ? history.state : null;
+    current,
+    onChange(listener) {
+      listeners.push(listener);
     },
   };
 }

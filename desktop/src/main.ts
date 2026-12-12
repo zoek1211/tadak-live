@@ -16,10 +16,17 @@ let state: ListState = { kind: "loading" };
 /** 화면 기록. 지금 보는 녹화방송은 history 에 있다(없으면 목록 화면). start() 에서 만든다: 테스트가 이 파일을 import 할 때 window.history 에 손대지 않게. */
 let nav: Nav;
 let loading = false;
+/** 지금 화면에 그려 둔 녹화방송 id(목록이면 null). 플레이어를 보는 동안 목록 새로 고침이 화면(재생 중인 영상)을 덮지 않게 한다. */
+let shownId: number | null = null;
 
-/** 지금 보는 녹화방송(없으면 목록 화면). 플레이어를 보는 동안 목록 새로 고침이 화면을 덮지 않는다. */
+/**
+ * 기록이 가리키는 녹화방송을 지금 받아 둔 목록에서 찾는다. 기록에는 id 만 있어서, 새로 고침 뒤 목록을 받기 전이거나
+ * 그사이 방송이 삭제되면 못 찾는다. 그때는 목록 화면을 보여 준다(영상이 안 나오는 플레이어를 남기지 않는다).
+ */
 function playing(): RecordedItem | null {
-  return nav.current()?.item ?? null;
+  const view = nav.current();
+  if (!view || state.kind !== "ok") return null;
+  return state.data.recorded.find((r) => r.id === view.id) ?? null;
 }
 
 const handlers: ListHandlers = {
@@ -38,6 +45,7 @@ function root(): HTMLElement {
 
 function render(): void {
   const item = playing();
+  shownId = item?.id ?? null;
   if (item) {
     renderPlayer(root(), item, {
       // 다시 그리기는 popstate 처리기가 한다. 버튼·스와이프·Android 뒤로 가기가 같은 길을 타게 한다
@@ -62,15 +70,17 @@ async function load(): Promise<void> {
     }
   } finally {
     loading = false;
-    if (!playing()) render();
+    // 목록을 보는 중일 때만 다시 그린다. 새로 고침 직후라면 이제 목록이 있으니 기록의 녹화방송을 찾아 플레이어를 그린다
+    if (shownId === null) render();
   }
 }
 
-function start(): void {
+/** 앱을 시작한다. 보통은 DOMContentLoaded 에서 불리고, 연결 테스트(test/app.test.ts)는 직접 부른다. */
+export function start(): void {
   document.title = APP_TITLE;
-  nav = createNav(window.history);
+  nav = createNav(window.history, window);
   // 뒤로·앞으로 이동(버튼의 history.back 포함)마다 기록이 가리키는 화면을 다시 그린다
-  window.addEventListener("popstate", render);
+  nav.onChange(render);
   renderHeaderActions(document.getElementById("header-actions")!, API_BASE, {
     openWeb: (url, title) => void openInApp(url, title),
   });
