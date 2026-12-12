@@ -2,7 +2,7 @@
 
 Source spec: `SPEC-legal-pages.md`(2026-12-11 승인) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`
 
-**상태: 계획(2026-12-11).** 작업은 GitHub Issues에서 관리한다. 부모 이슈 #61 아래 하위 이슈이고, 순서는 차단(blocked-by) 관계로 걸려 있다. 작업 내용·완료 조건은 각 이슈가 기준이다.
+**상태: 완료(2026-12-12).** #62(#93), #63(#94) 병합·배포, #64 배포 확인과 사용자 검토 완료. 작업은 GitHub Issues에서 관리한다. 부모 이슈 #61 아래 하위 이슈이고, 순서는 차단(blocked-by) 관계로 걸려 있다. 작업 내용·완료 조건은 각 이슈가 기준이다.
 
 ## Overview
 
