@@ -89,7 +89,9 @@ h2 { font-size: 1.375rem; font-weight: 700; margin: 0 0 14px; }
   border: 1px solid var(--border);
 }
 /* 대체 이미지: 서버 API 에 썸네일이 없어(SPEC-broadcast-api.md) 웹 목록처럼 가운데에 아이콘을 둔다.
-   TS(list.ts)를 건드리지 않으려고 카드의 data 속성으로 종류를 구분해 CSS 배경으로 그린다. 색은 --muted(#b8a99a)와 같은 값 */
+   TS(list.ts)를 건드리지 않으려고 카드의 data 속성으로 종류를 구분해 CSS 배경으로 그린다.
+   data: URI 안에서는 CSS 변수를 쓸 수 없어 색을 직접 적었다: 재생은 --muted(#b8a99a), 불꽃은 --accent(#ff7a2f).
+   :root 의 두 색을 바꾸면 여기도 함께 바꾼다. */
 .thumb::before {
   content: "";
   width: 44px;
