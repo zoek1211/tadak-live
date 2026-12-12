@@ -23,7 +23,7 @@ Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md`(2026-1
    - **서버:** 404·500 오류 화면도 같은 레이아웃의 `error.html` 템플릿으로 그려 막대를 보여 준다. 지금은 `templates/error*`·`server.error` 설정이 없어 Spring 기본 오류 페이지라 막대가 없다(2026-12-11 확인).
    - **앱:** 메인 웹뷰가 허용 출처가 아닌 주소로 이동하려 하면 막고 기본 브라우저로 연다(Rust 쪽 탐색 가로채기). **허용 출처:** 서버 주소(`VITE_TADAK_API_BASE`의 출처, 기본 `https://tadak.zoek.im`)와 **앱 로컬 출처**(iOS `tauri://localhost`, Android `http://tauri.localhost`, 개발 중 `http://localhost:1420`). `http://localhost:1420`은 **디버그 빌드에서만** 허용하고 릴리스 빌드에는 넣지 않는다(Rust `cfg(debug_assertions)`). 앱 로컬 출처가 빠지면 "앱 목록으로" 막대가 막힌다. 기본 브라우저로 넘기는 주소는 **`http`·`https`와 `mailto:`만** 허용하고(`mailto:`는 약관·지원 화면의 연락 이메일), 그 밖의 스킴(`file:`·`tel:`·`intent:` 등)은 열지 않고 버린다.
    - **앱:** 웹 화면으로 이동하기 전에 서버에 닿는지 확인하고, 닿지 않으면 이동하지 않고 앱 화면에서 안내한다. 탐색 결과, 닿지 않는 주소로의 이동은 조용히 실패하고 **원래 페이지에 머문다**(오류 화면으로 바뀌지 않음). 갇히지는 않지만 눌러도 반응이 없으므로 이동 전 확인이 필요하다.
-   - **앱:** `target="_blank"` 링크는 이동 가로채기를 거치지 않고 새 창 요청으로 가며, 처리기가 없으면 **아무 일도 일어나지 않는다**(탐색 확인). **모바일에서만** 메인 창을 설정 파일 대신 Rust에서 만들고(`WebviewWindowBuilder::on_new_window`, 쓰고 있는 Tauri 2.12.7에 있음을 소스로 확인), 새 창 요청을 기본 브라우저로 돌린다. 원격 페이지가 넘긴 URL이므로 **앞 항목의 탐색 가로채기와 같은 스킴 규칙**(`http`·`https`·`mailto:`만 열고 나머지는 버림)을 쓴다. 새 창 요청에는 도메인 검사가 없어 페이지 스크립트가 사용자 조작 없이 메일 앱을 띄울 수 있지만, 메인 웹뷰가 머무는 원격 페이지는 허용 출처(우리 서버)뿐이므로 받아들인다. 데스크톱은 지금처럼 설정 파일로 만든다. 같은 창 이동으로 돌리지 않는 이유: 지금 `member/signup.html`의 이용약관 링크가 `target="_blank"`인데, 같은 창으로 이동하면 입력하던 회원가입 값이 사라진다. Android에서도 같은 방식이 되는지는 #99 뒤에 확인한다.
+   - **앱:** `target="_blank"` 링크는 이동 가로채기를 거치지 않고 새 창 요청으로 가며, 처리기가 없으면 **아무 일도 일어나지 않는다**(탐색 확인). **모바일에서만** 메인 창을 설정 파일 대신 Rust에서 만들고(`WebviewWindowBuilder::on_new_window`, 쓰고 있는 Tauri 2.12.7에 있음을 소스로 확인), 새 창 요청을 기본 브라우저로 돌린다. 원격 페이지가 넘긴 URL이므로 **앞 항목의 탐색 가로채기와 같은 스킴 규칙**(`http`·`https`·`mailto:`만 열고 나머지는 버림)을 쓴다. 새 창 요청에는 도메인 검사가 없어 페이지 스크립트가 사용자 조작 없이 메일 앱을 띄울 수 있지만, 메인 웹뷰가 머무는 원격 페이지는 허용 출처(우리 서버)뿐이므로 받아들인다. 데스크톱은 지금처럼 설정 파일로 만든다. 모바일 설정 파일에 `"app": {"windows": []}`를 두어 설정의 메인 창이 만들어지지 않게 하고(Tauri 설정 병합은 배열을 통째로 바꾼다. 탐색에서 `tauri.ios.conf.json`의 `windows` 배열이 기본 설정의 배열을 대신한 것으로 확인), Rust가 같은 레이블 `main`으로 만든다. `capabilities/mobile.json`이 `main` 레이블에 걸려 있기 때문이다. 같은 창 이동으로 돌리지 않는 이유: 지금 `member/signup.html`의 이용약관 링크가 `target="_blank"`인데, 같은 창으로 이동하면 입력하던 회원가입 값이 사라진다. Android에서도 같은 방식이 되는지는 #99 뒤에 확인한다.
    - 그래도 막다른 경우가 남으면 Risks의 대안 ②(앱 위에 남는 네이티브 닫기 버튼)로 간다.
 7. **"브라우저로 열기"는 모바일에서도 남긴다.** 웹뷰에서 막히는 화면이 있으면 기본 브라우저(Safari·Chrome)로 연다. `tauri-plugin-opener`가 모바일도 지원한다.
 8. **카메라·마이크 권한은 요청하지 않는다.** 1.0은 시청만 하고 송출은 1.1이다. 쓰지 않는 권한을 선언하면 심사에서 이유를 묻는다. 라이브 시청은 수신만 하므로 권한이 필요 없다.
@@ -77,8 +77,8 @@ desktop/
   test/
     web.test.ts                → 바뀜: 모바일·데스크톱 경로 각각
   src-tauri/
-    tauri.ios.conf.json        → 새로: 식별자, userAgent
-    tauri.android.conf.json    → 새로: 식별자, userAgent
+    tauri.ios.conf.json        → 새로: 식별자, `app.windows: []`(메인 창은 Rust에서 만든다. userAgent 설정은 쓰지 않음, 가정 9)
+    tauri.android.conf.json    → 새로: 식별자, `app.windows: []`(같은 이유)
     capabilities/default.json  → 바뀜: platforms 를 데스크톱으로 한정($schema 도 함께 확인)
     capabilities/mobile.json   → 새로: 모바일 main 창 권한(`core:webview:allow-create-webview-window` 없음)
     gen/android/, gen/apple/   → 새로(생성물, 커밋)
@@ -105,7 +105,7 @@ export async function openInApp(url: string, title: string, api: WindowApi = tau
 }
 ```
 
-- 플랫폼 판단은 `platform.ts` 한 곳에서만 한다. 다른 파일이 `navigator.userAgent`를 직접 보지 않는다.
+- 플랫폼 판단은 `platform.ts` 한 곳에서만 한다. 다른 파일이 `navigator.userAgent`를 직접 보지 않는다. 가정 9의 "기본 UA를 Rust 명령에 넘기기"도 `platform.ts`의 함수 하나가 맡는다(UA를 읽는 곳은 여전히 이 파일뿐).
 - 플랫폼과 창 API는 **인자로 주입**한다(지금 `WindowApi`처럼). 그래야 Vitest에서 모바일 경로를 시뮬레이터 없이 테스트할 수 있다.
 - 사용자 글은 `textContent`로만, 화면 문구는 한국어(CODING_STANDARDS, 기존 규칙 그대로).
 - Rust 쪽은 플러그인 등록, 탐색 가로채기(다른 도메인은 브라우저로), 모바일 메인 창 생성과 새 창 요청 처리(`on_new_window`), 앱 표시 UA 설정 명령 외 로직을 두지 않는다(최소 셸).
@@ -115,7 +115,7 @@ export async function openInApp(url: string, title: string, api: WindowApi = tau
 - **Vitest(단위):** `openInApp` — 모바일이면 `navigate`를 부르고 새 창을 만들지 않음, 데스크톱이면 기존 동작 유지(있는 창은 앞으로, 실패하면 브라우저). `http(s)`가 아닌 주소는 두 경로 모두 거부. `currentPlatform()`이 알 수 없는 값을 `desktop`으로 처리.
 - **서버(JUnit·MockMvc):** User-Agent에 앱 표시가 있으면 시청 화면에 후원 영역이 없고, 없으면 지금처럼 있음. iOS 표시일 때만 "앱 목록으로" 막대가 보임. 없는 주소(404)와 권한 없는 요청(403, Spring Security 필터 단계에서 나는 오류)도 `error.html`로 그려지고 iOS 표시일 때 막대가 보임. 보안 필터 단계 오류는 다른 경로를 탈 수 있으므로 반드시 따로 확인한다.
 - **타입·빌드:** `pnpm typecheck`, `pnpm tauri build`(데스크톱 회귀), `pnpm tauri android build --apk`, `pnpm tauri ios build`.
-- **수동(사용자와):** iOS는 시뮬레이터와 **사용자 iPhone 실기기**, Android는 **에뮬레이터만**(Android 실기기 없음). 아래 Success Criteria 3~10번.
+- **수동(사용자와):** iOS는 시뮬레이터와 **사용자 iPhone 실기기**, Android는 **에뮬레이터만**(Android 실기기 없음). 아래 Success Criteria 3~11번.
 
 ## Boundaries
 
@@ -133,10 +133,10 @@ export async function openInApp(url: string, title: string, api: WindowApi = tau
 6. 앱에서 연 시청 화면에 **후원 영역이 보이지 않는다.** 같은 화면을 일반 브라우저로 열면 후원 영역이 그대로 있다.
 7. 웹 화면에서 앱 목록으로 돌아갈 수 있다. Android는 뒤로 가기 버튼, iOS는 "앱 목록으로" 막대(`tauri://localhost/`로 직접 이동, #55에서 시뮬레이터 확인)를 쓴다. **오류 화면(404·500), 다른 도메인 링크, 서버에 닿지 않을 때도** 앱을 강제 종료하지 않고 돌아갈 수 있다. `target="_blank"` 링크(회원가입의 이용약관)를 누르면 기본 브라우저에서 열린다.
 8. 앱에서 연 원격 페이지는 Tauri 명령을 부를 수 없다(capabilities에 원격 출처 없음).
-8-1. 앱이 보낸 요청의 User-Agent가 기기 기본 UA로 시작하고 `TadakLiveApp (ios)`(Android는 `TadakLiveApp (android)`)로 **한 번만** 끝난다. 웹 화면 → 앱 화면 → 웹 화면을 오가도 표시가 겹치지 않는다.
-9. 라이브 방송이 있을 때 **iPhone 실기기** 앱 안에서 시청 화면의 영상이 재생된다(WebRTC 수신). Android는 에뮬레이터 결과로 판단한다. 안 되면 "브라우저로 열기"로 볼 수 있고, 그 사실을 Risks에 기록한다.
-10. 앱이 카메라·마이크 권한을 선언하지 않는다(`Info.plist`, `AndroidManifest.xml` 확인).
-11. README 데스크톱 앱 절 옆에 모바일 개발 실행 방법(준비물, `android dev`·`ios dev`)이 있다.
+9. 앱이 보낸 요청의 User-Agent가 기기 기본 UA로 시작하고 `TadakLiveApp (ios)`(Android는 `TadakLiveApp (android)`)로 **한 번만** 끝난다. 웹 화면 → 앱 화면 → 웹 화면을 오가도 표시가 겹치지 않는다.
+10. 라이브 방송이 있을 때 **iPhone 실기기** 앱 안에서 시청 화면의 영상이 재생된다(WebRTC 수신). Android는 에뮬레이터 결과로 판단한다. 안 되면 "브라우저로 열기"로 볼 수 있고, 그 사실을 Risks에 기록한다.
+11. 앱이 카메라·마이크 권한을 선언하지 않는다(`Info.plist`, `AndroidManifest.xml` 확인).
+12. README 데스크톱 앱 절 옆에 모바일 개발 실행 방법(준비물, `android dev`·`ios dev`)이 있다.
 
 ## Out of Scope (Deferred)
 
