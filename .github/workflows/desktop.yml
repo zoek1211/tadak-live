@@ -44,7 +44,9 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           # 화면 코드(src/, index.html 등) 변경은 Rust 빌드를 깨뜨릴 수 없고, 아래 '화면 빌드'로 확인된다.
-          # 앱 빌드에 영향을 주는 파일이 바뀐 PR에서만 Windows·macOS 빌드를 돌린다
+          # 앱 빌드에 영향을 주는 파일이 바뀐 PR에서만 Windows·macOS 빌드를 돌린다.
+          # vite.config.ts·tsconfig.json 은 '화면 빌드'로 검증되므로 목록에 없다. 앱 번들에 영향을 주는
+          # 설정을 다른 파일에 두게 되면 아래 정규식에 그 파일을 더한다
           if [ "$EVENT" != pull_request ]; then
             echo "native=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
