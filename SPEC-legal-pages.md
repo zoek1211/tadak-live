@@ -1,6 +1,6 @@
 # Spec: legal-pages — V1
 
-Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("심사 요건: 개인정보처리방침") · 목표: 12/15 공개 서버 배포
+Status: implemented(2026-12-12, #93·#94, 사용자 검토·메일 수신 확인) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("심사 요건: 개인정보처리방침") · 목표: 12/15 공개 서버 배포
 
 ## Objective
 
