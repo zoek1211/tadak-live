@@ -140,7 +140,8 @@ fn on_report<R: Runtime>(w: &Webview<R>, k: &str, v: &str) {
         "login1" => {
             set_step(4);
             // ② 원격 → 앱 로컬 주소 직접 이동. 3초 안에 안 바뀌면 실패 보고 후 history.back()
-            later(w, 300, "location.href='tauri://localhost/?via=direct'; setTimeout(()=>__r('direct_failed', location.href), 3000)".into());
+            // 서버 막대와 같은 모양: <a href="tauri://localhost/"> 링크를 만들어 누른다(location 대입이 아니라 링크 활성화)
+            later(w, 300, "const b=document.createElement('a');b.href='tauri://localhost/?via=anchor';b.textContent='앱 목록으로';document.body.prepend(b);b.click(); setTimeout(()=>__r('direct_failed', location.href), 3000)".into());
         }
         "direct_failed" => later(w, 300, "history.back()".into()),
         "back_local" => {
