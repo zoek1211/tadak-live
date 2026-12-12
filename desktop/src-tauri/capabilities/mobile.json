@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/mobile-schema.json",
   "identifier": "mobile",
-  "description": "모바일(iOS·Android) 전용. 창 만들기·포커스·최소화 해제 권한을 주지 않는다(최소 권한). #56에서 같은 창 이동으로 바꾸기 전까지 앱 안 열기는 외부 브라우저로 폴백된다.",
+  "description": "모바일(iOS·Android) 전용. 창 만들기·포커스·최소화 해제 권한을 주지 않는다(최소 권한). 모바일은 웹 화면을 새 창 대신 같은 창 이동(location.href)으로 열어 권한이 필요 없다. 플랫폼 판단(plugin-os 의 platform())은 플러그인이 넣는 값을 읽어 권한이 필요 없다.",
   "windows": ["main"],
   "platforms": ["iOS", "android"],
   "permissions": [

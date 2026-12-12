@@ -1,0 +1,25 @@
+{
+  "_comment": "앱 초기화 스크립트(src-tauri/src/external_links.js)와 Rust 이동 규칙(nav_policy.rs)의 약속. 같은 표를 Vitest(test/external-links.test.ts)와 cargo test 가 함께 읽는다. href 링크를 누르면 스크립트가 wrapped 로 이동하고, Rust 는 wrapped 를 받아 opens 를 브라우저로 연다.",
+  "cases": [
+    {
+      "href": "https://tadak.zoek.im/terms?a=1",
+      "wrapped": "tadak-external:https%3A%2F%2Ftadak.zoek.im%2Fterms%3Fa%3D1",
+      "opens": "https://tadak.zoek.im/terms?a=1"
+    },
+    {
+      "href": "https://example.com/a b#x",
+      "wrapped": "tadak-external:https%3A%2F%2Fexample.com%2Fa%2520b%23x",
+      "opens": "https://example.com/a%20b#x"
+    },
+    {
+      "href": "https://example.com/%ED%95%9C%EA%B8%80",
+      "wrapped": "tadak-external:https%3A%2F%2Fexample.com%2F%25ED%2595%259C%25EA%25B8%2580",
+      "opens": "https://example.com/%ED%95%9C%EA%B8%80"
+    },
+    {
+      "href": "mailto:help@zoek.im?subject=문의",
+      "wrapped": "tadak-external:mailto%3Ahelp%40zoek.im%3Fsubject%3D%25EB%25AC%25B8%25EC%259D%2598",
+      "opens": "mailto:help@zoek.im?subject=%EB%AC%B8%EC%9D%98"
+    }
+  ]
+}

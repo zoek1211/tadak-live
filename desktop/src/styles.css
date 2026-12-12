@@ -172,3 +172,21 @@ button.link:hover { color: var(--text); }
   /* 플레이어는 화면 너비에 맞춘다(width: 100% + 16:9). 둥근 모서리만 조금 줄인다 */
   .player { border-radius: 8px; }
 }
+
+/* 화면 위에 잠깐 뜨는 안내(notice.ts). 노치·홈 바에 가리지 않게 safe-area 만큼 띄운다 */
+.app-notice {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  margin: 0 auto;
+  max-width: 480px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  color: var(--text);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.4);
+  z-index: 10;
+}
+.app-notice[hidden] { display: none; }
