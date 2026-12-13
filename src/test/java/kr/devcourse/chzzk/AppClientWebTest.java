@@ -20,6 +20,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Import;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
@@ -169,10 +173,12 @@ class AppClientWebTest {
 
     /**
      * 오류 화면: MockMvc 는 서블릿 컨테이너의 오류 전달(/error)을 흉내 내지 않으므로 실제 서버로 확인한다.
-     * 보안 필터 단계 오류(CSRF 403)는 컨트롤러를 거치지 않아 다른 경로를 탈 수 있어 따로 본다(스펙 Testing).
+     * 오류가 나는 길은 셋이라 각각 본다: 매핑 없는 주소, 보안 필터 단계(CSRF 403, 컨트롤러를 거치지 않음),
+     * 컨트롤러의 @ExceptionHandler(없는 방송 404·남의 방송 403). 마지막 길은 sendError 를 해야만 /error 로 간다.
      */
     @Nested
     @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+    @Import(BoomConfig.class)
     class 오류_화면 {
 
         @DynamicPropertySource
@@ -231,6 +237,69 @@ class AppClientWebTest {
             HttpResponse<String> response = forbidden(BROWSER);
             assertThat(response.statusCode()).isEqualTo(403);
             assertThat(response.body()).contains("요청을 처리할 권한이 없습니다").doesNotContain(BACK_BAR);
+        }
+
+        @Test
+        void 없는_녹화방송과_라이브도_오류_화면이고_iOS_앱이면_막대가_있다() throws Exception {
+            for (String path : List.of("/broadcasts/999999", "/live/999999")) {
+                HttpResponse<String> response = send(path, HttpRequest.BodyPublishers.noBody(), "GET", IOS_APP);
+                assertThat(response.statusCode()).as(path).isEqualTo(404);
+                assertThat(response.body()).as(path).contains("페이지를 찾을 수 없습니다", BACK_BAR);
+            }
+        }
+
+        @Test
+        void 남의_녹화방송_수정_화면은_403_오류_화면이고_iOS_앱이면_막대가_있다() throws Exception {
+            TestLogin.Http owner = TestLogin.member(port);
+            HttpResponse<String> created = owner.send(owner.request("/broadcasts")
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString("title=owned&videoUrl=https://example.com/v.mp4")));
+            String location = created.headers().firstValue("Location").orElseThrow();
+            String id = location.substring(location.lastIndexOf('/') + 1);
+
+            TestLogin.Http other = TestLogin.member(port);
+            HttpResponse<String> response = other.send(other.request("/broadcasts/" + id + "/edit")
+                    .header("Accept", "text/html").header("User-Agent", IOS_APP).GET());
+
+            assertThat(response.statusCode()).isEqualTo(403);
+            // CSRF 403 과 같은 화면이라, 남의 것을 바꾸려 한 경우에도 맞는 안내여야 한다(새로 고침만 권하지 않는다)
+            assertThat(response.body()).contains("요청을 처리할 권한이 없습니다", "다른 사람의 방송이나 댓글", BACK_BAR);
+        }
+
+        @Test
+        void JSON_요청의_404_는_HTML_오류_화면이_아니다() throws Exception {
+            HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/broadcasts/999999/comments"))
+                    .header("Accept", "application/json").GET().build();
+            HttpResponse<String> response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).isEqualTo(404);
+            assertThat(response.body()).doesNotContain("<html");
+        }
+
+        @Test
+        void 처리하지_못한_예외는_500_오류_화면이고_예외_메시지는_보이지_않는다() throws Exception {
+            HttpResponse<String> response = send(BoomConfig.PATH, HttpRequest.BodyPublishers.noBody(), "GET", IOS_APP);
+            assertThat(response.statusCode()).isEqualTo(500);
+            assertThat(response.body()).contains("문제가 생겼습니다", BACK_BAR).doesNotContain(BoomConfig.SECRET);
+        }
+    }
+
+    /**
+     * 500 분기를 일으키는 테스트 전용 컨트롤러. @TestConfiguration 안의 클래스는 다른 테스트의 컴포넌트 스캔에서 빠지고,
+     * 이 테스트가 @Import 할 때만 설정 클래스의 멤버 클래스로 등록된다(@Bean 으로 또 등록하면 같은 매핑이 둘이 되어 실패한다).
+     */
+    @TestConfiguration
+    static class BoomConfig {
+
+        static final String PATH = "/test-only/boom";
+        static final String SECRET = "내부-비밀-메시지";
+
+        @Controller
+        static class BoomController {
+
+            @GetMapping(PATH)
+            String boom() {
+                throw new IllegalStateException(SECRET);
+            }
         }
     }
 }
