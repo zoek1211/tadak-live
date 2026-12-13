@@ -80,6 +80,18 @@ function render(): void {
   renderList(root(), state, handlers);
 }
 
+/**
+ * 머리글 로고를 눌렀을 때(#116). 다시 보기 화면이면 목록으로 돌아가고("← 목록으로" 버튼과 같은 nav.back 길: 다시 그리기는 popstate 처리기가 한다),
+ * 목록 화면이면 목록을 새로 받는다. 30초 자동 새로 고침이나 당겨서 새로 고침(iOS, #109)을 기다리지 않고 바로 받고 싶을 때 쓴다.
+ */
+function onBrand(): void {
+  if (nav.current()) {
+    nav.back();
+    return;
+  }
+  void load();
+}
+
 async function load(): Promise<void> {
   if (loading) return;
   loading = true;
@@ -116,6 +128,8 @@ export function start(): () => void {
   renderHeaderActions(document.getElementById("header-actions")!, API_BASE, {
     openWeb,
   });
+  const brand = document.getElementById("brand")!;
+  brand.addEventListener("click", onBrand);
   render();
   void load();
   const timer = setInterval(() => void load(), REFRESH_MS);
@@ -127,6 +141,7 @@ export function start(): () => void {
   document.addEventListener("visibilitychange", onVisible);
   return () => {
     nav.dispose();
+    brand.removeEventListener("click", onBrand);
     clearInterval(timer);
     window.removeEventListener("focus", onFocus);
     document.removeEventListener("visibilitychange", onVisible);

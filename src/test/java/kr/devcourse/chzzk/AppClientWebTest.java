@@ -48,6 +48,12 @@ class AppClientWebTest {
     static final String BACK_BAR = "href=\"tauri://localhost/\"";
     /** 머리글의 "앱 받기" 링크. 지원 화면 본문에도 같은 주소가 있어 머리글 모양으로 찾는다. */
     static final String HEADER_DOWNLOAD = "<a class=\"button button-ghost\" href=\"/download\">앱 받기</a>";
+    /**
+     * 머리글 로고 링크의 시작 부분(#116). 막대와 주소가 같아 BACK_BAR 로는 둘을 가를 수 없으므로 class 까지 넣어 로고만 찾는다.
+     * iOS 앱은 막대처럼 앱 목록으로, 그 밖(브라우저·Android·데스크톱 웹 창)은 웹 목록으로 간다.
+     */
+    static final String LOGO_TO_APP = "<a class=\"brand\" href=\"tauri://localhost/\"";
+    static final String LOGO_TO_WEB = "<a class=\"brand\" href=\"/broadcasts\"";
 
     @TempDir
     static Path dataDir;
@@ -137,6 +143,28 @@ class AppClientWebTest {
             assertThat(page("/broadcasts", null)).contains(HEADER_DOWNLOAD);
             assertThat(page("/broadcasts", IOS_APP)).doesNotContain(HEADER_DOWNLOAD);
             assertThat(page("/broadcasts", ANDROID_APP)).doesNotContain(HEADER_DOWNLOAD);
+        }
+
+        @Test
+        void 로고는_iOS_앱이면_앱_목록으로_간다() throws Exception {
+            for (String path : List.of("/broadcasts", "/login", recorded())) {
+                assertThat(page(path, IOS_APP)).as(path).contains(LOGO_TO_APP).doesNotContain(LOGO_TO_WEB);
+            }
+        }
+
+        @Test
+        void 로고는_iOS_앱이_아니면_지금처럼_웹_목록으로_간다() throws Exception {
+            // Android 는 앱 로컬 출처를 확인한 뒤 정한다(#99). 그 전까지는 막대처럼 손대지 않는다
+            for (String userAgent : new String[] {null, BROWSER, ANDROID_APP}) { // List.of 는 null 을 받지 않는다
+                assertThat(page("/broadcasts", userAgent)).as(String.valueOf(userAgent))
+                        .contains(LOGO_TO_WEB).doesNotContain(LOGO_TO_APP);
+            }
+        }
+
+        @Test
+        void 로고는_글자와_같은_이름에_목록이라는_뜻을_더한다() throws Exception {
+            // 화면에 보이는 "타닥 라이브"를 이름 앞에 둔다: 음성 명령("타닥 라이브 눌러")이 보이는 글자로 찾을 수 있다(WCAG 2.5.3)
+            assertThat(page("/broadcasts", IOS_APP)).contains("aria-label=\"타닥 라이브 목록\"");
         }
 
         @Test

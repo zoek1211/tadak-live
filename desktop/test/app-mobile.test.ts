@@ -32,7 +32,7 @@ describe("모바일 웹 화면 열기와 앱 표시 User-Agent", () => {
   let stop: () => void = () => {};
 
   beforeEach(() => {
-    document.body.innerHTML = '<span id="header-actions"></span><main id="app"></main>';
+    document.body.innerHTML = '<button id="brand" type="button"></button><span id="header-actions"></span><main id="app"></main>';
     history.replaceState(null, "");
     vi.stubGlobal(
       "fetch",
