@@ -6,7 +6,7 @@ import type { RecordedItem } from "./api";
 import { renderHeaderActions } from "./header";
 import { renderList, type ListHandlers, type ListState } from "./list";
 import { createNav, type Nav } from "./nav";
-import { currentPlatform } from "./platform";
+import { applyAppUserAgent, currentPlatform } from "./platform";
 import { renderPlayer } from "./player";
 import { showNotice } from "./notice";
 import { openInApp, openInBrowser, ServerUnreachableError } from "./web";
@@ -18,6 +18,11 @@ let state: ListState = { kind: "loading" };
 /** 화면 기록. 지금 보는 녹화방송은 history 에 있다(없으면 목록 화면). start() 에서 만든다: 테스트가 이 파일을 import 할 때 window.history 에 손대지 않게. */
 let nav: Nav;
 let loading = false;
+/**
+ * 모바일 웹뷰 UA 에 앱 표시를 붙이는 일(#110). start() 에서 시작하고, 웹 화면으로 가기 전에 끝나기를 기다린다:
+ * 첫 이동 요청부터 표시가 실려야 서버(#58)가 앱 화면으로 알아본다. 실패해도 이동은 막지 않는다(표시 없는 웹 화면이 될 뿐).
+ */
+let userAgentReady: Promise<void> = Promise.resolve();
 /** 지금 화면에 그려 둔 녹화방송 id(목록이면 null). 플레이어를 보는 동안 목록 새로 고침이 화면(재생 중인 영상)을 덮지 않게 한다. */
 let shownId: number | null = null;
 
@@ -38,7 +43,7 @@ function playing(): RecordedItem | null {
 function openWeb(url: string, title: string): void {
   // 모바일은 이동 전에 서버 연결을 확인한다(최대 5초). 그동안 눌러도 반응이 없어 보이지 않게 먼저 알린다
   if (currentPlatform() !== "desktop") showNotice("화면을 여는 중입니다…");
-  openInApp(url, title).catch((e: unknown) => {
+  userAgentReady.then(() => openInApp(url, title)).catch((e: unknown) => {
     showNotice(e instanceof ServerUnreachableError ? e.message : "화면을 열지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
   });
 }
@@ -96,6 +101,9 @@ async function load(): Promise<void> {
 export function start(): () => void {
   document.title = APP_TITLE;
   nav = createNav(window.history, window);
+  userAgentReady = applyAppUserAgent().catch((e: unknown) => {
+    console.warn("앱 표시 User-Agent 를 붙이지 못했습니다", e);
+  });
   // 뒤로·앞으로 이동(버튼의 history.back 포함)마다 기록이 가리키는 화면을 다시 그린다
   nav.onChange(render);
   renderHeaderActions(document.getElementById("header-actions")!, API_BASE, {

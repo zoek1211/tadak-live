@@ -1,13 +1,19 @@
 //! 타닥 라이브 앱(데스크톱·모바일). 화면 로직은 프런트엔드(TypeScript)에 있고, 여기서는 플러그인을 붙이고
-//! 모바일 메인 창을 만든다(이동 규칙, 새 창 요청 우회, iOS 스와이프 뒤로 가기). 스펙: SPEC-mobile-app.md 가정 6.
+//! 모바일 메인 창을 만든다(이동 규칙, 새 창 요청 우회, iOS 스와이프 뒤로 가기, 앱 표시 User-Agent).
+//! 스펙: SPEC-mobile-app.md 가정 6·9.
 mod nav_policy;
+mod user_agent;
 
 /// 앱 진입점. 데스크톱은 설정 파일(tauri.conf.json)의 main 창을 쓰고, 모바일은 setup 에서 main 창을 직접 만든다.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_os::init())
-        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_opener::init());
+    // 앱 명령은 모바일에만 있다. 부를 수 있는 화면은 capabilities/mobile.json 이 main 창의 앱 로컬 화면으로 좁힌다
+    #[cfg(mobile)]
+    let builder = builder.invoke_handler(tauri::generate_handler![mobile::set_app_user_agent]);
+    builder
         .setup(|app| {
             #[cfg(mobile)]
             mobile::create_main_window(app)?;
@@ -22,6 +28,7 @@ pub fn run() {
 #[cfg(mobile)]
 mod mobile {
     use crate::nav_policy::{Decision, Origin, decide};
+    use crate::user_agent::{AppPlatform, with_app_marker};
     use tauri::{App, WebviewUrl, WebviewWindowBuilder};
     use tauri_plugin_opener::OpenerExt;
 
@@ -94,5 +101,37 @@ mod mobile {
                     objc2::msg_send![wk_webview, setAllowsBackForwardNavigationGestures: true];
             }
         })
+    }
+
+    /// 웹 화면이 시작할 때 부르는 명령: 웹뷰 기본 UA(`navigator.userAgent`)를 받아 끝에 앱 표시를 붙여 웹뷰에 넣는다.
+    /// Tauri 설정의 `userAgent` 는 UA 를 통째로 바꿔 Safari 버전 등 기본 정보가 사라지므로 쓰지 않는다.
+    /// 받은 값은 웹 화면이 보낸 것이라 검사한 뒤에만 쓴다(길이·제어문자, user_agent.rs).
+    #[tauri::command]
+    pub fn set_app_user_agent(
+        window: tauri::WebviewWindow,
+        base_user_agent: String,
+    ) -> Result<(), String> {
+        let ua =
+            with_app_marker(&base_user_agent, AppPlatform::current()).map_err(|e| e.to_string())?;
+        apply_user_agent(&window, ua).map_err(|e| e.to_string())
+    }
+
+    /// iOS: WKWebView 의 customUserAgent 를 바꾼다. 이후 이 웹뷰의 모든 요청(페이지 이동·fetch) 헤더에 실린다.
+    #[cfg(target_os = "ios")]
+    fn apply_user_agent(window: &tauri::WebviewWindow, ua: String) -> tauri::Result<()> {
+        window.with_webview(move |webview| {
+            // inner() 는 WKWebView 객체 포인터다. setCustomUserAgent: 는 공개 API(iOS 9+)이고 NSString 을 받는다
+            let wk_webview = webview.inner() as *mut objc2::runtime::AnyObject;
+            let ua = objc2_foundation::NSString::from_str(&ua);
+            unsafe {
+                let _: () = objc2::msg_send![wk_webview, setCustomUserAgent: &*ua];
+            }
+        })
+    }
+
+    /// Android: 아직 넣지 않는다(웹뷰 settings.userAgentString 방법은 #99 뒤에 확인). 검사만 하고 성공으로 돌려준다.
+    #[cfg(not(target_os = "ios"))]
+    fn apply_user_agent(_window: &tauri::WebviewWindow, _ua: String) -> tauri::Result<()> {
+        Ok(())
     }
 }
