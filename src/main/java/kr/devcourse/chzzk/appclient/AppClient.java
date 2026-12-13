@@ -1,0 +1,36 @@
+package kr.devcourse.chzzk.appclient;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * 웹 화면을 연 타닥 라이브 모바일 앱(SPEC-mobile-app.md 가정 9). 앱 웹뷰는 User-Agent 끝에 `TadakLiveApp (ios)` 같은 표시를 붙인다.
+ * User-Agent 는 누구나 바꿀 수 있으므로 **화면 표시(후원 영역·"앱 받기" 숨김, "앱 목록으로" 막대)에만** 쓰고 보안 판단에는 쓰지 않는다.
+ */
+public enum AppClient {
+    IOS,
+    ANDROID;
+
+    /** 스펙 가정 9의 형식 그대로(대소문자 구분). 앱(desktop/src-tauri/src/user_agent.rs)이 붙이는 문자열과 같아야 한다. */
+    private static final Pattern MARKER = Pattern.compile("TadakLiveApp \\((ios|android)\\)");
+
+    /** User-Agent 에서 앱 표시를 찾는다. 없거나(보통 브라우저) 형식이 다르면 null. */
+    public static AppClient fromUserAgent(String userAgent) {
+        if (userAgent == null) {
+            return null;
+        }
+        Matcher matcher = MARKER.matcher(userAgent);
+        if (!matcher.find()) {
+            return null;
+        }
+        return "ios".equals(matcher.group(1)) ? IOS : ANDROID;
+    }
+
+    /**
+     * "앱 목록으로" 막대를 그릴 앱인가. iOS 는 시스템 뒤로 가기가 없어 서버 막대로 앱 화면에 돌아간다.
+     * Android 는 시스템 뒤로 가기 버튼이 웹뷰 기록을 되돌리므로 막대가 필요 없다(스펙 가정 6).
+     */
+    public boolean isIos() {
+        return this == IOS;
+    }
+}

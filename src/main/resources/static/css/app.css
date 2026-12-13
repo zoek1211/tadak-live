@@ -63,6 +63,24 @@ img, video { max-width: 100%; }
     background: var(--bg);
 }
 
+/* iOS 앱(TadakLiveApp (ios))에서만 머리글 위에 그리는 "앱 목록으로" 막대. 시스템 뒤로 가기가 없는 iOS 의 돌아가는 길이라
+   어느 화면에서든 엄지로 누르기 쉽게 화면 폭 전체·44px 이상(Apple 최소 터치 영역)으로 둔다 */
+.app-back-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 16px;
+    background: var(--surface-raised);
+    border-bottom: 1px solid var(--border);
+    color: var(--link);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.app-back-bar:hover,
+.app-back-bar:focus-visible { color: var(--link-hover); }
+
 .brand {
     display: inline-flex;
     align-items: center;
