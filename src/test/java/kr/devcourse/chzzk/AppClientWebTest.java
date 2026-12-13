@@ -247,24 +247,25 @@ class AppClientWebTest {
         }
 
         @Test
-        void iOS_앱이면_없는_주소의_오류_화면에도_막대가_있다() throws Exception {
+        void iOS_앱이면_없는_주소의_오류_화면에도_막대와_앱_목록_로고가_있다() throws Exception {
             HttpResponse<String> response = notFound(IOS_APP);
             assertThat(response.statusCode()).isEqualTo(404);
-            assertThat(response.body()).contains(BACK_BAR);
+            // 오류 화면은 컨트롤러를 거치지 않아 모델 값이 빠지기 쉽다. 로고 조건만 바뀌어도(예: Android 추가, #99) 여기서 알린다
+            assertThat(response.body()).contains(BACK_BAR, LOGO_TO_APP);
         }
 
         @Test
-        void 보안_필터의_403도_오류_화면이고_iOS_앱이면_막대가_있다() throws Exception {
+        void 보안_필터의_403도_오류_화면이고_iOS_앱이면_막대와_앱_목록_로고가_있다() throws Exception {
             HttpResponse<String> response = forbidden(IOS_APP);
             assertThat(response.statusCode()).isEqualTo(403);
-            assertThat(response.body()).contains("요청을 처리할 권한이 없습니다", BACK_BAR).doesNotContain("Whitelabel");
+            assertThat(response.body()).contains("요청을 처리할 권한이 없습니다", BACK_BAR, LOGO_TO_APP).doesNotContain("Whitelabel");
         }
 
         @Test
         void 보안_필터의_403_도_브라우저에는_막대가_없다() throws Exception {
             HttpResponse<String> response = forbidden(BROWSER);
             assertThat(response.statusCode()).isEqualTo(403);
-            assertThat(response.body()).contains("요청을 처리할 권한이 없습니다").doesNotContain(BACK_BAR);
+            assertThat(response.body()).contains("요청을 처리할 권한이 없습니다", LOGO_TO_WEB).doesNotContain(BACK_BAR);
         }
 
         @Test
