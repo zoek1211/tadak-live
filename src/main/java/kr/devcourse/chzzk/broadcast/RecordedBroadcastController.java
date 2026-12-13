@@ -1,6 +1,7 @@
 package kr.devcourse.chzzk.broadcast;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import kr.devcourse.chzzk.member.MemberPrincipal;
 import org.springframework.http.HttpStatus;
@@ -92,13 +93,18 @@ public class RecordedBroadcastController {
         return "broadcasts/edit";
     }
 
+    /**
+     * 없는 녹화방송: 404 오류 화면(error.html, 앱이면 "앱 목록으로" 막대)으로 보낸다. @ResponseStatus + void 는 setStatus 만 해서
+     * 컨테이너가 /error 로 넘기지 않고 빈 본문이 나가므로 sendError 를 쓴다(#58). JSON 요청은 BasicErrorController 가 JSON 으로 답한다.
+     */
     @ExceptionHandler(RecordedBroadcastNotFoundException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public void notFound() {
+    public void notFound(HttpServletResponse response) throws IOException {
+        response.sendError(HttpServletResponse.SC_NOT_FOUND);
     }
 
+    /** 소유자가 아님: 403 오류 화면으로 보낸다. sendError 를 쓰는 이유는 위 notFound 와 같다. */
     @ExceptionHandler(NotRecordedBroadcastOwnerException.class)
-    @ResponseStatus(HttpStatus.FORBIDDEN)
-    public void forbidden() {
+    public void forbidden(HttpServletResponse response) throws IOException {
+        response.sendError(HttpServletResponse.SC_FORBIDDEN);
     }
 }
