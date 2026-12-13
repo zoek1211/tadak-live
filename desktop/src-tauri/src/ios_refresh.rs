@@ -43,7 +43,7 @@ define_class!(
                     debug_log("당긴 컨트롤 위에서 WKWebView 를 찾지 못해 새로 고침하지 않았습니다");
                 }
                 // 표시를 같은 이벤트 처리 안에서 바로 닫으면 당기던 애니메이션과 겹쳐 툭 끊기거나 화면이 튈 수 있어
-                // 다음 런루프 뒤로 미룬다. 로딩 끝(navigation delegate)은 Tauri(wry)가 쥐고 있어 그때까지 기다릴 수는 없다
+                // 0.4초(END_REFRESHING_DELAY_SECONDS) 뒤로 미룬다. 로딩 끝(navigation delegate)은 Tauri(wry)가 쥐고 있어 그때까지 기다릴 수는 없다
                 let _: () = msg_send![
                     sender,
                     performSelector: sel!(endRefreshing),
@@ -106,7 +106,8 @@ pub unsafe fn enable(wk_webview: *mut AnyObject) {
     unsafe {
         let control: Retained<AnyObject> = msg_send![control_class, new];
         // 기본 스피너는 회색이라 앱의 어두운 바탕(--bg #16120f)에서 흐리게 보인다. 웹 화면의 보조 글자색
-        // (--muted #b8a99a, app.css)으로 칠해 앱과 같은 톤으로 또렷하게 한다. app.css 색을 바꾸면 여기도 맞춘다
+        // (--muted #b8a99a)으로 칠해 앱과 같은 톤으로 또렷하게 한다. 이 색을 바꾸면 src/main/resources/static/css/app.css 와
+        // desktop/src/styles.css 의 --muted 도 함께 맞춘다
         if let Some(color_class) = AnyClass::get(c"UIColor") {
             let tint: Retained<AnyObject> = msg_send![
                 color_class,
@@ -131,6 +132,8 @@ pub unsafe fn enable(wk_webview: *mut AnyObject) {
         let _: () = msg_send![&scroll, setBounces: true];
         // 내용이 화면보다 짧은 페이지(빈 목록·오류 화면)는 세로로 스크롤할 거리가 없어 바운스도 없다.
         // 그런 화면에서도 당길 수 있게 세로 바운스는 항상 켠다(가로는 그대로 둬 옆으로 흔들리지 않게 한다)
+        // 결과: 이 웹뷰의 모든 화면(라이브 시청처럼 짧은 화면 포함)이 위아래 끝에서 고무줄처럼 늘어난다.
+        // 그때 드러나는 곳은 underPageBackgroundColor(lib.rs)로 앱 배경색이라 띠가 생기지 않는다
         let _: () = msg_send![&scroll, setAlwaysBounceVertical: true];
         let _: () = msg_send![&scroll, setRefreshControl: &*control];
         // UIControl 은 target 을 약하게(retain 없이) 잡는다. 앱이 살아 있는 동안 메인 창은 하나뿐이라

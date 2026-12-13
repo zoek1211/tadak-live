@@ -37,6 +37,10 @@ mod mobile {
     /// 서버 주소 기본값. 프런트엔드(config.ts)와 같은 값이고, 빌드할 때 VITE_TADAK_API_BASE 로 바꾼다.
     const DEFAULT_API_BASE: &str = "https://tadak.zoek.im";
 
+    /// 앱 배경색(RGB). 웹뷰 바탕과 페이지 바깥(상태 표시줄·홈 바 쪽 띠, 당겼을 때 드러나는 곳)을 이 색으로 칠한다.
+    /// 웹 화면의 `--bg`(#16120f)와 같게 유지한다: src/main/resources/static/css/app.css, desktop/src/styles.css
+    const APP_BACKGROUND_RGB: (u8, u8, u8) = (0x16, 0x12, 0x0f);
+
     /// 앱 로컬 화면의 출처. iOS 는 tauri://localhost, Android 는 http(s)://tauri.localhost.
     const LOCAL_ORIGINS: [&str; 3] = [
         "tauri://localhost",
@@ -76,8 +80,11 @@ mod mobile {
         let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
             // 웹뷰 바탕색. 상태 표시줄·홈 바 쪽 띠와 당겼을 때 드러나는 영역이 이 색이다. 지정하지 않으면
             // wry 가 시스템 바탕색(다크 모드 검정, 라이트 모드 흰색)을 써서 앱 배경과 다른 띠가 생긴다.
-            // 앱 배경(--bg #16120f, styles.css·app.css)과 같게 맞춘다
-            .background_color(tauri::window::Color(0x16, 0x12, 0x0f, 0xff))
+            // 앱 배경(APP_BACKGROUND_RGB)과 같게 맞춘다
+            .background_color({
+                let (r, g, b) = APP_BACKGROUND_RGB;
+                tauri::window::Color(r, g, b, 0xff)
+            })
             .initialization_script(include_str!("external_links.js"))
             .on_navigation(move |url| match decide(url, &allowed) {
                 Decision::Allow => true,
@@ -110,13 +117,14 @@ mod mobile {
                 crate::ios_refresh::enable(wk_webview);
                 // 페이지 바깥(상태 표시줄·홈 바 쪽 띠, 당겼을 때 드러나는 곳)은 WKWebView 의 underPageBackgroundColor
                 // (iOS 15+)로 칠해진다. 창 바탕색(background_color)과는 따로라 wry 가 iOS 에서는 넣지 않으므로
-                // 시스템 바탕색(라이트 모드 흰색)이 그대로 띠로 보였다. 앱 배경(--bg #16120f)으로 맞춘다
+                // 시스템 바탕색(라이트 모드 흰색)이 그대로 띠로 보였다. 앱 배경(APP_BACKGROUND_RGB)으로 맞춘다
                 if let Some(color_class) = objc2::runtime::AnyClass::get(c"UIColor") {
+                    let (r, g, b) = APP_BACKGROUND_RGB;
                     let bg: objc2::rc::Retained<objc2::runtime::AnyObject> = objc2::msg_send![
                         color_class,
-                        colorWithRed: 0x16 as f64 / 255.0,
-                        green: 0x12 as f64 / 255.0,
-                        blue: 0x0f as f64 / 255.0,
+                        colorWithRed: f64::from(r) / 255.0,
+                        green: f64::from(g) / 255.0,
+                        blue: f64::from(b) / 255.0,
                         alpha: 1.0_f64
                     ];
                     let _: () = objc2::msg_send![wk_webview, setUnderPageBackgroundColor: &*bg];
