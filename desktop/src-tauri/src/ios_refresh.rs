@@ -40,7 +40,7 @@ define_class!(
                 // 뷰 계층이 바뀌어 못 찾으면 표시만 돌다 닫히는 조용한 고장이 되므로, 개발 빌드에서는 원인을 남긴다
                 #[cfg(debug_assertions)]
                 if web.is_none() {
-                    eprintln!("[ios_refresh] 당긴 컨트롤 위에서 WKWebView 를 찾지 못해 새로 고침하지 않았습니다");
+                    debug_log("당긴 컨트롤 위에서 WKWebView 를 찾지 못해 새로 고침하지 않았습니다");
                 }
                 // 표시를 같은 이벤트 처리 안에서 바로 닫으면 당기던 애니메이션과 겹쳐 툭 끊기거나 화면이 튈 수 있어
                 // 다음 런루프 뒤로 미룬다. 로딩 끝(navigation delegate)은 Tauri(wry)가 쥐고 있어 그때까지 기다릴 수는 없다
@@ -77,6 +77,23 @@ unsafe fn find_web_view(view: &AnyObject) -> Option<Retained<AnyObject>> {
     None
 }
 
+#[cfg(debug_assertions)]
+unsafe extern "C" {
+    /// Foundation 의 NSLog. 가변 인자라 objc2-foundation 에 감싼 함수가 없어 직접 선언한다.
+    fn NSLog(format: *const objc2_foundation::NSString, ...);
+}
+
+/// 개발 빌드에서 한 줄을 iOS 시스템 로그(unified log)에 남긴다. iOS 앱의 표준 오류(`eprintln!`)는
+/// Mac 터미널로 오지 않지만 NSLog 는 Mac 의 콘솔 앱(기기 선택 후 "ios_refresh" 검색)에서 보인다.
+#[cfg(debug_assertions)]
+fn debug_log(message: &str) {
+    let format = objc2_foundation::NSString::from_str("%@");
+    let text = objc2_foundation::NSString::from_str(&format!("[ios_refresh] {message}"));
+    // SAFETY: 형식 "%@" 에 맞춰 Objective-C 객체(NSString) 하나만 넘긴다. 사용자가 보낸 글자를 형식 자리에
+    // 넣지 않으므로 형식 문자열 공격(%n 등)이 생기지 않는다
+    unsafe { NSLog(&*format, &*text as *const objc2_foundation::NSString) };
+}
+
 /// 메인 웹뷰에 당겨서 새로 고침을 켠다. `window.with_webview` 안(메인 스레드)에서 WKWebView 포인터로 부른다.
 ///
 /// # Safety
@@ -88,6 +105,18 @@ pub unsafe fn enable(wk_webview: *mut AnyObject) {
     // SAFETY: 아래 메시지는 모두 공개 API(UIRefreshControl·UIControl·UIScrollView.refreshControl, iOS 10+)다.
     unsafe {
         let control: Retained<AnyObject> = msg_send![control_class, new];
+        // 기본 스피너는 회색이라 앱의 어두운 바탕(--bg #16120f)에서 흐리게 보인다. 웹 화면의 보조 글자색
+        // (--muted #b8a99a, app.css)으로 칠해 앱과 같은 톤으로 또렷하게 한다. app.css 색을 바꾸면 여기도 맞춘다
+        if let Some(color_class) = AnyClass::get(c"UIColor") {
+            let tint: Retained<AnyObject> = msg_send![
+                color_class,
+                colorWithRed: 184.0_f64 / 255.0,
+                green: 169.0_f64 / 255.0,
+                blue: 154.0_f64 / 255.0,
+                alpha: 1.0_f64
+            ];
+            let _: () = msg_send![&control, setTintColor: &*tint];
+        }
         let target: Retained<RefreshTarget> = msg_send![RefreshTarget::class(), new];
         let _: () = msg_send![
             &control,
@@ -96,6 +125,13 @@ pub unsafe fn enable(wk_webview: *mut AnyObject) {
             forControlEvents: UI_CONTROL_EVENT_VALUE_CHANGED
         ];
         let scroll: Retained<AnyObject> = msg_send![wk_webview, scrollView];
+        // wry 는 iOS 웹뷰를 만들 때 스크롤 바운스를 무조건 끈다(wry 0.57 wkwebview/mod.rs, setBounces(false)).
+        // UIRefreshControl 은 맨 위에서 더 당겨지는(overscroll) 바운스로만 동작하므로 다시 켠다.
+        // 이 함수는 웹뷰를 만든 뒤(with_webview)에 불리므로 wry 설정을 덮어쓴다
+        let _: () = msg_send![&scroll, setBounces: true];
+        // 내용이 화면보다 짧은 페이지(빈 목록·오류 화면)는 세로로 스크롤할 거리가 없어 바운스도 없다.
+        // 그런 화면에서도 당길 수 있게 세로 바운스는 항상 켠다(가로는 그대로 둬 옆으로 흔들리지 않게 한다)
+        let _: () = msg_send![&scroll, setAlwaysBounceVertical: true];
         let _: () = msg_send![&scroll, setRefreshControl: &*control];
         // UIControl 은 target 을 약하게(retain 없이) 잡는다. 앱이 살아 있는 동안 메인 창은 하나뿐이라
         // 이 작은 객체 하나를 일부러 놓아 두어(leak) 해제되지 않게 한다

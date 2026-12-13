@@ -2,9 +2,11 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <!-- viewport-fit=cover: iPhone 에서 노치·상태 표시줄·홈 바 뒤까지 화면을 채운다(흰 띠 대신 앱 배경).
-         대신 내용이 가려지지 않게 styles.css 가 env(safe-area-inset-*) 만큼 비운다. 데스크톱에서는 inset 이 0 이라 그대로다. -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- viewport-fit=cover 를 쓰지 않는다(#109): cover 면 WebKit 이 스크롤 뷰에 상태 표시줄 여백을 주지 않아,
+         당겨서 새로 고침 스피너가 상태 표시줄·다이내믹 아일랜드 뒤(화면 맨 위 0~60pt)에 그려져 보이지 않는다.
+         서버 웹 화면(로그인 등)처럼 기본값으로 두면 iOS 가 노치 아래부터 내용을 놓고 스피너도 그 아래에 보인다.
+         styles.css 의 env(safe-area-inset-*) 는 이때 0 이 되어 그대로 두어도 된다(데스크톱도 0). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>타닥 라이브</title>
     <script type="module" src="/src/main.ts" defer></script>
   </head>
