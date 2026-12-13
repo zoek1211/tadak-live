@@ -27,9 +27,11 @@ tauri-plugin-os = "2"
 url = "2"
 percent-encoding = "2"
 
-# iOS 메인 웹뷰에 스와이프 뒤로 가기를 켤 때 WKWebView 메서드를 부른다(Tauri 설정에 이 옵션이 없음)
+# iOS 메인 웹뷰에 스와이프 뒤로 가기를 켜고 User-Agent 를 바꿀 때 WKWebView 메서드를 부른다(Tauri 설정에 이 옵션이 없음)
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "0.6"
+# setCustomUserAgent: 에 넘길 NSString. objc2 0.6 과 짝인 판이고 이미 tauri 가 쓴다
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
