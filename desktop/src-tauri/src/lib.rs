@@ -113,25 +113,28 @@ mod mobile {
     ) -> Result<(), String> {
         let ua =
             with_app_marker(&base_user_agent, AppPlatform::current()).map_err(|e| e.to_string())?;
-        apply_user_agent(&window, ua).map_err(|e| e.to_string())
+        apply_user_agent(&window, ua)
     }
 
     /// iOS: WKWebView 의 customUserAgent 를 바꾼다. 이후 이 웹뷰의 모든 요청(페이지 이동·fetch) 헤더에 실린다.
     #[cfg(target_os = "ios")]
-    fn apply_user_agent(window: &tauri::WebviewWindow, ua: String) -> tauri::Result<()> {
-        window.with_webview(move |webview| {
-            // inner() 는 WKWebView 객체 포인터다. setCustomUserAgent: 는 공개 API(iOS 9+)이고 NSString 을 받는다
-            let wk_webview = webview.inner() as *mut objc2::runtime::AnyObject;
-            let ua = objc2_foundation::NSString::from_str(&ua);
-            unsafe {
-                let _: () = objc2::msg_send![wk_webview, setCustomUserAgent: &*ua];
-            }
-        })
+    fn apply_user_agent(window: &tauri::WebviewWindow, ua: String) -> Result<(), String> {
+        window
+            .with_webview(move |webview| {
+                // inner() 는 WKWebView 객체 포인터다. setCustomUserAgent: 는 공개 API(iOS 9+)이고 NSString 을 받는다
+                let wk_webview = webview.inner() as *mut objc2::runtime::AnyObject;
+                let ua = objc2_foundation::NSString::from_str(&ua);
+                unsafe {
+                    let _: () = objc2::msg_send![wk_webview, setCustomUserAgent: &*ua];
+                }
+            })
+            .map_err(|e| e.to_string())
     }
 
-    /// Android: 아직 넣지 않는다(웹뷰 settings.userAgentString 방법은 #99 뒤에 확인). 검사만 하고 성공으로 돌려준다.
+    /// Android: 아직 넣지 않는다(웹뷰 settings.userAgentString 방법은 #99 에서 확인). 적용하지 않았는데 성공을 돌려주면
+    /// 서버(#58)가 앱을 브라우저로 보는데도 아무도 모르므로, 실패로 알린다(main.ts 가 경고만 남기고 이동은 계속한다).
     #[cfg(not(target_os = "ios"))]
-    fn apply_user_agent(_window: &tauri::WebviewWindow, _ua: String) -> tauri::Result<()> {
-        Ok(())
+    fn apply_user_agent(_window: &tauri::WebviewWindow, _ua: String) -> Result<(), String> {
+        Err("이 플랫폼은 앱 표시 User-Agent 를 아직 지원하지 않습니다(#99)".to_string())
     }
 }
