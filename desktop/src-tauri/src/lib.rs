@@ -1,6 +1,8 @@
 //! 타닥 라이브 앱(데스크톱·모바일). 화면 로직은 프런트엔드(TypeScript)에 있고, 여기서는 플러그인을 붙이고
-//! 모바일 메인 창을 만든다(이동 규칙, 새 창 요청 우회, iOS 스와이프 뒤로 가기, 앱 표시 User-Agent).
+//! 모바일 메인 창을 만든다(이동 규칙, 새 창 요청 우회, iOS 스와이프 뒤로 가기·당겨서 새로 고침, 앱 표시 User-Agent).
 //! 스펙: SPEC-mobile-app.md 가정 6·9.
+#[cfg(target_os = "ios")]
+mod ios_refresh;
 mod nav_policy;
 mod user_agent;
 
@@ -34,6 +36,10 @@ mod mobile {
 
     /// 서버 주소 기본값. 프런트엔드(config.ts)와 같은 값이고, 빌드할 때 VITE_TADAK_API_BASE 로 바꾼다.
     const DEFAULT_API_BASE: &str = "https://tadak.zoek.im";
+
+    /// 앱 배경색(RGB). 웹뷰 바탕과 페이지 바깥(상태 표시줄·홈 바 쪽 띠, 당겼을 때 드러나는 곳)을 이 색으로 칠한다.
+    /// 웹 화면의 `--bg`(#16120f)와 같게 유지한다: src/main/resources/static/css/app.css, desktop/src/styles.css
+    const APP_BACKGROUND_RGB: (u8, u8, u8) = (0x16, 0x12, 0x0f);
 
     /// 앱 로컬 화면의 출처. iOS 는 tauri://localhost, Android 는 http(s)://tauri.localhost.
     const LOCAL_ORIGINS: [&str; 3] = [
@@ -72,6 +78,13 @@ mod mobile {
         let allowed = allowed_origins(app);
         let handle = app.handle().clone();
         let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+            // 웹뷰 바탕색. 상태 표시줄·홈 바 쪽 띠와 당겼을 때 드러나는 영역이 이 색이다. 지정하지 않으면
+            // wry 가 시스템 바탕색(다크 모드 검정, 라이트 모드 흰색)을 써서 앱 배경과 다른 띠가 생긴다.
+            // 앱 배경(APP_BACKGROUND_RGB)과 같게 맞춘다
+            .background_color({
+                let (r, g, b) = APP_BACKGROUND_RGB;
+                tauri::window::Color(r, g, b, 0xff)
+            })
             .initialization_script(include_str!("external_links.js"))
             .on_navigation(move |url| match decide(url, &allowed) {
                 Decision::Allow => true,
@@ -84,23 +97,99 @@ mod mobile {
             })
             .build()?;
         #[cfg(target_os = "ios")]
-        enable_swipe_back(&window)?;
+        configure_ios_webview(&window)?;
         #[cfg(not(target_os = "ios"))]
         let _ = window; // Android 는 시스템 뒤로 가기가 웹뷰 기록을 되돌린다
         Ok(())
     }
 
-    /// iOS 화면 가장자리 스와이프로 웹뷰 기록을 되돌린다. WKWebView 기본값은 꺼짐이고 Tauri 설정에 이 옵션이 없어 직접 켠다.
+    /// iOS 메인 웹뷰의 제스처를 켠다. Tauri 설정에 두 옵션 모두 없어 WKWebView 에 직접 설정한다.
+    /// - 화면 가장자리 스와이프로 웹뷰 기록 되돌리기(WKWebView 기본값은 꺼짐)
+    /// - 맨 위에서 당겨서 새로 고침(#109, ios_refresh.rs)
+    /// - 페이지 바깥 바탕색과 상태 표시줄 덮개를 앱 배경색으로(#109, cover_status_bar)
     #[cfg(target_os = "ios")]
-    fn enable_swipe_back(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    fn configure_ios_webview(window: &tauri::WebviewWindow) -> tauri::Result<()> {
         window.with_webview(|webview| {
             // inner() 는 WKWebView 객체 포인터다. setAllowsBackForwardNavigationGestures: 는 공개 API(iOS 8+)
             let wk_webview = webview.inner() as *mut objc2::runtime::AnyObject;
             unsafe {
                 let _: () =
                     objc2::msg_send![wk_webview, setAllowsBackForwardNavigationGestures: true];
+                crate::ios_refresh::enable(wk_webview);
+                // 페이지 바깥(상태 표시줄·홈 바 쪽 띠, 당겼을 때 드러나는 곳)은 WKWebView 의 underPageBackgroundColor
+                // (iOS 15+)로 칠해진다. 창 바탕색(background_color)과는 따로라 wry 가 iOS 에서는 넣지 않으므로
+                // 시스템 바탕색(라이트 모드 흰색)이 그대로 띠로 보였다. 앱 배경(APP_BACKGROUND_RGB)으로 맞춘다
+                if let Some(color_class) = objc2::runtime::AnyClass::get(c"UIColor") {
+                    let (r, g, b) = APP_BACKGROUND_RGB;
+                    let bg: objc2::rc::Retained<objc2::runtime::AnyObject> = objc2::msg_send![
+                        color_class,
+                        colorWithRed: f64::from(r) / 255.0,
+                        green: f64::from(g) / 255.0,
+                        blue: f64::from(b) / 255.0,
+                        alpha: 1.0_f64
+                    ];
+                    let _: () = objc2::msg_send![wk_webview, setUnderPageBackgroundColor: &*bg];
+                    cover_status_bar(wk_webview, &bg);
+                }
             }
         })
+    }
+
+    /// 상태 표시줄 자리(화면 맨 위 ~ safe area 위끝)를 앱 배경색 판으로 덮는다.
+    /// viewport-fit=cover 를 뺀 뒤(#109) 그 자리는 스크롤 뷰 inset 이라 투명해서, 목록을 스크롤하면 내용이
+    /// 시계·배터리 뒤로 흐리게 비쳐 지나갔다. 판은 WKWebView 의 맨 앞 자식이라 스크롤과 상관없이 제자리에 있고,
+    /// 아래 끝을 safeAreaLayoutGuide 에 묶어 가로 모드·다이내믹 아일랜드 유무에 따라 높이가 저절로 맞춰진다.
+    /// 당겨서 새로 고침 스피너는 safe area 아래에 그려지므로(ios_refresh.rs) 이 판에 가리지 않는다.
+    ///
+    /// # Safety
+    /// `wk_webview` 는 살아 있는 WKWebView 이고, 메인 스레드에서 불러야 한다.
+    #[cfg(target_os = "ios")]
+    unsafe fn cover_status_bar(
+        wk_webview: *mut objc2::runtime::AnyObject,
+        color: &objc2::runtime::AnyObject,
+    ) {
+        use objc2::rc::Retained;
+        use objc2::runtime::{AnyClass, AnyObject};
+        let Some(view_class) = AnyClass::get(c"UIView") else {
+            return;
+        };
+        // SAFETY: 모두 UIView·NSLayoutAnchor 공개 API(iOS 11+)다
+        unsafe {
+            let cover: Retained<AnyObject> = objc2::msg_send![view_class, new];
+            let _: () = objc2::msg_send![&cover, setBackgroundColor: color];
+            // 판은 화면 표시만 하고 터치는 받지 않는다(상태 표시줄 탭 = 맨 위로 스크롤이 계속 되게)
+            let _: () = objc2::msg_send![&cover, setUserInteractionEnabled: false];
+            // 자동 크기(autoresizing) 대신 아래 제약(Auto Layout)으로 위치를 정한다
+            let _: () =
+                objc2::msg_send![&cover, setTranslatesAutoresizingMaskIntoConstraints: false];
+            let _: () = objc2::msg_send![wk_webview, addSubview: &*cover];
+
+            let guide: Retained<AnyObject> = objc2::msg_send![wk_webview, safeAreaLayoutGuide];
+            // (판의 앵커, 맞출 앵커) 짝: 위·왼쪽·오른쪽은 웹뷰 끝, 아래는 safe area 위끝
+            let pairs: [(Retained<AnyObject>, Retained<AnyObject>); 4] = [
+                (
+                    objc2::msg_send![&cover, topAnchor],
+                    objc2::msg_send![wk_webview, topAnchor],
+                ),
+                (
+                    objc2::msg_send![&cover, leadingAnchor],
+                    objc2::msg_send![wk_webview, leadingAnchor],
+                ),
+                (
+                    objc2::msg_send![&cover, trailingAnchor],
+                    objc2::msg_send![wk_webview, trailingAnchor],
+                ),
+                (
+                    objc2::msg_send![&cover, bottomAnchor],
+                    objc2::msg_send![&guide, topAnchor],
+                ),
+            ];
+            for (own, other) in &pairs {
+                let constraint: Retained<AnyObject> =
+                    objc2::msg_send![own, constraintEqualToAnchor: &**other];
+                let _: () = objc2::msg_send![&constraint, setActive: true];
+            }
+        }
     }
 
     /// 웹 화면이 시작할 때 부르는 명령: 웹뷰 기본 UA(`navigator.userAgent`)를 받아 끝에 앱 표시를 붙여 웹뷰에 넣는다.

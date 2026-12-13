@@ -16,7 +16,8 @@
 
 * { box-sizing: border-box; }
 
-/* 화면을 끌어 당겼을 때(오버스크롤)나 safe-area 뒤로 보이는 바탕도 앱 배경색으로 */
+/* 화면을 끌어 당겼을 때(오버스크롤) 드러나는 바탕도 앱 배경색으로. iOS 앱은 네이티브에서도 같은 색을 칠한다
+   (lib.rs APP_BACKGROUND_RGB: --bg 를 바꾸면 거기도 맞춘다) */
 html { background: var(--bg); }
 
 body {
@@ -38,7 +39,8 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  /* 위쪽은 상태 표시줄·노치 높이, 옆은 가로 모드 노치만큼 더 띄운다. env() 는 데스크톱에서 0 이라 원래 값(14px 28px)과 같다 */
+  /* env(safe-area-inset-*) 는 viewport-fit=cover 일 때만 값이 있다. 지금은 cover 를 쓰지 않아(#109, index.html)
+     iOS 에서도 0 이고, 상태 표시줄·노치 여백은 WebKit 이 스크롤 뷰 inset 으로 준다. cover 로 돌아가면 다시 쓰인다 */
   padding: calc(14px + env(safe-area-inset-top, 0px)) calc(28px + env(safe-area-inset-right, 0px))
            14px calc(28px + env(safe-area-inset-left, 0px));
   background: var(--bg);
@@ -49,7 +51,7 @@ body {
 .brand-mark { color: var(--accent); flex: none; }
 .tagline { color: var(--muted); font-size: 0.875rem; }
 
-/* 아래쪽은 홈 바 높이만큼 더 비워 마지막 카드·버튼이 가려지지 않게 한다 */
+/* 아래쪽 env() 도 지금은 0(위 .topbar 주석). cover 로 돌아가면 홈 바 높이만큼 더 비워 마지막 카드가 가려지지 않게 한다 */
 main {
   padding: 24px calc(28px + env(safe-area-inset-right, 0px)) calc(48px + env(safe-area-inset-bottom, 0px))
            calc(28px + env(safe-area-inset-left, 0px));
@@ -173,7 +175,8 @@ button.link:hover { color: var(--text); }
   .player { border-radius: 8px; }
 }
 
-/* 화면 위에 잠깐 뜨는 안내(notice.ts). 노치·홈 바에 가리지 않게 safe-area 만큼 띄운다 */
+/* 화면 위에 잠깐 뜨는 안내(notice.ts). 지금은 cover 가 아니라 화면이 이미 홈 바 위에서 끝나 env() 는 0 이다.
+   cover 로 돌아가면 홈 바만큼 더 띄워 가리지 않게 한다 */
 .app-notice {
   position: fixed;
   left: 16px;
