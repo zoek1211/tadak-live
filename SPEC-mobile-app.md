@@ -1,6 +1,6 @@
 # Spec: mobile-app — V1
 
-Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md`(2026-12-11 승인) · 의도: `docs/intent/mobile-release.md` · 바탕: `SPEC-desktop-app.md`(implemented) · 쓰는 API: `SPEC-broadcast-api.md`(implemented)
+Status: implemented(2026-12-13, iOS: 완료 기준 실기기 확인 [#59](https://github.com/zoek1211/tadak-live/issues/59). Android 열은 Android 대상 생성 [#99](https://github.com/zoek1211/tadak-live/issues/99) 뒤로 보류. 완료 기준 10(WebRTC 시청)은 방송 기기와 **같은 Wi-Fi** 에서만 확인했고, 셀룰러(다른 NAT)는 TURN 없음 위험으로 [#113](https://github.com/zoek1211/tadak-live/issues/113)에서 확인) · 승인 2026-12-11 · 모듈 지도: `CAPABILITY-MAP-mobile.md`(2026-12-11 승인) · 의도: `docs/intent/mobile-release.md` · 바탕: `SPEC-desktop-app.md`(implemented) · 쓰는 API: `SPEC-broadcast-api.md`(implemented)
 
 ## Objective
 
@@ -18,7 +18,7 @@ Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md`(2026-1
 3. **모바일 식별자는 `im.zoek.tadak`.** 소유한 도메인 `zoek.im`을 거꾸로 쓴 형태다. 데스크톱 식별자 `live.tadak.desktop`은 바꾸지 않는다(지도 공통 결정 2). **스토어에 한 번 올리면 바꿀 수 없다.** 2026-12-11 확정.
 4. **웹 화면은 같은 창 안에서 이동한다.** 모바일에는 `WebviewWindow`(새 창)가 없다. 그래서 `web.ts`가 플랫폼을 보고, 모바일이면 앱의 메인 웹뷰를 웹 주소로 이동시킨다. 데스크톱은 지금처럼 새 창을 연다. 로그인 쿠키는 메인 웹뷰 하나에 남으니, 한 번 로그인하면 이후 시청·댓글 화면도 로그인된 상태다.
 5. **원격 웹 화면에는 앱 권한이 없다.** 메인 웹뷰가 `https://tadak.zoek.im`으로 이동해도 capabilities에 원격 출처(`remote`)를 넣지 않으므로 그 페이지는 Tauri 명령을 부를 수 없다. 데스크톱의 보안 결정과 같다.
-6. **앱으로 돌아오는 길은 두 가지.** Android는 시스템 뒤로 가기 버튼이 웹뷰 기록을 되돌린다. iOS는 시스템 뒤로 가기가 없으므로, 앱에서 연 웹 화면 위에 서버가 **"앱 목록으로" 막대**를 보여 준다(아래 9번의 앱 표시를 보고). 막대는 앱의 로컬 주소로 돌아간다. **[탐색(#55, 2026-12-12)](https://github.com/zoek1211/tadak-live/issues/55#issuecomment-7649628611)에서 확인:** iOS 시뮬레이터의 `tauri://localhost` 빌드에서 `https://tadak.zoek.im` 페이지에서 `tauri://localhost/`로 바로 이동해 앱 첫 화면이 다시 그려진다. `location.href` 대입과, 서버 막대와 같은 **`<a href="tauri://localhost/">` 링크 클릭**(스크립트의 `click()`) 둘 다 확인했다. `history.back()`은 필요 없다. 사람이 손가락으로 누르는 경우는 #55 ⑤(iPhone 실기기 WebRTC 확인)에서 함께 본다.
+6. **앱으로 돌아오는 길은 두 가지.** Android는 시스템 뒤로 가기 버튼이 웹뷰 기록을 되돌린다. iOS는 시스템 뒤로 가기가 없으므로, 앱에서 연 웹 화면 위에 서버가 **"앱 목록으로" 막대**를 보여 준다(아래 9번의 앱 표시를 보고). 막대는 앱의 로컬 주소로 돌아간다. **[탐색(#55, 2026-12-12)](https://github.com/zoek1211/tadak-live/issues/55#issuecomment-7649628611)에서 확인:** iOS 시뮬레이터의 `tauri://localhost` 빌드에서 `https://tadak.zoek.im` 페이지에서 `tauri://localhost/`로 바로 이동해 앱 첫 화면이 다시 그려진다. `location.href` 대입과, 서버 막대와 같은 **`<a href="tauri://localhost/">` 링크 클릭**(스크립트의 `click()`) 둘 다 확인했다. `history.back()`은 필요 없다. 사람이 손가락으로 누르는 경우는 2026-12-13 iPhone 실기기에서 서버 막대로 확인했다(#58).
    **막다른 화면을 만들지 않는다.** 막대는 서버 템플릿이 그리므로, 우리 템플릿이 아닌 화면에서는 돌아갈 길이 없어진다. 그래서 책임을 이렇게 나눈다.
    - **서버:** 404·500 오류 화면도 같은 레이아웃의 `error.html` 템플릿으로 그려 막대를 보여 준다. 지금은 `templates/error*`·`server.error` 설정이 없어 Spring 기본 오류 페이지라 막대가 없다(2026-12-11 확인).
    - **앱:** 메인 웹뷰가 허용 출처가 아닌 주소로 이동하려 하면 막는다(Rust 쪽 탐색 가로채기). **사용자가 누른** 앱 밖 링크(다른 출처 `http(s)` 링크, `mailto:`)만 기본 브라우저(메일 앱)로 연다: 앱 초기화 스크립트가 클릭을 `tadak-external:` 이동으로 감싸고(아래 `target="_blank"` 항목), 감싸지 않은 다른 출처 이동(iframe·스크립트·리다이렉트)은 막기만 한다. iOS는 iframe 이동도 같은 가로채기를 거쳐 사용자 클릭과 구분할 수 없으므로, 그대로 브라우저로 넘기면 페이지를 여는 것만으로 누르지 않은 Safari가 뜬다(#111 리뷰). **허용 출처:** 서버 주소(`VITE_TADAK_API_BASE`의 출처, 기본 `https://tadak.zoek.im`)와 **앱 로컬 출처**(iOS `tauri://localhost`, Android `http://tauri.localhost`, 개발 중 `http://localhost:1420`). `http://localhost:1420`은 **디버그 빌드에서만** 허용하고 릴리스 빌드에는 넣지 않는다(Rust `cfg(debug_assertions)`). 앱 로컬 출처가 빠지면 "앱 목록으로" 막대가 막힌다. 기본 브라우저로 넘기는 주소는 **`http`·`https`와 `mailto:`만** 허용하고(`mailto:`는 약관·지원 화면의 연락 이메일), 그 밖의 스킴(`file:`·`tel:`·`intent:` 등)은 열지 않고 버린다.
@@ -155,11 +155,11 @@ export async function openInApp(url: string, title: string, api: WindowApi = tau
 
 | 위험 | 영향 | 대응 |
 |---|---|---|
-| iOS에서 원격 페이지 → 앱 로컬 주소(`tauri://localhost`)로 돌아가는 이동이 막힘 | 상 | **시뮬레이터에서 해소(#55):** `location.href`와 `<a href>` 링크 클릭 둘 다 직접 돌아온다. 실기기에서 손가락으로 누르는 확인은 ⑤와 함께. 막히면 대안 순서: ① 막대가 `history.back()`으로 앱 첫 화면까지 되돌림 ② 앱 화면 위에 남는 네이티브 닫기 버튼(Rust/Swift 쪽 작업이라 일정 영향) ③ 웹 화면을 전부 "브라우저로 열기"로 돌림(Apple 4.2 위험 증가) |
-| 모바일 웹뷰에서 라이브 WebRTC 수신이 안 됨 | 중 | iOS WKWebView는 14.3부터 WebRTC 지원(iPhone 실기기로 확인). Android는 실기기가 없어 에뮬레이터로만 확인. 안 되면 "브라우저로 열기"로 시청 |
+| iOS에서 원격 페이지 → 앱 로컬 주소(`tauri://localhost`)로 돌아가는 이동이 막힘 | 상 | **해소:** 시뮬레이터에서 `location.href`와 `<a href>` 링크 클릭 둘 다 직접 돌아왔고(#55), **결과(#58):** 2026-12-13 iPhone 실기기에서 서버 막대를 손가락으로 눌러 앱 목록으로 돌아왔다. 아래 대안은 쓰지 않았다. 막혔다면 쓸 대안 순서: ① 막대가 `history.back()`으로 앱 첫 화면까지 되돌림 ② 앱 화면 위에 남는 네이티브 닫기 버튼(Rust/Swift 쪽 작업이라 일정 영향) ③ 웹 화면을 전부 "브라우저로 열기"로 돌림(Apple 4.2 위험 증가) |
+| 모바일 웹뷰에서 라이브 WebRTC 수신이 안 됨 | 중 | iOS WKWebView는 14.3부터 WebRTC 지원(iPhone 실기기로 확인). Android는 실기기가 없어 에뮬레이터로만 확인. 안 되면 "브라우저로 열기"로 시청. **확인(#55):** iPhone 앱 안에서 영상이 나온다(방송 기기와 같은 Wi-Fi). 서버에 TURN 이 없어 셀룰러처럼 다른 NAT 에서는 실패할 수 있다 → [#113](https://github.com/zoek1211/tadak-live/issues/113) |
 | Android 모바일 빌드 환경 구축(SDK·NDK·JDK 버전)에 시간 소요 | 중 | 첫 날 `android init`·`android dev`까지 확인. 막히면 iOS를 먼저 진행 |
 | `userAgent` 설정이 기본 UA를 통째로 바꾸거나 모바일에서 적용되지 않음 | 중 | **iOS 해소(#55):** 통째로 바꾸는 것을 확인했고, 기본 UA + 앱 표시를 `setCustomUserAgent:`로 넣는다(가정 9). Android는 #99 뒤. 대안: 앱이 웹 주소에 `?app=ios` 쿼리를 붙이고 서버가 쿠키에 기억 |
-| iOS에서 우리 템플릿이 아닌 화면(오류·외부 사이트·오프라인)에 갇힘 | 상 | 가정 6의 책임 분담(서버 `error.html`, 앱 탐색 가로채기·이동 전 연결 확인·새 창 요청 우회). **확인(#55):** 404는 Spring 기본 Whitelabel 화면(막대 없음)이다. 이 화면에서도 Rust `eval`로 넣은 이동(`tauri://localhost/`)으로 앱 화면에 돌아왔다. **검토 중인 대안(Open Question 4):** 그래도 막다른 화면이 남으면, 네이티브 닫기 버튼 대신 앱이 페이지 로드 때 Rust `eval`로 막대를 직접 넣는 방법이 될 수 있다. 스크립트를 넣는 쪽은 앱(Rust)이고 페이지는 여전히 Tauri 명령을 부를 수 없으므로 가정 5의 보안 경계는 그대로다. 채택하면 넣는 스크립트는 **고정 문자열**로 두고 페이지의 값(주소·제목 등)을 섞지 않는다. 채택하면 가정 6의 대안 순서도 고친다 |
+| iOS에서 우리 템플릿이 아닌 화면(오류·외부 사이트·오프라인)에 갇힘 | 상 | 가정 6의 책임 분담(서버 `error.html`, 앱 탐색 가로채기·이동 전 연결 확인·새 창 요청 우회). **확인(#55, #58 이전):** 404는 Spring 기본 Whitelabel 화면(막대 없음)이었다. 이 화면에서도 Rust `eval`로 넣은 이동(`tauri://localhost/`)으로 앱 화면에 돌아왔다. **결과(#58·#59):** `error.html` 뒤 iPhone 에서 남는 막다른 화면이 없어 아래 대안은 쓰지 않았다(Open Question 4 닫음). **보류한 대안:** 그래도 막다른 화면이 남으면, 네이티브 닫기 버튼 대신 앱이 페이지 로드 때 Rust `eval`로 막대를 직접 넣는 방법이 될 수 있다. 스크립트를 넣는 쪽은 앱(Rust)이고 페이지는 여전히 Tauri 명령을 부를 수 없으므로 가정 5의 보안 경계는 그대로다. 채택하면 넣는 스크립트는 **고정 문자열**로 두고 페이지의 값(주소·제목 등)을 섞지 않는다. 채택하면 가정 6의 대안 순서도 고친다 |
 | `target="_blank"` 링크가 iOS 앱에서 아무 반응 없음 | 중 | `on_new_window`는 모바일 미지원(#56에서 확인). 초기화 스크립트가 `tadak-external:` 이동으로 바꿔 브라우저로 연다(가정 6). 스크립트가 못 잡는 새 창 요청(예: 폼의 `target="_blank"`)은 여전히 반응이 없다. 데스크톱 앱의 웹 창에서도 같은 일이 생기는지는 따로 확인 |
 | **App Store 4.2(최소 기능) 반려.** 로그인·댓글·라이브 시청이 모두 웹 화면이고 네이티브 화면은 목록·플레이어뿐이라 웹사이트를 감싼 앱으로 보일 수 있음 | 상 | 결정 6 참고. 12월 목표는 TestFlight 공개 베타로 채우고, 반려되면 1월에 네이티브 화면을 보강해 다시 제출 |
 | 데스크톱 CSS 변경이 데스크톱 화면을 깨뜨림 | 낮 | 미디어 쿼리는 좁은 화면에만 적용, 데스크톱 수동 확인 |
@@ -169,7 +169,7 @@ export async function openInApp(url: string, title: string, api: WindowApi = tau
 1. **모바일 식별자 `im.zoek.tadak`** — 한 번 정하면 못 바꾼다.
 2. **`tauri-plugin-os` 추가** — 플랫폼 판단용.
 3. **백엔드 템플릿 변경 포함** — 앱 표시(User-Agent)를 보고 후원 영역 숨김, iOS "앱 목록으로" 막대. 보안 판단에는 쓰지 않는다.
-4. **웹 화면은 같은 창 이동** — 2026-12-12 탐색(#55, 시뮬레이터)에서 원격 페이지 → 앱 화면 직접 이동이 확인돼 유지한다. 실기기 확인은 #55 ⑤.
+4. **웹 화면은 같은 창 이동** — 2026-12-12 탐색(#55, 시뮬레이터)에서 원격 페이지 → 앱 화면 직접 이동이 확인돼 유지한다. 실기기에서도 확인했다(#55 ⑤ 같은 창 시청, #58 막대로 복귀).
 5. **돌아가기 책임 분담(2026-12-11)** — 서버는 모든 HTML 화면(오류 포함)에 막대, 앱은 다른 도메인 차단과 이동 전 연결 확인. 가정 6.
 6. **4.2 반려 대응(2026-12-11)** — 반려되어도 12월 목표는 TestFlight 공개 베타로 충족한다(의도 문서 성공 기준). 정식 심사 재제출 전 1순위 보강은 시청 화면의 **댓글 읽기를 앱 화면으로** 그리는 것이다. 이미 있는 JSON API(`GET /broadcasts/{id}/comments`, `GET /live/{id}/comments`)를 쓴다. 다만 이 두 경로는 `/api/**` 밖이라 `SecurityConfig.apiCors()`의 CORS 허용을 받지 못해 앱 출처(`tauri://localhost`, `http://tauri.localhost`)의 요청이 막힌다. 그래서 **서버 작업이 필요하다:** 두 GET 경로를 CORS 허용에 더하거나 `/api/**` 아래로 옮긴다. `apiCors`는 `allowCredentials=false`라 앱 출처 요청에는 로그인 쿠키가 실리지 않으므로, 응답의 `mine`(내가 쓴 댓글인지)은 앱에서 항상 `false`다. 댓글 읽기 화면은 `mine`에 기대지 않게 만든다(수정·삭제 버튼은 웹 화면에서). 댓글 쓰기와 로그인은 로그인 API가 필요해 별도 스펙으로 한다. 심사 메모에는 네이티브 화면(목록·플레이어)과 웹 화면을 쓰는 이유를 적는다.
 7. **모바일 앱에서는 후원을 뺀다(2026-12-11).** 앱 표시가 있으면 시청 화면의 후원 프래그먼트(`fragments/donations`)를 그리지 않는 것으로 끝낸다. 서버가 `POST /donations`를 앱 표시로 거절하는 코드는 **만들지 않는다.** 근거는 후원 관련 경로를 하나씩 확인한 결과다(2026-12-11).
@@ -185,7 +185,7 @@ export async function openInApp(url: string, title: string, api: WindowApi = tau
 
 ## Open Questions
 
-1. ~~iOS에서 원격 페이지 → 앱으로 돌아오는 방법~~ → 2026-12-12 탐색(#55) 답: **`tauri://localhost/`로 직접 이동하면 된다**(시뮬레이터). 실기기 확인은 ⑤와 함께.
+1. ~~iOS에서 원격 페이지 → 앱으로 돌아오는 방법~~ → 2026-12-12 탐색(#55) 답: **`tauri://localhost/`로 직접 이동하면 된다**(시뮬레이터). 2026-12-13 iPhone 실기기에서 서버 막대를 손가락으로 눌러 확인(#58).
 2. ~~테스트용 실기기~~ → 2026-12-11 답: **iPhone만 있음.** iOS는 실기기로, Android는 에뮬레이터로만 확인한다.
 3. ~~앱 표시일 때 후원 시작 요청도 서버가 거절할지~~ → 2026-12-11 결정 7로 닫음: **거절하지 않는다.**
-4. 서버 막대가 없는 막다른 화면이 구현 뒤에도 남으면, 앱이 Rust `eval`로 막대를 직접 넣을지(Risks "갇힘" 행). 서버 `error.html`을 만든 뒤 남는 화면이 있는지 보고 정한다.
+4. ~~서버 막대가 없는 막다른 화면이 구현 뒤에도 남으면, 앱이 Rust `eval`로 막대를 직접 넣을지~~ → 2026-12-13 닫음: **넣지 않는다.** `error.html`(#58)이 404·403·500 을 같은 레이아웃으로 그리고, 컨트롤러가 낸 404·403(삭제된 방송·남의 방송)도 `sendError` 로 여기에 온다(#114). 서버에 닿지 않으면 앱이 이동 전에 막고 안내한다(#56). 다른 도메인은 브라우저로 넘긴다. iPhone 실기기에서 남는 막다른 화면을 찾지 못했다(#59).
