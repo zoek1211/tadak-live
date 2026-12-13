@@ -11,6 +11,12 @@ use objc2::{ClassType, define_class, msg_send, sel};
 /// `UIControlEventValueChanged`(1 << 12). 당김이 끝나 새로 고침이 시작될 때 컨트롤이 보내는 이벤트다.
 const UI_CONTROL_EVENT_VALUE_CHANGED: usize = 1 << 12;
 
+/// 새로 고침 표시를 닫기까지 기다리는 시간(초). 한 바퀴 보였다가 자연스럽게 닫힐 만큼만 둔다.
+const END_REFRESHING_DELAY_SECONDS: f64 = 0.4;
+
+/// 컨트롤에서 위로 올라가며 찾을 최대 깊이. 지금은 두 단계(스크롤 뷰 → WKWebView)지만 내부 계층은 공개 계약이 아니라 여유를 둔다.
+const MAX_SUPERVIEW_DEPTH: usize = 8;
+
 define_class!(
     /// `UIRefreshControl` 의 동작(target-action)을 받는 작은 Objective-C 클래스. UIKit 은 블록(클로저)이 아니라
     /// "객체 + 셀렉터"로 알려 주므로 셀렉터 `refresh:` 를 가진 객체가 필요하다. 상태(ivar)는 두지 않는다:
@@ -20,29 +26,56 @@ define_class!(
     struct RefreshTarget;
 
     impl RefreshTarget {
-        /// 당김이 끝나면 불린다(메인 스레드). 웹뷰를 다시 불러오고 돌던 표시를 멈춘다.
+        /// 당김이 끝나면 불린다(메인 스레드). 웹뷰를 다시 불러오고, 돌던 표시를 조금 뒤에 닫는다.
         #[unsafe(method(refresh:))]
         fn refresh(&self, sender: &AnyObject) {
-            // SAFETY: sender 는 우리가 붙인 UIRefreshControl 이다. superview·reload·endRefreshing 은 UIKit·WebKit 공개 API 이고
-            // UIKit 이 메인 스레드에서 이 메서드를 부른다.
+            // SAFETY: sender 는 우리가 붙인 UIRefreshControl 이다. superview·isKindOfClass·reload·performSelector 는
+            // UIKit·WebKit·NSObject 공개 API 이고, UIKit 이 메인 스레드에서 이 메서드를 부른다.
             unsafe {
-                // 컨트롤의 부모는 WKWebView 의 스크롤 뷰, 그 부모가 WKWebView 다
-                let scroll: Option<Retained<AnyObject>> = msg_send![sender, superview];
-                let web: Option<Retained<AnyObject>> = scroll.and_then(|s| msg_send![&s, superview]);
-                if let Some(web) = web {
-                    let responds: bool = msg_send![&web, respondsToSelector: sel!(reload)];
-                    if responds {
-                        // reload 는 WKNavigation 을 돌려주지만 쓰지 않는다
-                        let _: Option<Retained<AnyObject>> = msg_send![&web, reload];
-                    }
+                let web = find_web_view(sender);
+                if let Some(web) = &web {
+                    // reload 는 WKNavigation 을 돌려주지만 쓰지 않는다
+                    let _: Option<Retained<AnyObject>> = msg_send![web, reload];
                 }
-                // 페이지 로딩 끝을 기다리지 않고 바로 멈춘다: 다시 그려지는 화면이 곧 진행 표시다.
-                // 로딩 끝(navigation delegate)은 Tauri(wry)가 쥐고 있어 여기서 받을 수 없다
-                let _: () = msg_send![sender, endRefreshing];
+                // 뷰 계층이 바뀌어 못 찾으면 표시만 돌다 닫히는 조용한 고장이 되므로, 개발 빌드에서는 원인을 남긴다
+                #[cfg(debug_assertions)]
+                if web.is_none() {
+                    eprintln!("[ios_refresh] 당긴 컨트롤 위에서 WKWebView 를 찾지 못해 새로 고침하지 않았습니다");
+                }
+                // 표시를 같은 이벤트 처리 안에서 바로 닫으면 당기던 애니메이션과 겹쳐 툭 끊기거나 화면이 튈 수 있어
+                // 다음 런루프 뒤로 미룬다. 로딩 끝(navigation delegate)은 Tauri(wry)가 쥐고 있어 그때까지 기다릴 수는 없다
+                let _: () = msg_send![
+                    sender,
+                    performSelector: sel!(endRefreshing),
+                    withObject: None::<&AnyObject>,
+                    afterDelay: END_REFRESHING_DELAY_SECONDS
+                ];
             }
         }
     }
 );
+
+/// 당긴 컨트롤이 붙은 WKWebView 를 부모 뷰를 따라 올라가며 찾는다. "두 단계 위"를 가정하지 않고 클래스로 확인해,
+/// iOS 가 스크롤 뷰 안 계층을 바꿔도 버틴다(WKWebView 의 내부 뷰 계층은 Apple 이 약속한 계약이 아니다).
+///
+/// # Safety
+/// `view` 는 살아 있는 UIView 여야 하고, 메인 스레드에서 불러야 한다.
+unsafe fn find_web_view(view: &AnyObject) -> Option<Retained<AnyObject>> {
+    let web_view_class = AnyClass::get(c"WKWebView")?;
+    // SAFETY: superview·isKindOfClass: 는 UIView·NSObject 공개 API 다
+    unsafe {
+        let mut current: Option<Retained<AnyObject>> = msg_send![view, superview];
+        for _ in 0..MAX_SUPERVIEW_DEPTH {
+            let candidate = current?;
+            let is_web_view: bool = msg_send![&candidate, isKindOfClass: web_view_class];
+            if is_web_view {
+                return Some(candidate);
+            }
+            current = msg_send![&candidate, superview];
+        }
+    }
+    None
+}
 
 /// 메인 웹뷰에 당겨서 새로 고침을 켠다. `window.with_webview` 안(메인 스레드)에서 WKWebView 포인터로 부른다.
 ///
