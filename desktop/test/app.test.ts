@@ -32,9 +32,9 @@ describe("머리글 로고(index.html)", () => {
 describe("앱 화면 기록", () => {
   const recordedCard = () => document.querySelector<HTMLButtonElement>("[data-recorded-id]");
   const button = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text)!;
-  /** 브라우저의 history.back 은 비동기라 popstate 를 기다린다. main.ts 의 처리기가 먼저 등록돼 있어 그 뒤에 풀린다. */
   /** 화면 위 안내(notice.ts)의 문구. 없으면 null. */
   const notice = () => document.querySelector("[data-app-notice]")?.textContent ?? null;
+  /** 브라우저의 history.back 은 비동기라 popstate 를 기다린다. main.ts 의 처리기가 먼저 등록돼 있어 그 뒤에 풀린다. */
   const nextPopState = () => new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
   /** start() 가 돌려준 정리 함수. 테스트마다 처리기·타이머를 떼어 다음 테스트에 남지 않게 한다. */
   let stop: () => void = () => {};
