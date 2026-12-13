@@ -144,7 +144,7 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
  데스크톱 앱 ── /api/broadcasts·영상 ──▶ 같은 주소          /download 의 받기 버튼 ──▶ GitHub Release 파일
 ```
 
-설계와 완료 기준: [CAPABILITY-MAP.md](CAPABILITY-MAP.md)(모듈 지도) · [SPEC-vm-host.md](SPEC-vm-host.md) · [SPEC-backend-deploy.md](SPEC-backend-deploy.md) · [SPEC-broadcast-api.md](SPEC-broadcast-api.md) · [SPEC-desktop-app.md](SPEC-desktop-app.md) · [SPEC-download-page.md](SPEC-download-page.md) · [SPEC-mobile-app.md](SPEC-mobile-app.md) · [CAPABILITY-MAP-mobile.md](CAPABILITY-MAP-mobile.md). 작업 기록은 GitHub 이슈(#1~#46)에 있습니다.
+설계와 완료 기준: [CAPABILITY-MAP.md](CAPABILITY-MAP.md)(모듈 지도) · [SPEC-vm-host.md](SPEC-vm-host.md) · [SPEC-backend-deploy.md](SPEC-backend-deploy.md) · [SPEC-broadcast-api.md](SPEC-broadcast-api.md) · [SPEC-desktop-app.md](SPEC-desktop-app.md) · [SPEC-download-page.md](SPEC-download-page.md) · [SPEC-mobile-app.md](SPEC-mobile-app.md) · [CAPABILITY-MAP-mobile.md](CAPABILITY-MAP-mobile.md). 작업 기록은 GitHub 이슈에 있습니다.
 
 ### 서버 배포 설정
 
@@ -469,8 +469,8 @@ pnpm tauri build --target universal-apple-darwin --bundles dmg   # macOS 설치 
 데스크톱 앱과 다른 점:
 
 - 웹 화면(라이브 시청·로그인·회원가입)을 새 창이 아니라 **같은 화면에서 이동**해 엽니다. 다른 사이트 링크와 메일 주소는 Safari(메일 앱)로 넘깁니다.
-- 목록으로 돌아가는 길: iOS는 웹 화면 맨 위의 **"앱 목록으로"** 막대와 왼쪽 가장자리 스와이프, Android는 시스템 뒤로 가기 버튼입니다.
-- 앱은 User-Agent 끝에 앱 표시(`TadakLiveApp (ios)`)를 붙이고, 서버는 이것을 보고 앱 안에서는 **장작 넣기(후원)와 머리글의 "앱 받기"를 숨깁니다.** 후원은 웹 브라우저에서 그대로 쓸 수 있습니다. 앱 표시는 화면 표시에만 쓰고 권한 판단에는 쓰지 않습니다.
+- 목록으로 돌아가는 길: iOS는 웹 화면 맨 위의 **"앱 목록으로"** 막대와 왼쪽 가장자리 스와이프입니다. Android는 시스템 뒤로 가기 버튼으로 돌아가도록 설계했고, Android 대상을 만든 뒤 확인합니다([#99](https://github.com/zoek1211/tadak-live/issues/99)).
+- **현재 iOS 앱만** User-Agent 끝에 앱 표시(`TadakLiveApp (ios)`)를 붙이고, 서버는 이것을 보고 앱 안에서는 **장작 넣기(후원)와 머리글의 "앱 받기"를 숨깁니다.** Android 앱은 아직 표시를 붙이지 않아 후원이 보입니다([#99](https://github.com/zoek1211/tadak-live/issues/99)에서 붙일 예정). 후원은 웹 브라우저에서 그대로 쓸 수 있습니다. 앱 표시는 화면 표시에만 쓰고 권한 판단에는 쓰지 않습니다.
 
 **iOS 개발 실행**(필요한 것: macOS, Xcode와 iOS 플랫폼, CocoaPods, 위 데스크톱 준비물):
 
@@ -482,6 +482,7 @@ pnpm tauri ios dev "<시뮬레이터 이름>"        # 시뮬레이터: 먼저 �
 APPLE_DEVELOPMENT_TEAM=<팀 ID> pnpm tauri ios run "<iPhone 이름>"   # USB로 연결한 iPhone에 설치(무료 개인 팀도 됨)
 ```
 
+- 무료 개인 팀으로 서명한 앱은 **7일 뒤** 프로비저닝 프로파일이 만료되어 iPhone에서 열리지 않습니다. 앱이 깨진 것이 아니니 같은 `ios run`으로 다시 설치하세요.
 - iPhone 설치는 **터미널에서** 하세요. Xcode의 ▶︎(Run)는 빌드 스크립트에 쓰는 PATH에 Homebrew·`~/.cargo/bin`이 빠져 `pnpm: command not found`로 실패합니다.
 - 앱 화면은 지금 체크아웃한 `desktop/src`를 빌드해 넣습니다. 최신 화면을 보려면 최신 `main`에서 빌드하세요.
 - 앱 안 웹 화면을 살펴보려면 iPhone 설정 → 앱 → Safari → 고급 → **웹 속성**을 켜고, Mac Safari의 개발자용 메뉴에서 기기와 페이지를 고릅니다(디버그 빌드만 보입니다).
