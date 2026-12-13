@@ -1,6 +1,6 @@
 # Spec: mobile-app — V1
 
-Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md`(2026-12-11 승인) · 의도: `docs/intent/mobile-release.md` · 바탕: `SPEC-desktop-app.md`(implemented) · 쓰는 API: `SPEC-broadcast-api.md`(implemented)
+Status: implemented(2026-12-13, iOS: 완료 기준 실기기 확인 [#59](https://github.com/zoek1211/tadak-live/issues/59). Android 열은 Android 대상 생성 [#99](https://github.com/zoek1211/tadak-live/issues/99) 뒤로 보류) · 승인 2026-12-11 · 모듈 지도: `CAPABILITY-MAP-mobile.md`(2026-12-11 승인) · 의도: `docs/intent/mobile-release.md` · 바탕: `SPEC-desktop-app.md`(implemented) · 쓰는 API: `SPEC-broadcast-api.md`(implemented)
 
 ## Objective
 
@@ -156,10 +156,10 @@ export async function openInApp(url: string, title: string, api: WindowApi = tau
 | 위험 | 영향 | 대응 |
 |---|---|---|
 | iOS에서 원격 페이지 → 앱 로컬 주소(`tauri://localhost`)로 돌아가는 이동이 막힘 | 상 | **시뮬레이터에서 해소(#55):** `location.href`와 `<a href>` 링크 클릭 둘 다 직접 돌아온다. 실기기에서 손가락으로 누르는 확인은 ⑤와 함께. 막히면 대안 순서: ① 막대가 `history.back()`으로 앱 첫 화면까지 되돌림 ② 앱 화면 위에 남는 네이티브 닫기 버튼(Rust/Swift 쪽 작업이라 일정 영향) ③ 웹 화면을 전부 "브라우저로 열기"로 돌림(Apple 4.2 위험 증가) |
-| 모바일 웹뷰에서 라이브 WebRTC 수신이 안 됨 | 중 | iOS WKWebView는 14.3부터 WebRTC 지원(iPhone 실기기로 확인). Android는 실기기가 없어 에뮬레이터로만 확인. 안 되면 "브라우저로 열기"로 시청 |
+| 모바일 웹뷰에서 라이브 WebRTC 수신이 안 됨 | 중 | iOS WKWebView는 14.3부터 WebRTC 지원(iPhone 실기기로 확인). Android는 실기기가 없어 에뮬레이터로만 확인. 안 되면 "브라우저로 열기"로 시청. **확인(#55):** iPhone 앱 안에서 영상이 나온다(방송 기기와 같은 Wi-Fi). 서버에 TURN 이 없어 셀룰러처럼 다른 NAT 에서는 실패할 수 있다 → [#113](https://github.com/zoek1211/tadak-live/issues/113) |
 | Android 모바일 빌드 환경 구축(SDK·NDK·JDK 버전)에 시간 소요 | 중 | 첫 날 `android init`·`android dev`까지 확인. 막히면 iOS를 먼저 진행 |
 | `userAgent` 설정이 기본 UA를 통째로 바꾸거나 모바일에서 적용되지 않음 | 중 | **iOS 해소(#55):** 통째로 바꾸는 것을 확인했고, 기본 UA + 앱 표시를 `setCustomUserAgent:`로 넣는다(가정 9). Android는 #99 뒤. 대안: 앱이 웹 주소에 `?app=ios` 쿼리를 붙이고 서버가 쿠키에 기억 |
-| iOS에서 우리 템플릿이 아닌 화면(오류·외부 사이트·오프라인)에 갇힘 | 상 | 가정 6의 책임 분담(서버 `error.html`, 앱 탐색 가로채기·이동 전 연결 확인·새 창 요청 우회). **확인(#55):** 404는 Spring 기본 Whitelabel 화면(막대 없음)이다. 이 화면에서도 Rust `eval`로 넣은 이동(`tauri://localhost/`)으로 앱 화면에 돌아왔다. **검토 중인 대안(Open Question 4):** 그래도 막다른 화면이 남으면, 네이티브 닫기 버튼 대신 앱이 페이지 로드 때 Rust `eval`로 막대를 직접 넣는 방법이 될 수 있다. 스크립트를 넣는 쪽은 앱(Rust)이고 페이지는 여전히 Tauri 명령을 부를 수 없으므로 가정 5의 보안 경계는 그대로다. 채택하면 넣는 스크립트는 **고정 문자열**로 두고 페이지의 값(주소·제목 등)을 섞지 않는다. 채택하면 가정 6의 대안 순서도 고친다 |
+| iOS에서 우리 템플릿이 아닌 화면(오류·외부 사이트·오프라인)에 갇힘 | 상 | 가정 6의 책임 분담(서버 `error.html`, 앱 탐색 가로채기·이동 전 연결 확인·새 창 요청 우회). **확인(#55):** 404는 Spring 기본 Whitelabel 화면(막대 없음)이다. 이 화면에서도 Rust `eval`로 넣은 이동(`tauri://localhost/`)으로 앱 화면에 돌아왔다. **결과(#58·#59):** `error.html` 뒤 iPhone 에서 남는 막다른 화면이 없어 아래 대안은 쓰지 않았다(Open Question 4 닫음). **보류한 대안:** 그래도 막다른 화면이 남으면, 네이티브 닫기 버튼 대신 앱이 페이지 로드 때 Rust `eval`로 막대를 직접 넣는 방법이 될 수 있다. 스크립트를 넣는 쪽은 앱(Rust)이고 페이지는 여전히 Tauri 명령을 부를 수 없으므로 가정 5의 보안 경계는 그대로다. 채택하면 넣는 스크립트는 **고정 문자열**로 두고 페이지의 값(주소·제목 등)을 섞지 않는다. 채택하면 가정 6의 대안 순서도 고친다 |
 | `target="_blank"` 링크가 iOS 앱에서 아무 반응 없음 | 중 | `on_new_window`는 모바일 미지원(#56에서 확인). 초기화 스크립트가 `tadak-external:` 이동으로 바꿔 브라우저로 연다(가정 6). 스크립트가 못 잡는 새 창 요청(예: 폼의 `target="_blank"`)은 여전히 반응이 없다. 데스크톱 앱의 웹 창에서도 같은 일이 생기는지는 따로 확인 |
 | **App Store 4.2(최소 기능) 반려.** 로그인·댓글·라이브 시청이 모두 웹 화면이고 네이티브 화면은 목록·플레이어뿐이라 웹사이트를 감싼 앱으로 보일 수 있음 | 상 | 결정 6 참고. 12월 목표는 TestFlight 공개 베타로 채우고, 반려되면 1월에 네이티브 화면을 보강해 다시 제출 |
 | 데스크톱 CSS 변경이 데스크톱 화면을 깨뜨림 | 낮 | 미디어 쿼리는 좁은 화면에만 적용, 데스크톱 수동 확인 |
@@ -185,7 +185,7 @@ export async function openInApp(url: string, title: string, api: WindowApi = tau
 
 ## Open Questions
 
-1. ~~iOS에서 원격 페이지 → 앱으로 돌아오는 방법~~ → 2026-12-12 탐색(#55) 답: **`tauri://localhost/`로 직접 이동하면 된다**(시뮬레이터). 실기기 확인은 ⑤와 함께.
+1. ~~iOS에서 원격 페이지 → 앱으로 돌아오는 방법~~ → 2026-12-12 탐색(#55) 답: **`tauri://localhost/`로 직접 이동하면 된다**(시뮬레이터). 2026-12-13 iPhone 실기기에서 서버 막대를 손가락으로 눌러 확인(#58).
 2. ~~테스트용 실기기~~ → 2026-12-11 답: **iPhone만 있음.** iOS는 실기기로, Android는 에뮬레이터로만 확인한다.
 3. ~~앱 표시일 때 후원 시작 요청도 서버가 거절할지~~ → 2026-12-11 결정 7로 닫음: **거절하지 않는다.**
-4. 서버 막대가 없는 막다른 화면이 구현 뒤에도 남으면, 앱이 Rust `eval`로 막대를 직접 넣을지(Risks "갇힘" 행). 서버 `error.html`을 만든 뒤 남는 화면이 있는지 보고 정한다.
+4. ~~서버 막대가 없는 막다른 화면이 구현 뒤에도 남으면, 앱이 Rust `eval`로 막대를 직접 넣을지~~ → 2026-12-13 닫음: **넣지 않는다.** `error.html`(#58)이 404·403·500 을 같은 레이아웃으로 그리고, 컨트롤러가 낸 404·403(삭제된 방송·남의 방송)도 `sendError` 로 여기에 온다. 서버에 닿지 않으면 앱이 이동 전에 막고 안내한다(#56). 다른 도메인은 브라우저로 넘긴다. iPhone 실기기에서 남는 막다른 화면을 찾지 못했다(#59).
