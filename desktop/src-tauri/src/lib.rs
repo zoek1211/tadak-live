@@ -1,6 +1,8 @@
 //! 타닥 라이브 앱(데스크톱·모바일). 화면 로직은 프런트엔드(TypeScript)에 있고, 여기서는 플러그인을 붙이고
-//! 모바일 메인 창을 만든다(이동 규칙, 새 창 요청 우회, iOS 스와이프 뒤로 가기, 앱 표시 User-Agent).
+//! 모바일 메인 창을 만든다(이동 규칙, 새 창 요청 우회, iOS 스와이프 뒤로 가기·당겨서 새로 고침, 앱 표시 User-Agent).
 //! 스펙: SPEC-mobile-app.md 가정 6·9.
+#[cfg(target_os = "ios")]
+mod ios_refresh;
 mod nav_policy;
 mod user_agent;
 
@@ -84,21 +86,24 @@ mod mobile {
             })
             .build()?;
         #[cfg(target_os = "ios")]
-        enable_swipe_back(&window)?;
+        configure_ios_webview(&window)?;
         #[cfg(not(target_os = "ios"))]
         let _ = window; // Android 는 시스템 뒤로 가기가 웹뷰 기록을 되돌린다
         Ok(())
     }
 
-    /// iOS 화면 가장자리 스와이프로 웹뷰 기록을 되돌린다. WKWebView 기본값은 꺼짐이고 Tauri 설정에 이 옵션이 없어 직접 켠다.
+    /// iOS 메인 웹뷰의 제스처를 켠다. Tauri 설정에 두 옵션 모두 없어 WKWebView 에 직접 설정한다.
+    /// - 화면 가장자리 스와이프로 웹뷰 기록 되돌리기(WKWebView 기본값은 꺼짐)
+    /// - 맨 위에서 당겨서 새로 고침(#109, ios_refresh.rs)
     #[cfg(target_os = "ios")]
-    fn enable_swipe_back(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    fn configure_ios_webview(window: &tauri::WebviewWindow) -> tauri::Result<()> {
         window.with_webview(|webview| {
             // inner() 는 WKWebView 객체 포인터다. setAllowsBackForwardNavigationGestures: 는 공개 API(iOS 8+)
             let wk_webview = webview.inner() as *mut objc2::runtime::AnyObject;
             unsafe {
                 let _: () =
                     objc2::msg_send![wk_webview, setAllowsBackForwardNavigationGestures: true];
+                crate::ios_refresh::enable(wk_webview);
             }
         })
     }
