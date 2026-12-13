@@ -17,7 +17,8 @@ const REFRESH_MS = 30_000;
 let state: ListState = { kind: "loading" };
 /** 화면 기록. 지금 보는 녹화방송은 history 에 있다(없으면 목록 화면). start() 에서 만든다: 테스트가 이 파일을 import 할 때 window.history 에 손대지 않게. */
 let nav: Nav;
-let loading = false;
+/** 지금 진행 중인 목록 받기. 겹쳐 부르면(자동 새로 고침 중에 로고를 누르는 등) 요청을 또 보내지 않고 같은 결과를 함께 기다린다. */
+let inFlight: Promise<string | null> | null = null;
 /**
  * 모바일 웹뷰 UA 에 앱 표시를 붙이는 일(#110). start() 에서 시작하고, 웹 화면으로 가기 전에 끝나기를 기다린다:
  * 첫 이동 요청부터 표시가 실려야 서버(#58)가 앱 화면으로 알아본다. 실패하거나 끝나지 않아도 이동은 막지 않는다
@@ -80,18 +81,45 @@ function render(): void {
   renderList(root(), state, handlers);
 }
 
-async function load(): Promise<void> {
-  if (loading) return;
-  loading = true;
+/**
+ * 머리글 로고를 눌렀을 때(#116). 다시 보기 화면이면 목록으로 돌아가고("← 목록으로" 버튼과 같은 nav.back 길: 다시 그리기는 popstate 처리기가 한다),
+ * 목록 화면이면 목록을 새로 받고 결과를 안내로 알린다. 30초 자동 새로 고침이나 당겨서 새로 고침(iOS, #109)을 기다리지 않고 바로 받고 싶을 때 쓴다.
+ *
+ * 기록(nav.current())이 아니라 지금 그린 화면(shownId)으로 가른다: 둘은 어긋날 수 있다. 다시 보기 중에 앱이 다시 시작됐는데 첫 받기가 실패하면
+ * 화면은 오류 목록인데 기록은 플레이어다. 이때 기록을 따르면 다시 받기 대신 뒤로 가 버리고, 앞 기록이 없으면 앱 밖으로 나간다.
+ */
+function onBrand(): void {
+  if (shownId !== null) {
+    nav.back();
+    return;
+  }
+  // 로고는 "목록으로"라는 뜻이니 기록도 목록으로 맞춘다. 그래야 받은 뒤 기록의 녹화방송 플레이어가 아니라 목록이 그려진다
+  if (nav.current()) nav.clear();
+  // 자동 새로 고침과 달리 사용자가 직접 요청했으니, 목록이 그대로여도 받았는지·못 받았는지 알린다
+  void load().then((error) => showNotice(error ?? "목록을 새로 받았습니다."));
+}
+
+/**
+ * 목록을 받아 그린다. 성공이면 null, 실패면 사용자에게 보일 문구를 돌려준다(로고 새로 고침이 안내에 쓴다).
+ * 이미 받는 중이면 새 요청을 보내지 않고 그 결과를 돌려준다.
+ */
+function load(): Promise<string | null> {
+  inFlight ??= fetchAndRender().finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
+}
+
+async function fetchAndRender(): Promise<string | null> {
   try {
     state = { kind: "ok", data: await fetchBroadcasts(API_BASE) };
+    return null;
   } catch (e) {
-    // 이미 목록이 보이면 일시 오류로 화면을 지우지 않는다
-    if (state.kind !== "ok") {
-      state = { kind: "error", message: e instanceof ApiError ? e.message : "방송 목록을 불러오지 못했습니다." };
-    }
+    const message = e instanceof ApiError ? e.message : "방송 목록을 불러오지 못했습니다.";
+    // 이미 목록이 보이면 일시 오류로 화면을 지우지 않는다(실패는 돌려준 문구로만 알린다)
+    if (state.kind !== "ok") state = { kind: "error", message };
+    return message;
   } finally {
-    loading = false;
     // 목록을 보는 중일 때만 다시 그린다. 새로 고침 직후라면 이제 목록이 있으니 기록의 녹화방송을 찾아 플레이어를 그린다
     if (shownId === null) render();
   }
@@ -116,6 +144,8 @@ export function start(): () => void {
   renderHeaderActions(document.getElementById("header-actions")!, API_BASE, {
     openWeb,
   });
+  const brand = document.getElementById("brand")!;
+  brand.addEventListener("click", onBrand);
   render();
   void load();
   const timer = setInterval(() => void load(), REFRESH_MS);
@@ -127,6 +157,7 @@ export function start(): () => void {
   document.addEventListener("visibilitychange", onVisible);
   return () => {
     nav.dispose();
+    brand.removeEventListener("click", onBrand);
     clearInterval(timer);
     window.removeEventListener("focus", onFocus);
     document.removeEventListener("visibilitychange", onVisible);

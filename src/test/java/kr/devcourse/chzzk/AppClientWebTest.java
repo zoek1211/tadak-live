@@ -48,6 +48,12 @@ class AppClientWebTest {
     static final String BACK_BAR = "href=\"tauri://localhost/\"";
     /** 머리글의 "앱 받기" 링크. 지원 화면 본문에도 같은 주소가 있어 머리글 모양으로 찾는다. */
     static final String HEADER_DOWNLOAD = "<a class=\"button button-ghost\" href=\"/download\">앱 받기</a>";
+    /**
+     * 머리글 로고 링크의 시작 부분(#116). 막대와 주소가 같아 BACK_BAR 로는 둘을 가를 수 없으므로 class 까지 넣어 로고만 찾는다.
+     * iOS 앱은 막대처럼 앱 목록으로, 그 밖(브라우저·Android·데스크톱 웹 창)은 웹 목록으로 간다.
+     */
+    static final String LOGO_TO_APP = "<a class=\"brand\" href=\"tauri://localhost/\"";
+    static final String LOGO_TO_WEB = "<a class=\"brand\" href=\"/broadcasts\"";
 
     @TempDir
     static Path dataDir;
@@ -140,6 +146,28 @@ class AppClientWebTest {
         }
 
         @Test
+        void 로고는_iOS_앱이면_앱_목록으로_간다() throws Exception {
+            for (String path : List.of("/broadcasts", "/login", recorded())) {
+                assertThat(page(path, IOS_APP)).as(path).contains(LOGO_TO_APP).doesNotContain(LOGO_TO_WEB);
+            }
+        }
+
+        @Test
+        void 로고는_iOS_앱이_아니면_지금처럼_웹_목록으로_간다() throws Exception {
+            // Android 는 앱 로컬 출처를 확인한 뒤 정한다(#99). 그 전까지는 막대처럼 손대지 않는다
+            for (String userAgent : new String[] {null, BROWSER, ANDROID_APP}) { // List.of 는 null 을 받지 않는다
+                assertThat(page("/broadcasts", userAgent)).as(String.valueOf(userAgent))
+                        .contains(LOGO_TO_WEB).doesNotContain(LOGO_TO_APP);
+            }
+        }
+
+        @Test
+        void 로고는_글자와_같은_이름에_목록이라는_뜻을_더한다() throws Exception {
+            // 화면에 보이는 "타닥 라이브"를 이름 앞에 둔다: 음성 명령("타닥 라이브 눌러")이 보이는 글자로 찾을 수 있다(WCAG 2.5.3)
+            assertThat(page("/broadcasts", IOS_APP)).contains("aria-label=\"타닥 라이브 목록\"");
+        }
+
+        @Test
         void 대소문자가_다른_표시는_앱으로_보지_않는다() throws Exception {
             String html = page(recorded(), BROWSER + " tadakliveapp (ios)");
             assertThat(html).contains(DONATIONS).doesNotContain(BACK_BAR).contains(HEADER_DOWNLOAD);
@@ -219,24 +247,25 @@ class AppClientWebTest {
         }
 
         @Test
-        void iOS_앱이면_없는_주소의_오류_화면에도_막대가_있다() throws Exception {
+        void iOS_앱이면_없는_주소의_오류_화면에도_막대와_앱_목록_로고가_있다() throws Exception {
             HttpResponse<String> response = notFound(IOS_APP);
             assertThat(response.statusCode()).isEqualTo(404);
-            assertThat(response.body()).contains(BACK_BAR);
+            // 오류 화면은 컨트롤러를 거치지 않아 모델 값이 빠지기 쉽다. 로고 조건만 바뀌어도(예: Android 추가, #99) 여기서 알린다
+            assertThat(response.body()).contains(BACK_BAR, LOGO_TO_APP);
         }
 
         @Test
-        void 보안_필터의_403도_오류_화면이고_iOS_앱이면_막대가_있다() throws Exception {
+        void 보안_필터의_403도_오류_화면이고_iOS_앱이면_막대와_앱_목록_로고가_있다() throws Exception {
             HttpResponse<String> response = forbidden(IOS_APP);
             assertThat(response.statusCode()).isEqualTo(403);
-            assertThat(response.body()).contains("요청을 처리할 권한이 없습니다", BACK_BAR).doesNotContain("Whitelabel");
+            assertThat(response.body()).contains("요청을 처리할 권한이 없습니다", BACK_BAR, LOGO_TO_APP).doesNotContain("Whitelabel");
         }
 
         @Test
         void 보안_필터의_403_도_브라우저에는_막대가_없다() throws Exception {
             HttpResponse<String> response = forbidden(BROWSER);
             assertThat(response.statusCode()).isEqualTo(403);
-            assertThat(response.body()).contains("요청을 처리할 권한이 없습니다").doesNotContain(BACK_BAR);
+            assertThat(response.body()).contains("요청을 처리할 권한이 없습니다", LOGO_TO_WEB).doesNotContain(BACK_BAR);
         }
 
         @Test

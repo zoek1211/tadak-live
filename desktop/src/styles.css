@@ -46,7 +46,14 @@ body {
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
-.brand { display: inline-flex; align-items: center; gap: 8px; font-size: 1.375rem; font-weight: 700; letter-spacing: -0.02em; }
+/* 로고는 누르면 목록으로 가는 버튼이다(#116, index.html). 버튼 기본 모양(회색 바탕·테두리·시스템 글꼴)을 지워 글자 로고처럼 보이게 한다.
+   font 단축 속성 대신 family 만 물려받는다: font: inherit 는 아래 font-size·weight 까지 덮어쓴다 */
+.brand {
+  display: inline-flex; align-items: center; gap: 8px; font-size: 1.375rem; font-weight: 700; letter-spacing: -0.02em;
+  background: none; border: 0; padding: 0; color: inherit; font-family: inherit; cursor: pointer;
+}
+/* 키보드로 왔을 때만 테두리를 보인다(마우스·터치로 누를 땐 생기지 않는다) */
+.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
 .brand span { color: var(--accent); }
 .brand-mark { color: var(--accent); flex: none; }
 .tagline { color: var(--muted); font-size: 0.875rem; }
