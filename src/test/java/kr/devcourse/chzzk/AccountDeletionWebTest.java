@@ -663,5 +663,59 @@ class AccountDeletionWebTest {
             // 스프링도 예외를 잡아 로그를 남기지만 파일 이름은 없다: 운영자가 남은 파일을 찾을 수 있게 보관 이름이 로그에 있어야 한다
             assertThat(output.getOut()).contains("영상 파일을 삭제하지 못해", video.getFileName().toString());
         }
+    
+        /** 같은 회원으로 따로 로그인한 두 번째 세션(다른 기기). */
+        MockHttpSession logIn(String loginId) throws Exception {
+            return (MockHttpSession) mvc.perform(post("/login").param("username", loginId).param("password", PASSWORD))
+                    .andExpect(redirectedUrl("/"))
+                    .andReturn().getRequest().getSession(false);
+        }
+
+        @Test
+        void 한_기기에서_탈퇴하면_다른_기기의_세션은_다음_요청에서_로그인_화면으로_가고_댓글을_쓸_수_없다() throws Exception {
+            String loginId = newLoginId();
+            MockHttpSession phone = signUp(mvc, loginId, "두기기");
+            MockHttpSession laptop = logIn(loginId);
+            Long recordedId = recordedBy(signUp(mvc, newLoginId(), "방송주인"));
+
+            mvc.perform(deleteWith(phone, PASSWORD)).andExpect(status().is3xxRedirection());
+
+            // 공개 화면이라도 끊긴 세션은 로그인 화면으로 보내 "로그아웃됐다"는 걸 알게 한다
+            mvc.perform(get("/broadcasts").session(laptop)).andExpect(redirectedUrl("/login"));
+            // 세션이 끝났으니 다음 요청부터는 비로그인이다: 댓글 쓰기는 로그인 화면으로 가고 댓글이 생기지 않는다
+            mvc.perform(post("/broadcasts/" + recordedId + "/comments").session(laptop).param("body", "남으면 안 되는 댓글"))
+                    .andExpect(redirectedUrl("/login"));
+            assertThat(commentBodies(recordedId)).doesNotContain("남으면 안 되는 댓글");
+        }
+
+        @Test
+        void 끊긴_세션의_JSON_요청과_WebSocket_연결은_401이다() throws Exception {
+            String loginId = newLoginId();
+            MockHttpSession phone = signUp(mvc, loginId, "앱사용자");
+            MockHttpSession app = logIn(loginId);
+            MockHttpSession socket = logIn(loginId);
+
+            mvc.perform(deleteWith(phone, PASSWORD)).andExpect(status().is3xxRedirection());
+
+            // fetch 는 리다이렉트를 따라가 로그인 화면 HTML 을 받으면 오류를 알 수 없다: 상태 코드로 알린다
+            mvc.perform(get("/broadcasts/1/comments").session(app).accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isUnauthorized());
+            // 탈퇴한 회원의 세션으로 새 방송자 연결(WebSocket 핸드셰이크)을 열 수 없다
+            mvc.perform(get("/ws/live/1/broadcaster").session(socket)).andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void 탈퇴하지_않은_회원의_다른_세션은_그대로다() throws Exception {
+            String loginId = newLoginId();
+            MockHttpSession phone = signUp(mvc, loginId, "남는이");
+            MockHttpSession laptop = logIn(loginId);
+
+            mvc.perform(deleteWith(phone, "wrong-password")).andExpect(status().isBadRequest());
+
+            mvc.perform(get("/account").session(laptop)).andExpect(status().isOk());
+            mvc.perform(get("/broadcasts").session(laptop))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("남는이")));
+        }
     }
 }
