@@ -130,9 +130,16 @@ jobs:
         run: |
           expected=$(grep -A1 'name: CHZZK_ACCOUNT_DELETION_ENABLED' deploy/k3s/app.yaml | grep -o '"true"\|"false"' || echo '"false"')
           [ "$expected" = '"true"' ] && want=on || want=off
-          # 변수에 먼저 받는다: Actions 의 bash 는 pipefail 이라 curl | grep -q 는 grep 이 일찍 끝나면 curl 이 쓰기 오류로 실패할 수 있다
-          page=$(curl -fsS --max-time 15 "https://$TADAK_HOST/support")
-          if ! grep -q "data-account-deletion=\"$want\"" <<<"$page"; then
+          # 롤아웃이 끝난 직후 몇 초는 종료 중인 옛 파드가 응답할 수 있다(2026-12-15 배포에서 3초 뒤 검사가 옛 화면을 받아 오탐).
+          # 그래서 한 번에 판정하지 않고 최대 1분(5초 간격 12번) 다시 본다. 정말 꺼져 있으면 끝까지 맞지 않아 실패한다.
+          # curl 결과는 변수에 먼저 받는다: Actions 의 bash 는 pipefail 이라 curl | grep -q 는 grep 이 일찍 끝나면 curl 이 쓰기 오류로 실패할 수 있다
+          matched=no
+          for attempt in $(seq 1 12); do
+            page=$(curl -fsS --max-time 15 "https://$TADAK_HOST/support" || true)
+            if grep -q "data-account-deletion=\"$want\"" <<<"$page"; then matched=yes; break; fi
+            sleep 5
+          done
+          if [ "$matched" != yes ]; then
             echo "::error::회원 탈퇴가 app.yaml 값($expected)대로 동작하지 않습니다. 배포는 이미 공개 서버에 반영됐습니다(되돌려지지 않음)."
             echo "다음 할 일: VM 에서 kubectl -n tadak get deployment chzzk -o yaml 로 CHZZK_ACCOUNT_DELETION_ENABLED 를 확인하고, deploy/k3s/app.yaml 주석의 끄는 법(runbook)을 따르세요."
             exit 1
