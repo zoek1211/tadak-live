@@ -383,6 +383,31 @@ class AccountDeletionWebTest {
         }
 
         @Test
+        void 탈퇴한_회원이라는_닉네임으로는_가입할_수_없다() throws Exception {
+            // "탈퇴한 회원"은 탈퇴했다는 표시다. 살아 있는 회원이 쓰면 후원 내역에서 진짜 탈퇴자와 구분할 수 없다(띄어쓰기만 바꾼 것도 막는다)
+            for (String nickname : new String[] {"탈퇴한 회원", " 탈퇴한회원 ", "탈퇴한  회원"}) {
+                mvc.perform(signUpRequest(newLoginId(), nickname))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(content().string(containsString("쓸 수 없는 닉네임")));
+            }
+        }
+
+        @Test
+        void 탈퇴한_회원의_방송에는_새_후원_주문을_만들_수_없다() throws Exception {
+            MockHttpSession me = signUp(mvc, newLoginId(), "받던이");
+            Long mine = recordedBy(me);
+            MockHttpSession donor = signUp(mvc, newLoginId(), "늦은후원자");
+
+            mvc.perform(deleteWith(me, PASSWORD)).andExpect(status().is3xxRedirection());
+
+            // 방송 정리가 어떤 이유로 빠져도 돈이 탈퇴한 회원에게 가지 않게 주문 생성에서 막는다
+            mvc.perform(post("/donations").session(donor).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"kind\":\"RECORDED\",\"broadcastId\":" + mine + ",\"amount\":1000,\"message\":\"\"}"))
+                    .andExpect(status().is4xxClientError());
+            assertThat(donations.total(DonationKind.RECORDED, mine)).isZero();
+        }
+
+        @Test
         void 탈퇴하면_내가_쓴_댓글이_지워지고_남의_댓글은_남는다() throws Exception {
             MockHttpSession me = signUp(mvc, newLoginId(), "댓글러");
             MockHttpSession other = signUp(mvc, newLoginId(), "다른이");

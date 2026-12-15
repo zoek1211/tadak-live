@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -83,6 +84,10 @@ public class DonationService {
                 .orElseThrow(() -> new InvalidDonationException("소유자가 없는 방송에는 후원할 수 없습니다."));
         if (ownerId.equals(donorId)) {
             throw new InvalidDonationException("자기 방송에는 후원할 수 없습니다.");
+        }
+        // 탈퇴하면 방송도 지워지지만(#68), 그 정리가 어떤 이유로 빠져도 돈이 탈퇴한 회원에게 가지 않게 여기서 한 번 더 막는다
+        if (entityManager.find(Member.class, ownerId).isDeleted()) {
+            throw new InvalidDonationException("탈퇴한 회원의 방송에는 후원할 수 없습니다.");
         }
         if (amount == null || amount < MIN_AMOUNT || amount > MAX_AMOUNT || amount % AMOUNT_UNIT != 0) {
             throw new InvalidDonationException("후원 금액은 1,000원 단위로 1,000원 이상 1,000,000원 이하여야 합니다.");
@@ -201,9 +206,10 @@ public class DonationService {
     /**
      * 회원이 탈퇴하면 그 회원이 보낸 후원의 메시지를 지우고, 보냈거나 받을 대기 주문을 실패로 닫는다(SPEC-account-deletion.md 가정 2).
      * 후원 기록과 금액은 결제 기록이라 남긴다(후원자·수신자는 익명화된 회원 행을 가리켜 "탈퇴한 회원"으로 보인다).
-     * 동기 리스너라 탈퇴와 같은 트랜잭션에서 돌고, 실패하면 탈퇴 전체가 되돌려진다.
+     * 반드시 탈퇴 트랜잭션 안에서 돈다(MANDATORY): 새 트랜잭션을 열면 다른 정리가 실패해도 이 변경은 되돌려지지 않는다.
      */
     @EventListener
+    @Transactional(propagation = Propagation.MANDATORY)
     void onMemberDeleting(MemberDeleting event) {
         orders.clearMessagesOfDonor(event.memberId());
         orders.failPendingOf(event.memberId(), MEMBER_DELETED_REASON);

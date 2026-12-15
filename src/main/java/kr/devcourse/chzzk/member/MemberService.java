@@ -47,6 +47,10 @@ public class MemberService {
             reasons.add("닉네임은 2~20자여야 합니다.");
         }
         // 길이 오류와 따로 본다: 두 오류를 한 번에 보여 줘야 고친 뒤 또 거절당하지 않는다.
+        // "탈퇴한 회원"은 탈퇴했다는 표시라 살아 있는 회원이 쓸 수 없다(익명화 아이디의 deleted- 와 같은 예약어). 띄어쓰기만 바꾼 것도 막는다
+        if (nick.replaceAll("\\s", "").equals(Member.DELETED_NICKNAME.replaceAll("\\s", ""))) {
+            reasons.add("쓸 수 없는 닉네임입니다. 다른 닉네임을 입력해 주세요.");
+        }
         if (bannedWords.containsIn(nick)) {
             // 닉네임은 방송·댓글마다 보이므로 금지어를 막는다. 아이디는 화면에 보이지 않아 검사하지 않는다.
             reasons.add(bannedWords.rejectionMessage());

@@ -12,6 +12,7 @@ import kr.devcourse.chzzk.member.MemberDeleting;
 import kr.devcourse.chzzk.moderation.BannedWords;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -119,19 +120,15 @@ public class CommentService {
         comments.deleteByBroadcast(BroadcastKind.LIVE, event.liveId());
     }
 
-    /** 이 회원이 쓴 댓글을 모두 지운다(어느 방송에 썼든). 회원 탈퇴가 부른다. */
-    @Transactional
-    public void deleteAllByAuthor(Long memberId) {
-        comments.deleteByAuthor(memberId);
-    }
-
     /**
-     * 회원이 탈퇴하면 그 회원의 댓글을 지운다(SPEC-account-deletion.md 가정 2). 동기 리스너라 탈퇴와 같은 트랜잭션에서 돌고,
-     * 여기서 실패하면 탈퇴 전체가 되돌려진다.
+     * 회원이 탈퇴하면 그 회원이 쓴 댓글을 어느 방송에 썼든 모두 지운다(SPEC-account-deletion.md 가정 2).
+     * 반드시 탈퇴 트랜잭션 안에서 돌아야 한다(MANDATORY): 새 트랜잭션을 열면 다른 정리가 실패해도 이 삭제는 되돌려지지 않는다.
+     * 트랜잭션 없이 이벤트가 오면 바로 예외가 나 그 실수를 드러낸다.
      */
     @EventListener
+    @Transactional(propagation = Propagation.MANDATORY)
     void onMemberDeleting(MemberDeleting event) {
-        deleteAllByAuthor(event.memberId());
+        comments.deleteByAuthor(event.memberId());
     }
 
     /** 방송이 없으면 {@link BroadcastNotFoundException}. 댓글을 읽거나 달기 전에 공통으로 거친다. */
