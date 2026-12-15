@@ -9,6 +9,8 @@ import kr.devcourse.chzzk.member.Member;
 import kr.devcourse.chzzk.member.MemberDeleting;
 import kr.devcourse.chzzk.moderation.BannedWords;
 import kr.devcourse.chzzk.video.VideoStorage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -20,6 +22,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 /** 녹화방송 모듈의 공개 인터페이스: 목록·조회·등록·수정·삭제. 수정·삭제는 소유자만 할 수 있다. */
 @Service
 public class RecordedBroadcastService {
+
+    private static final Logger log = LoggerFactory.getLogger(RecordedBroadcastService.class);
 
     /** 업로드한 영상 파일. */
     public record Upload(InputStream content, String originalFilename) {
@@ -153,10 +157,17 @@ public class RecordedBroadcastService {
     /**
      * 커밋된 뒤에만 영상 파일을 지운다. 커밋 전에 지웠다가 트랜잭션이 되돌려지면(예: 탈퇴 도중 다른 정리가 실패) DB 에는 방송이
      * 남는데 파일만 사라져 재생할 수 없게 된다. 반대로 커밋 뒤 파일 삭제가 실패하면 파일만 남는다(보이지 않는 찌꺼기라 덜 나쁘다).
+     *
+     * <p>실패는 여기서 잡아 어떤 파일이 남았는지 로그로 남긴다. 이미 커밋된 삭제를 되돌릴 수 없으니 던져도 할 일이 없고,
+     * 스프링이 대신 잡아 주긴 하지만 그 로그에는 남은 파일 이름이 없어 나중에 치울 수 없다.
      */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void deleteVideoFile(UploadedVideoDiscarded discarded) {
-        videoStorage.delete(discarded.storedName());
+        try {
+            videoStorage.delete(discarded.storedName());
+        } catch (RuntimeException e) {
+            log.warn("지운 녹화방송의 영상 파일을 삭제하지 못해 파일이 남았습니다: {}", discarded.storedName(), e);
+        }
     }
 
     /** 지운 녹화방송의 업로드 영상(보관 파일 이름). 커밋 뒤 파일 삭제에만 쓰는 모듈 안 이벤트다. */
