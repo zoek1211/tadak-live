@@ -36,7 +36,8 @@
             <a class="button button-ghost" th:href="@{/signup}">회원가입</a>
         </th:block>
         <th:block th:if="${currentMember != null}">
-            <span class="member-name" th:text="${currentMember.nickname()}">닉네임</span>
+            <!--/* 닉네임 = 내 정보로 가는 길(SPEC-account-deletion.md 가정 5). 탈퇴도 여기서 시작한다 */-->
+            <a class="member-name" th:href="@{/account}" th:text="${currentMember.nickname()}">닉네임</a>
             <form method="post" th:action="@{/logout}" class="inline-form">
                 <button type="submit" class="button button-ghost">로그아웃</button>
             </form>

@@ -96,7 +96,9 @@ img, video { max-width: 100%; }
 .brand-mark { color: var(--accent); flex: none; }
 
 .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.member-name { font-weight: 500; color: var(--text-soft); padding: 0 6px; }
+/* 닉네임은 내 정보 링크다(SPEC-account-deletion.md 가정 5). 버튼처럼 크게 만들지 않고 글자 모양을 두되, 누를 수 있게 높이 44px 를 준다 */
+.member-name { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; color: var(--text-soft); padding: 0 6px; text-decoration: none; }
+.member-name:hover { color: var(--text); text-decoration: underline; }
 .inline-form { display: inline; margin: 0; }
 
 /* ---------- 버튼 ---------- */
@@ -393,6 +395,16 @@ h2 { font-size: 1.25rem; font-weight: 700; margin: 0; }
 .go-live-title { margin: 0; font-size: 1rem; font-weight: 700; }
 
 /* ---------- 폼(로그인·회원가입·다시 보기 올리기) ---------- */
+
+/* ---------- 내 정보 ---------- */
+
+/* 이름표(dt)와 값(dd)을 두 열로. 좁은 화면에서도 아이디가 길면 값 칸에서 줄을 바꾼다(.container 의 overflow-wrap) */
+.account-info { display: grid; grid-template-columns: max-content 1fr; gap: 12px 24px; margin: 24px 0; }
+.account-info dt { color: var(--muted); }
+.account-info dd { margin: 0; font-weight: 500; }
+/* 되돌릴 수 없는 일(탈퇴)은 위 정보와 떨어뜨려 둔다 */
+.account-danger { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
+.account-danger h2 { margin-bottom: 8px; }
 
 .form { display: flex; flex-direction: column; gap: 16px; }
 .form label { display: flex; flex-direction: column; gap: 6px; font-weight: 500; color: var(--text-soft); }
