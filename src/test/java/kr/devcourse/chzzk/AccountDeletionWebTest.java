@@ -5,39 +5,52 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.concurrent.atomic.AtomicInteger;
+import kr.devcourse.chzzk.broadcast.RecordedBroadcastService;
 import kr.devcourse.chzzk.comment.BroadcastKind;
 import kr.devcourse.chzzk.comment.CommentService;
 import kr.devcourse.chzzk.donation.DonationKind;
 import kr.devcourse.chzzk.donation.DonationService;
 import kr.devcourse.chzzk.donation.PaymentResult;
+import kr.devcourse.chzzk.live.LiveBroadcastService;
 import kr.devcourse.chzzk.member.AccountDeletionService;
 import kr.devcourse.chzzk.member.Member;
 import kr.devcourse.chzzk.member.MemberDeleting;
 import kr.devcourse.chzzk.member.MemberService;
+import kr.devcourse.chzzk.video.VideoStorage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -191,10 +204,35 @@ class AccountDeletionWebTest {
         }
     }
 
+    /**
+     * 영상 파일 삭제를 일부러 실패시킬 수 있는 보관소. 커밋 뒤 파일 삭제가 실패해도 탈퇴 응답과 다른 커밋 뒤 작업(라이브 종료 알림 등)이
+     * 막히지 않는지 보려고 쓴다. 플래그가 꺼져 있으면 진짜 보관소와 똑같이 동작한다.
+     */
+    @TestConfiguration
+    static class FailingVideoStorage {
+
+        /** true 면 delete 가 예외를 던진다. */
+        static volatile boolean failDeletes;
+
+        @Bean
+        @Primary
+        VideoStorage failingVideoStorage(@Value("${chzzk.storage.video-dir}") Path directory) {
+            return new VideoStorage(directory) {
+                @Override
+                public void delete(String storedName) {
+                    if (failDeletes) {
+                        throw new UncheckedIOException("테스트용 파일 삭제 실패", new IOException());
+                    }
+                    super.delete(storedName);
+                }
+            };
+        }
+    }
+
     /** 탈퇴 기능을 켠 설정(#70 에서 운영에도 켠다). */
     @Nested
     @SpringBootTest(properties = "chzzk.account.deletion-enabled=true")
-    @Import({FakePaymentGateway.Config.class, FailingListener.class})
+    @Import({FakePaymentGateway.Config.class, FailingListener.class, FailingVideoStorage.class})
     class 탈퇴가_켜져_있으면 {
 
         @DynamicPropertySource
@@ -216,6 +254,10 @@ class AccountDeletionWebTest {
         AccountDeletionService accountDeletion;
         @Autowired
         UserDetailsService userDetails;
+        @Autowired
+        RecordedBroadcastService recordedBroadcasts;
+        @Autowired
+        LiveBroadcastService lives;
 
         MockMvc mvc;
 
@@ -228,6 +270,7 @@ class AccountDeletionWebTest {
         @AfterEach
         void tearDown() {
             FailingListener.failFor = null;
+            FailingVideoStorage.failDeletes = false;
         }
 
         MockHttpServletRequestBuilder deleteWith(MockHttpSession session, String password) {
@@ -244,6 +287,32 @@ class AccountDeletionWebTest {
                             .param("videoUrl", "https://example.com/v.mp4"))
                     .andReturn().getResponse().getRedirectedUrl();
             return Long.valueOf(url.substring(url.lastIndexOf('/') + 1));
+        }
+
+        /** session 회원이 영상 파일을 올려 녹화방송을 등록하고 id 를 돌려준다. */
+        Long uploadedBy(MockHttpSession owner) throws Exception {
+            String url = mvc.perform(multipart("/broadcasts").session(owner)
+                            .file(new MockMultipartFile("videoFile", "clip.mp4", "video/mp4", new byte[] {1, 2, 3}))
+                            .param("title", "올린 영상"))
+                    .andReturn().getResponse().getRedirectedUrl();
+            return Long.valueOf(url.substring(url.lastIndexOf('/') + 1));
+        }
+
+        /** 녹화방송에 올린 영상 파일의 경로(이 컨텍스트의 chzzk.data-dir/videos 아래). */
+        Path videoFileOf(Long recordedId) {
+            return dataDir.resolve("on").resolve("videos").resolve(recordedBroadcasts.find(recordedId).getVideoLocation());
+        }
+
+        /** session 회원이 라이브 방송을 시작하고(방송 중) id 를 돌려준다. */
+        Long liveBy(MockHttpSession owner) throws Exception {
+            String json = mvc.perform(post("/live").session(owner).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"title\":\"라이브\"}"))
+                    .andReturn().getResponse().getContentAsString();
+            return ((Number) JsonPath.read(json, "$.id")).longValue();
+        }
+
+        boolean recordedExists(Long id) {
+            return recordedBroadcasts.list().stream().anyMatch(b -> b.getId().equals(id));
         }
 
         void comment(MockHttpSession author, Long recordedId, String body) throws Exception {
@@ -393,18 +462,35 @@ class AccountDeletionWebTest {
         }
 
         @Test
-        void 탈퇴한_회원의_방송에는_새_후원_주문을_만들_수_없다() throws Exception {
+        void 탈퇴한_회원의_지워진_방송에는_후원_주문을_만들_수_없다() throws Exception {
             MockHttpSession me = signUp(mvc, newLoginId(), "받던이");
             Long mine = recordedBy(me);
             MockHttpSession donor = signUp(mvc, newLoginId(), "늦은후원자");
 
             mvc.perform(deleteWith(me, PASSWORD)).andExpect(status().is3xxRedirection());
 
-            // 방송 정리가 어떤 이유로 빠져도 돈이 탈퇴한 회원에게 가지 않게 주문 생성에서 막는다
+            // 방송 정리로 방송이 지워져 없는 방송이다
             mvc.perform(post("/donations").session(donor).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"kind\":\"RECORDED\",\"broadcastId\":" + mine + ",\"amount\":1000,\"message\":\"\"}"))
-                    .andExpect(status().is4xxClientError());
+                    .andExpect(status().isNotFound());
             assertThat(donations.total(DonationKind.RECORDED, mine)).isZero();
+        }
+
+        @Test
+        void 탈퇴한_회원이_받는_방송이_남아_있어도_후원_주문은_거절된다() throws Exception {
+            String loginId = newLoginId();
+            MockHttpSession me = signUp(mvc, loginId, "받던이2");
+            Long memberId = member(loginId).getId();
+            MockHttpSession donor = signUp(mvc, newLoginId(), "늦은후원자2");
+            mvc.perform(deleteWith(me, PASSWORD)).andExpect(status().is3xxRedirection());
+            // 방송 정리를 빠져나간 방송(예: 탈퇴와 거의 동시에 등록된 것)을 흉내 낸다: 탈퇴 뒤 그 회원 이름으로 방송을 직접 만든다
+            Long leftover = recordedBroadcasts.register(memberId, "남은 방송", "https://example.com/v.mp4", null).getId();
+
+            // 주문 생성이 수신자가 탈퇴했는지를 따로 확인해 거절한다(방어선 두 겹)
+            mvc.perform(post("/donations").session(donor).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"kind\":\"RECORDED\",\"broadcastId\":" + leftover + ",\"amount\":1000,\"message\":\"\"}"))
+                    .andExpect(status().isBadRequest());
+            assertThat(donations.total(DonationKind.RECORDED, leftover)).isZero();
         }
 
         @Test
@@ -501,6 +587,81 @@ class AccountDeletionWebTest {
             // 대기 주문도 닫히지 않았다: 결제창에서 돌아오면 그대로 확정된다
             mvc.perform(successRedirect(me, pending, 2000, "pk_after_rollback")).andExpect(status().isOk());
             assertThat(donations.total(DonationKind.RECORDED, recordedId)).isEqualTo(3000);
+        }
+    
+        @Test
+        void 탈퇴하면_내_녹화방송과_영상_파일과_라이브_방송이_지워진다() throws Exception {
+            MockHttpSession me = signUp(mvc, newLoginId(), "방송하던이");
+            Long uploaded = uploadedBy(me);
+            Long linked = recordedBy(me);
+            Path video = videoFileOf(uploaded);
+            assertThat(video).exists();
+            // 이미 끝난 라이브와 방송 중인 라이브를 하나씩 둔다(한 회원은 방송 중인 라이브를 하나만 가질 수 있다)
+            Long ended = liveBy(me);
+            mvc.perform(post("/live/" + ended + "/end").session(me)).andExpect(status().isOk());
+            Long onAir = liveBy(me);
+            Long othersLive = liveBy(signUp(mvc, newLoginId(), "다른방송자"));
+
+            mvc.perform(deleteWith(me, PASSWORD)).andExpect(status().is3xxRedirection());
+
+            assertThat(recordedExists(uploaded)).isFalse();
+            assertThat(recordedExists(linked)).isFalse();
+            assertThat(video).doesNotExist();
+            assertThat(lives.find(ended)).isEmpty();
+            assertThat(lives.find(onAir)).isEmpty();
+            // 다른 회원의 방송은 그대로다
+            assertThat(lives.find(othersLive)).isPresent();
+        }
+
+        @Test
+        void 내_방송에_남이_쓴_댓글도_함께_지워진다() throws Exception {
+            MockHttpSession me = signUp(mvc, newLoginId(), "방송주인탈퇴");
+            Long mine = recordedBy(me);
+            comment(signUp(mvc, newLoginId(), "시청자"), mine, "남이 내 방송에 쓴 댓글");
+
+            mvc.perform(deleteWith(me, PASSWORD)).andExpect(status().is3xxRedirection());
+
+            // 방송이 없어지면 댓글 목록도 비어 있다(방송 삭제 이벤트로 지워짐)
+            assertThat(commentBodies(mine)).isEmpty();
+        }
+
+        @Test
+        void 탈퇴가_되돌려지면_영상_파일과_방송이_남아_있다() throws Exception {
+            String loginId = newLoginId();
+            MockHttpSession me = signUp(mvc, loginId, "파일지킴");
+            Long uploaded = uploadedBy(me);
+            Path video = videoFileOf(uploaded);
+            Long onAir = liveBy(me);
+            FailingListener.failFor = member(loginId).getId();
+
+            assertThatThrownBy(() -> mvc.perform(deleteWith(me, PASSWORD))).hasRootCauseMessage("테스트용 실패");
+
+            // 파일 삭제는 커밋 뒤에 한다: 롤백되면 DB 의 방송도, 디스크의 파일도 그대로다
+            assertThat(recordedExists(uploaded)).isTrue();
+            assertThat(video).exists();
+            assertThat(lives.find(onAir)).hasValueSatisfying(live -> assertThat(live.isOnAir()).isTrue());
+        }
+
+        @Test
+        @ExtendWith(OutputCaptureExtension.class)
+        void 커밋_뒤_영상_파일_삭제가_실패해도_탈퇴는_정상으로_끝나고_남은_파일_이름이_로그에_남는다(CapturedOutput output)
+                throws Exception {
+            String loginId = newLoginId();
+            MockHttpSession me = signUp(mvc, loginId, "파일못지움");
+            Long uploaded = uploadedBy(me);
+            Path video = videoFileOf(uploaded);
+            Long onAir = liveBy(me);
+            FailingVideoStorage.failDeletes = true;
+
+            // 파일 삭제 실패는 이미 커밋된 탈퇴를 500 으로 바꾸지 않는다(로그만 남긴다)
+            mvc.perform(deleteWith(me, PASSWORD)).andExpect(redirectedUrl("/broadcasts?deleted"));
+
+            assertThat(recordedExists(uploaded)).isFalse();
+            assertThat(lives.find(onAir)).isEmpty();
+            // 파일만 찌꺼기로 남는다(보이지 않으니 덜 나쁜 쪽)
+            assertThat(video).exists();
+            // 스프링도 예외를 잡아 로그를 남기지만 파일 이름은 없다: 운영자가 남은 파일을 찾을 수 있게 보관 이름이 로그에 있어야 한다
+            assertThat(output.getOut()).contains("영상 파일을 삭제하지 못해", video.getFileName().toString());
         }
     }
 }
