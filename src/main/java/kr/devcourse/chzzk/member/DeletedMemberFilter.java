@@ -17,7 +17,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * 탈퇴한 회원의 남은 세션을 끊는다(SPEC-account-deletion.md 가정 4 A). 다른 기기(예: 휴대폰 앱)에 로그인해 둔 세션이 남으면
  * 그 세션으로 댓글을 쓸 수 있으므로, 로그인된 요청마다 회원이 탈퇴했는지(deleted_at) 확인하고 탈퇴했으면 세션을 끝낸다.
- * 화면 요청은 로그인 화면으로 보내고, JSON(fetch)과 WebSocket 핸드셰이크는 401 로 답한다.
+ * 화면 이동은 로그인 화면으로 보내고, fetch 와 WebSocket 핸드셰이크는 401 로 답한다.
  *
  * <p>세션 저장소를 뒤지지 않고 요청 때 확인하므로 단독(메모리 세션)·클러스터(Redis 세션) 모드에서 같은 구현이다.
  * 로그인된 요청마다 기본 키 조회가 한 번 늘지만 가볍다. 정적 리소스와 헬스체크는 건너뛴다.
@@ -63,12 +63,26 @@ class DeletedMemberFilter extends OncePerRequestFilter {
     }
 
     /**
-     * 리다이렉트 대신 상태 코드로 답할 요청인지. fetch 는 리다이렉트를 따라가 로그인 화면 HTML 을 받으면 실패를 알 수 없고,
+     * 리다이렉트 대신 상태 코드로 답할 요청인지. fetch 는 리다이렉트를 따라가 로그인 화면 HTML(200)을 받으면 실패를 알 수 없고,
      * WebSocket 핸드셰이크는 리다이렉트를 따르지 않는다.
+     *
+     * <p>클라이언트 코드가 특정 헤더(Accept)를 보낸다고 기대하지 않는다: 앱의 fetch 는 Content-Type 만 보내거나 헤더가 없기도 하다.
+     * 그래서 브라우저가 스스로 붙이는 Sec-Fetch-Mode 를 기준으로 삼아 "화면 이동(navigate)만 리다이렉트, 나머지 fetch 는 401"로 본다.
+     * 이 헤더가 없는 오래된 클라이언트는 화면 요청이 401 로 깨지지 않도록 JSON 헤더가 있을 때만 401 이다.
      */
     private static boolean expectsStatusOnly(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        String accept = request.getHeader(HttpHeaders.ACCEPT);
-        return path.startsWith("/ws/") || (accept != null && accept.contains(MediaType.APPLICATION_JSON_VALUE));
+        if (path.startsWith("/ws/")) {
+            return true;
+        }
+        String fetchMode = request.getHeader("Sec-Fetch-Mode");
+        if (fetchMode != null) {
+            return !fetchMode.equals("navigate");
+        }
+        return mentionsJson(request.getHeader(HttpHeaders.ACCEPT)) || mentionsJson(request.getContentType());
+    }
+
+    private static boolean mentionsJson(String headerValue) {
+        return headerValue != null && headerValue.contains(MediaType.APPLICATION_JSON_VALUE);
     }
 }

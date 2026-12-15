@@ -663,7 +663,7 @@ class AccountDeletionWebTest {
             // 스프링도 예외를 잡아 로그를 남기지만 파일 이름은 없다: 운영자가 남은 파일을 찾을 수 있게 보관 이름이 로그에 있어야 한다
             assertThat(output.getOut()).contains("영상 파일을 삭제하지 못해", video.getFileName().toString());
         }
-    
+
         /** 같은 회원으로 따로 로그인한 두 번째 세션(다른 기기). */
         MockHttpSession logIn(String loginId) throws Exception {
             return (MockHttpSession) mvc.perform(post("/login").param("username", loginId).param("password", PASSWORD))
@@ -702,6 +702,27 @@ class AccountDeletionWebTest {
                     .andExpect(status().isUnauthorized());
             // 탈퇴한 회원의 세션으로 새 방송자 연결(WebSocket 핸드셰이크)을 열 수 없다
             mvc.perform(get("/ws/live/1/broadcaster").session(socket)).andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void 앱의_fetch_모양_그대로_보낸_요청도_401이고_화면_이동만_로그인_화면으로_간다() throws Exception {
+            String loginId = newLoginId();
+            MockHttpSession phone = signUp(mvc, loginId, "fetch사용자");
+            MockHttpSession start = logIn(loginId);
+            MockHttpSession end = logIn(loginId);
+            MockHttpSession page = logIn(loginId);
+
+            mvc.perform(deleteWith(phone, PASSWORD)).andExpect(status().is3xxRedirection());
+
+            // live/new.html 의 방송 시작 fetch 와 같은 모양: Content-Type 만 JSON 이고 Accept 는 없다
+            mvc.perform(post("/live").session(start).contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"t\"}"))
+                    .andExpect(status().isUnauthorized());
+            // live/watch.html 의 방송 종료 fetch 처럼 헤더가 거의 없는 요청: 브라우저가 붙이는 Sec-Fetch-Mode 로 fetch 임을 안다
+            mvc.perform(post("/live/1/end").session(end).header("Sec-Fetch-Mode", "cors"))
+                    .andExpect(status().isUnauthorized());
+            // 주소창·링크로 연 화면 이동(navigate)은 로그인 화면으로 보낸다
+            mvc.perform(get("/broadcasts").session(page).header("Sec-Fetch-Mode", "navigate"))
+                    .andExpect(redirectedUrl("/login"));
         }
 
         @Test

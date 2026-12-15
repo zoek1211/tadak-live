@@ -35,6 +35,8 @@ class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, MemberRepository members) throws Exception {
         http
                 // 세션에서 로그인 정보를 읽은 바로 뒤에서 탈퇴한 회원의 남은 세션을 끊는다(SPEC-account-deletion.md 가정 4)
+                // 탈퇴 기능 설정(chzzk.account.deletion-enabled)과 관계없이 항상 건다: 켰다가 다시 끄면 이미 탈퇴한 회원이 DB 에 있는데,
+                // 그때 필터까지 꺼지면 그 회원의 남은 세션이 되살아난다. 대가는 로그인된 요청마다 기본 키 exists 조회 한 번
                 .addFilterAfter(new DeletedMemberFilter(members), SecurityContextHolderFilter.class)
                 .cors(cors -> cors.configurationSource(apiCors()))
                 .authorizeHttpRequests(auth -> auth
