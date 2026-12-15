@@ -10,8 +10,10 @@ import kr.devcourse.chzzk.broadcast.RecordedBroadcastService;
 import kr.devcourse.chzzk.live.LiveBroadcastService;
 import kr.devcourse.chzzk.live.LiveNotFoundException;
 import kr.devcourse.chzzk.member.Member;
+import kr.devcourse.chzzk.member.MemberDeleting;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +32,8 @@ public class DonationService {
     static final long AMOUNT_UNIT = 1_000;
     static final String ALREADY_FINISHED = "이미 처리가 끝난 후원 주문입니다.";
     static final String CANCELED_CODE = "PAY_PROCESS_CANCELED";
+    /** 회원 탈퇴로 닫은 대기 주문의 실패 사유. */
+    static final String MEMBER_DELETED_REASON = "회원 탈퇴";
 
     /** 결제창을 여는 데 필요한 주문 정보. */
     public record OrderInfo(String orderId, long amount, String orderName) {
@@ -160,6 +164,12 @@ public class DonationService {
             if (current.getStatus() == DonationStatus.CONFIRMED) {
                 return confirmed(current);
             }
+            // 승인과 확정 사이에 주문이 닫혔다(예: 다른 기기에서 탈퇴, SPEC-account-deletion.md 가정 8). 결제사는 이미 승인했으므로
+            // 그대로 두면 돈은 빠져나갔는데 후원은 실패로 남는다. 위 검증으로 이 주문의 결제임을 확인했으니 리다이렉트면 되돌린다.
+            // 웹훅은 ADR 0003 대로 취소하지 않는다(승인 API 를 부른 쪽이 아니다)
+            if (notice == ApprovalNotice.REDIRECT) {
+                cancelQuietly(paymentKey, "후원 주문이 이미 닫힘");
+            }
             throw rejected(current, ALREADY_FINISHED);
         }
         return confirmed(order);
@@ -186,6 +196,17 @@ public class DonationService {
         }
         return new Ended(order.getStatus(), order.getKind(), order.getBroadcastId(), order.getAmount(),
                 order.getMessage(), order.getFailureReason());
+    }
+
+    /**
+     * 회원이 탈퇴하면 그 회원이 보낸 후원의 메시지를 지우고, 보냈거나 받을 대기 주문을 실패로 닫는다(SPEC-account-deletion.md 가정 2).
+     * 후원 기록과 금액은 결제 기록이라 남긴다(후원자·수신자는 익명화된 회원 행을 가리켜 "탈퇴한 회원"으로 보인다).
+     * 동기 리스너라 탈퇴와 같은 트랜잭션에서 돌고, 실패하면 탈퇴 전체가 되돌려진다.
+     */
+    @EventListener
+    void onMemberDeleting(MemberDeleting event) {
+        orders.clearMessagesOfDonor(event.memberId());
+        orders.failPendingOf(event.memberId(), MEMBER_DELETED_REASON);
     }
 
     /** 방송의 확정된 후원을 최신 순으로 돌려준다. */

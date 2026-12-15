@@ -1,13 +1,23 @@
 package kr.devcourse.chzzk.member;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.time.Instant;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 내 정보 화면(SPEC-account-deletion.md 가정 5). 아이디·닉네임·가입일을 보여 주고, 탈퇴 기능이 켜져 있으면 "회원 탈퇴" 입구를 둔다.
+ * 내 정보 화면과 회원 탈퇴 화면(SPEC-account-deletion.md 가정 3·5). 아이디·닉네임·가입일을 보여 주고, 탈퇴 기능이 켜져 있으면
+ * "회원 탈퇴"로 들어가 비밀번호를 다시 넣어 탈퇴한다. 기능이 꺼져 있으면 탈퇴 경로는 404 다(링크만 숨기면 주소를 쳐서 들어올 수 있다).
  * 로그인이 필요한 경로라 비로그인 요청은 SecurityConfig 가 로그인 화면으로 보낸다.
  */
 @Controller
@@ -20,12 +30,20 @@ class AccountController {
     record AccountView(String loginId, String nickname, Instant joinedAt) {
     }
 
+    /** 탈퇴 비밀번호를 세션당 몇 번까지 틀릴 수 있는지. 이만큼 틀리면 세션을 끝낸다(스펙 가정 3, 2026-12-11 결정). */
+    static final int MAX_PASSWORD_FAILURES = 5;
+    /** 틀린 횟수를 세는 세션 속성. 세션에 두므로 단독(메모리)·클러스터(Redis) 모드에서 같은 코드로 동작한다. */
+    static final String FAILURES_ATTRIBUTE = AccountController.class.getName() + ".passwordFailures";
+
     private final MemberService members;
     private final AccountDeletionSettings deletion;
+    private final AccountDeletionService accountDeletion;
+    private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
-    AccountController(MemberService members, AccountDeletionSettings deletion) {
+    AccountController(MemberService members, AccountDeletionSettings deletion, AccountDeletionService accountDeletion) {
         this.members = members;
         this.deletion = deletion;
+        this.accountDeletion = accountDeletion;
     }
 
     /** 로그인한 회원의 정보. 세션의 닉네임은 로그인 때 값이라, 화면에는 DB 의 지금 값을 읽어 보여 준다. */
@@ -37,5 +55,57 @@ class AccountController {
         model.addAttribute("account", new AccountView(member.getLoginId(), member.getNickname(), member.getJoinedAt()));
         model.addAttribute("deletionEnabled", deletion.enabled());
         return "member/account";
+    }
+
+    /** 탈퇴 안내와 비밀번호 입력 화면. 지워지는 것과 남는 것을 먼저 읽게 한다. */
+    @GetMapping("/account/delete")
+    String deleteForm() {
+        requireEnabled();
+        return "member/account-delete";
+    }
+
+    /**
+     * 비밀번호를 확인하고 탈퇴시킨 뒤 로그아웃한다. 틀리면 같은 화면에 400 과 오류를 보이고 아무것도 바꾸지 않는다.
+     * 같은 세션에서 다섯 번째로 틀리면 세션을 끝내 로그인 화면으로 보낸다: 세션을 훔친 사람이 비밀번호를 무한히 맞혀 보며
+     * 되돌릴 수 없는 탈퇴를 일으키지 못하게 한다. 같은 세션의 동시 요청이 겹치면 몇 번 더 시도될 수 있다(정확한 5번이 요건은 아님).
+     */
+    @PostMapping("/account/delete")
+    String delete(@AuthenticationPrincipal MemberPrincipal me, @RequestParam(required = false) String password,
+                  HttpServletRequest request, HttpServletResponse response, Model model) {
+        requireEnabled();
+        HttpSession session = request.getSession();
+        try {
+            accountDeletion.delete(me.memberId(), password);
+        } catch (WrongPasswordException e) {
+            int failures = failures(session) + 1;
+            if (failures >= MAX_PASSWORD_FAILURES) {
+                logOut(request, response);
+                return "redirect:/login?locked";
+            }
+            session.setAttribute(FAILURES_ATTRIBUTE, failures);
+            response.setStatus(HttpStatus.BAD_REQUEST.value());
+            model.addAttribute("error", e.getMessage() + " " + (MAX_PASSWORD_FAILURES - failures)
+                    + "번 더 틀리면 로그아웃됩니다.");
+            return "member/account-delete";
+        }
+        // 회원은 이미 익명화됐다. 이 세션도 끝내고(다른 기기의 세션은 DeletedMemberFilter, #69) 목록에서 탈퇴 안내를 보인다
+        logOut(request, response);
+        return "redirect:/broadcasts?deleted";
+    }
+
+    /** 꺼져 있으면 없는 주소처럼 404. */
+    private void requireEnabled() {
+        if (!deletion.enabled()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+    }
+
+    private static int failures(HttpSession session) {
+        return session.getAttribute(FAILURES_ATTRIBUTE) instanceof Integer count ? count : 0;
+    }
+
+    /** POST /logout 과 같은 정리: 세션을 끝내고 보안 컨텍스트를 비운다. */
+    private void logOut(HttpServletRequest request, HttpServletResponse response) {
+        logoutHandler.logout(request, response, SecurityContextHolder.getContext().getAuthentication());
     }
 }

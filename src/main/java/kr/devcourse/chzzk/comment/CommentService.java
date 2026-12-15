@@ -8,6 +8,7 @@ import kr.devcourse.chzzk.broadcast.RecordedBroadcastRepository;
 import kr.devcourse.chzzk.live.LiveBroadcastRepository;
 import kr.devcourse.chzzk.live.LiveDeleted;
 import kr.devcourse.chzzk.member.Member;
+import kr.devcourse.chzzk.member.MemberDeleting;
 import kr.devcourse.chzzk.moderation.BannedWords;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -116,6 +117,21 @@ public class CommentService {
     @EventListener
     void onLiveDeleted(LiveDeleted event) {
         comments.deleteByBroadcast(BroadcastKind.LIVE, event.liveId());
+    }
+
+    /** 이 회원이 쓴 댓글을 모두 지운다(어느 방송에 썼든). 회원 탈퇴가 부른다. */
+    @Transactional
+    public void deleteAllByAuthor(Long memberId) {
+        comments.deleteByAuthor(memberId);
+    }
+
+    /**
+     * 회원이 탈퇴하면 그 회원의 댓글을 지운다(SPEC-account-deletion.md 가정 2). 동기 리스너라 탈퇴와 같은 트랜잭션에서 돌고,
+     * 여기서 실패하면 탈퇴 전체가 되돌려진다.
+     */
+    @EventListener
+    void onMemberDeleting(MemberDeleting event) {
+        deleteAllByAuthor(event.memberId());
     }
 
     /** 방송이 없으면 {@link BroadcastNotFoundException}. 댓글을 읽거나 달기 전에 공통으로 거친다. */

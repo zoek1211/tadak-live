@@ -53,9 +53,14 @@ class AuthController {
         return "member/signup";
     }
 
+    /**
+     * @param locked 탈퇴 화면에서 비밀번호를 여러 번 틀려 로그아웃된 뒤 왔는지(AccountController)
+     */
     @GetMapping("/login")
-    String loginForm(@RequestParam(required = false) String error, Model model) {
+    String loginForm(@RequestParam(required = false) String error, @RequestParam(required = false) String locked,
+                     Model model) {
         model.addAttribute("failed", error != null);
+        model.addAttribute("locked", locked != null);
         return "member/login";
     }
 
