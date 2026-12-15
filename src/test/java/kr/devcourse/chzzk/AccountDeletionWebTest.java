@@ -1,6 +1,7 @@
 package kr.devcourse.chzzk;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -9,20 +10,40 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.concurrent.atomic.AtomicInteger;
+import kr.devcourse.chzzk.comment.BroadcastKind;
+import kr.devcourse.chzzk.comment.CommentService;
+import kr.devcourse.chzzk.donation.DonationKind;
+import kr.devcourse.chzzk.donation.DonationService;
+import kr.devcourse.chzzk.donation.PaymentResult;
+import kr.devcourse.chzzk.member.AccountDeletionService;
+import kr.devcourse.chzzk.member.Member;
+import kr.devcourse.chzzk.member.MemberDeleting;
+import kr.devcourse.chzzk.member.MemberService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
@@ -33,6 +54,7 @@ import org.springframework.web.context.WebApplicationContext;
 class AccountDeletionWebTest {
 
     private static final AtomicInteger SEQ = new AtomicInteger();
+    static final String PASSWORD = "password1";
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
     @TempDir
@@ -45,10 +67,28 @@ class AccountDeletionWebTest {
 
     /** 가입하고(가입하면 바로 로그인된다) 그 세션을 돌려준다. */
     static MockHttpSession signUp(MockMvc mvc, String loginId, String nickname) throws Exception {
-        return (MockHttpSession) mvc.perform(post("/signup")
-                        .param("loginId", loginId).param("password", "password1").param("nickname", nickname)
-                        .param("agreeTerms", "true"))
+        return (MockHttpSession) mvc.perform(signUpRequest(loginId, nickname))
                 .andReturn().getRequest().getSession(false);
+    }
+
+    static MockHttpServletRequestBuilder signUpRequest(String loginId, String nickname) {
+        return post("/signup").param("loginId", loginId).param("password", PASSWORD).param("nickname", nickname)
+                .param("agreeTerms", "true");
+    }
+
+    /**
+     * 모듈 경계(스펙 가정 6): 댓글·후원·방송 모듈은 이미 member 를 import 하므로, member 가 그 모듈들을 import 하면 순환이 생긴다.
+     * 탈퇴 정리는 MemberDeleting 이벤트로만 알린다. 누가 서비스를 직접 부르려고 import 를 더하면 여기서 알린다.
+     */
+    @Test
+    void 회원_모듈은_댓글_후원_방송_모듈을_import_하지_않는다() throws Exception {
+        Path memberSources = Path.of("src/main/java/kr/devcourse/chzzk/member");
+        try (var files = java.nio.file.Files.list(memberSources)) {
+            for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                assertThat(java.nio.file.Files.readString(file)).as(file.toString())
+                        .doesNotContainPattern("import kr\\.devcourse\\.chzzk\\.(comment|donation|live|broadcast)\\.");
+            }
+        }
     }
 
     /** 탈퇴 기능이 꺼진 기본 설정. 내 정보 화면은 보이되 탈퇴 입구는 없다. */
@@ -111,6 +151,17 @@ class AccountDeletionWebTest {
         }
 
         @Test
+        void 탈퇴가_꺼져_있으면_탈퇴_화면과_처리는_없는_주소다() throws Exception {
+            MockHttpSession me = signUp(mvc, newLoginId(), "주소없음");
+
+            mvc.perform(get("/account/delete").session(me)).andExpect(status().isNotFound());
+            mvc.perform(post("/account/delete").session(me).param("password", PASSWORD))
+                    .andExpect(status().isNotFound());
+            // 404 가 났을 뿐 아무것도 바뀌지 않았다: 그 세션으로 여전히 내 정보가 열린다
+            mvc.perform(get("/account").session(me)).andExpect(status().isOk());
+        }
+
+        @Test
         void 머리글의_닉네임은_내_정보_링크다() throws Exception {
             MockHttpSession me = signUp(mvc, newLoginId(), "머리글닉");
 
@@ -121,9 +172,29 @@ class AccountDeletionWebTest {
         }
     }
 
+    /**
+     * 탈퇴 도중 실패를 일으키는 테스트 전용 리스너. 다른 도메인 리스너(댓글·후원)가 먼저 돌아 데이터를 지운 뒤
+     * 실패하도록 가장 늦게 돈다: 그래도 한 트랜잭션이라 앞에서 지운 것까지 모두 되돌려져야 한다(스펙 가정 6).
+     */
+    @TestConfiguration
+    static class FailingListener {
+
+        /** 이 회원의 탈퇴일 때만 실패한다. 다른 테스트의 탈퇴에는 영향을 주지 않는다. */
+        static volatile Long failFor;
+
+        @EventListener
+        @Order(Ordered.LOWEST_PRECEDENCE)
+        void onMemberDeleting(MemberDeleting event) {
+            if (event.memberId().equals(failFor)) {
+                throw new IllegalStateException("테스트용 실패");
+            }
+        }
+    }
+
     /** 탈퇴 기능을 켠 설정(#70 에서 운영에도 켠다). */
     @Nested
     @SpringBootTest(properties = "chzzk.account.deletion-enabled=true")
+    @Import({FakePaymentGateway.Config.class, FailingListener.class})
     class 탈퇴가_켜져_있으면 {
 
         @DynamicPropertySource
@@ -133,12 +204,77 @@ class AccountDeletionWebTest {
 
         @Autowired
         WebApplicationContext context;
+        @Autowired
+        FakePaymentGateway gateway;
+        @Autowired
+        MemberService members;
+        @Autowired
+        CommentService comments;
+        @Autowired
+        DonationService donations;
+        @Autowired
+        AccountDeletionService accountDeletion;
+        @Autowired
+        UserDetailsService userDetails;
 
         MockMvc mvc;
 
         @BeforeEach
         void setUp() {
             mvc = TestWeb.mvc(context);
+            gateway.reset();
+        }
+
+        @AfterEach
+        void tearDown() {
+            FailingListener.failFor = null;
+        }
+
+        MockHttpServletRequestBuilder deleteWith(MockHttpSession session, String password) {
+            return post("/account/delete").session(session).param("password", password);
+        }
+
+        Member member(String loginId) {
+            return members.findByLoginId(loginId).orElseThrow();
+        }
+
+        /** session 회원의 녹화방송을 등록하고 id 를 돌려준다. */
+        Long recordedBy(MockHttpSession owner) throws Exception {
+            String url = mvc.perform(post("/broadcasts").session(owner).param("title", "녹화")
+                            .param("videoUrl", "https://example.com/v.mp4"))
+                    .andReturn().getResponse().getRedirectedUrl();
+            return Long.valueOf(url.substring(url.lastIndexOf('/') + 1));
+        }
+
+        void comment(MockHttpSession author, Long recordedId, String body) throws Exception {
+            mvc.perform(post("/broadcasts/" + recordedId + "/comments").session(author).param("body", body))
+                    .andExpect(status().is3xxRedirection());
+        }
+
+        /** 녹화방송 댓글 본문들(누가 보든 같다). */
+        java.util.List<String> commentBodies(Long recordedId) {
+            return comments.list(BroadcastKind.RECORDED, recordedId, null).stream()
+                    .map(CommentService.CommentView::body).toList();
+        }
+
+        /** 후원 주문을 만든다(승인 전, PENDING). */
+        String order(MockHttpSession donor, Long recordedId, long amount, String message) throws Exception {
+            String json = mvc.perform(post("/donations").session(donor).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"kind\":\"RECORDED\",\"broadcastId\":" + recordedId + ",\"amount\":" + amount
+                                    + ",\"message\":\"" + message + "\"}"))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+            return JsonPath.read(json, "$.orderId");
+        }
+
+        /** 주문을 만들고 결제창 성공 리다이렉트로 확정한다. */
+        void donate(MockHttpSession donor, Long recordedId, long amount, String message, String paymentKey) throws Exception {
+            String orderId = order(donor, recordedId, amount, message);
+            mvc.perform(successRedirect(donor, orderId, amount, paymentKey)).andExpect(status().isOk());
+        }
+
+        MockHttpServletRequestBuilder successRedirect(MockHttpSession donor, String orderId, long amount, String paymentKey) {
+            return get("/donations/success").session(donor).param("paymentKey", paymentKey)
+                    .param("orderId", orderId).param("amount", String.valueOf(amount));
         }
 
         @Test
@@ -149,6 +285,222 @@ class AccountDeletionWebTest {
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("href=\"/account/delete\"")))
                     .andExpect(content().string(containsString("회원 탈퇴")));
+        }
+
+        @Test
+        void 비로그인으로_탈퇴_화면을_열면_로그인_화면으로_간다() throws Exception {
+            mvc.perform(get("/account/delete")).andExpect(redirectedUrl("/login"));
+        }
+
+        @Test
+        void 탈퇴_화면은_지워지는_것과_남는_것을_알리고_비밀번호를_받는다() throws Exception {
+            MockHttpSession me = signUp(mvc, newLoginId(), "안내보기");
+
+            mvc.perform(get("/account/delete").session(me))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("댓글")))
+                    .andExpect(content().string(containsString("탈퇴한 회원")))
+                    .andExpect(content().string(containsString("type=\"password\"")));
+        }
+
+        @Test
+        void 비밀번호가_틀리면_400과_오류를_보이고_아무것도_바꾸지_않는다() throws Exception {
+            String loginId = newLoginId();
+            MockHttpSession me = signUp(mvc, loginId, "틀린비번");
+            Long recordedId = recordedBy(signUp(mvc, newLoginId(), "방송주인"));
+            comment(me, recordedId, "남아야 하는 댓글");
+
+            mvc.perform(deleteWith(me, "wrong-password"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().string(containsString("비밀번호가 올바르지 않습니다")));
+
+            assertThat(member(loginId).getNickname()).isEqualTo("틀린비번");
+            assertThat(member(loginId).getDeletedAt()).isNull();
+            assertThat(commentBodies(recordedId)).contains("남아야 하는 댓글");
+            mvc.perform(get("/account").session(me)).andExpect(status().isOk());
+        }
+
+        @Test
+        void 비밀번호를_4번_틀려도_다시_입력할_수_있고_5번째에_로그아웃된다() throws Exception {
+            String loginId = newLoginId();
+            MockHttpSession me = signUp(mvc, loginId, "다섯번");
+
+            for (int i = 1; i <= 4; i++) {
+                mvc.perform(deleteWith(me, "wrong" + i)).andExpect(status().isBadRequest());
+            }
+            mvc.perform(get("/account/delete").session(me)).andExpect(status().isOk());
+
+            mvc.perform(deleteWith(me, "wrong5")).andExpect(redirectedUrl("/login?locked"));
+
+            // 세션이 끝났다: 같은 세션으로는 로그인 화면으로 간다. 탈퇴는 일어나지 않았다
+            mvc.perform(get("/account").session(me)).andExpect(redirectedUrl("/login"));
+            assertThat(member(loginId).getDeletedAt()).isNull();
+            mvc.perform(get("/login").param("locked", ""))
+                    .andExpect(content().string(containsString("비밀번호를 여러 번 틀려 로그아웃했습니다")));
+        }
+
+        @Test
+        void 탈퇴하면_로그아웃되고_옛_아이디로_로그인할_수_없으며_같은_아이디로_다시_가입할_수_있다() throws Exception {
+            String loginId = newLoginId();
+            MockHttpSession me = signUp(mvc, loginId, "떠나는이");
+            Long memberId = member(loginId).getId();
+
+            mvc.perform(deleteWith(me, PASSWORD)).andExpect(redirectedUrl("/broadcasts?deleted"));
+
+            mvc.perform(get("/account").session(me)).andExpect(redirectedUrl("/login"));
+            mvc.perform(post("/login").param("username", loginId).param("password", PASSWORD))
+                    .andExpect(redirectedUrl("/login?error"));
+            mvc.perform(signUpRequest(loginId, "다시온이")).andExpect(redirectedUrl("/"));
+            // 다시 가입한 사람은 새 회원이다(옛 회원 번호를 이어받지 않는다)
+            assertThat(member(loginId).getId()).isNotEqualTo(memberId);
+            mvc.perform(get("/broadcasts").param("deleted", ""))
+                    .andExpect(content().string(containsString("탈퇴했습니다")));
+        }
+
+        @Test
+        void 탈퇴한_회원_행에는_원래_아이디_닉네임_비밀번호가_남지_않는다() throws Exception {
+            String loginId = newLoginId();
+            MockHttpSession me = signUp(mvc, loginId, "흔적없음");
+            Long memberId = member(loginId).getId();
+
+            mvc.perform(deleteWith(me, PASSWORD)).andExpect(status().is3xxRedirection());
+
+            Member gone = members.findById(memberId).orElseThrow();
+            assertThat(gone.getLoginId()).startsWith("deleted-").hasSize(20) // loginId 컬럼 길이(20)를 넘지 않는다
+                    .doesNotContain(String.valueOf(memberId)) // 회원 번호(DB 번호)를 드러내지 않는다
+                    .isNotEqualTo(loginId);
+            assertThat(gone.getNickname()).isEqualTo("탈퇴한 회원");
+            assertThat(gone.getDeletedAt()).isNotNull();
+            // 익명화한 아이디로도 로그인 처리가 회원을 찾지 않는다(비밀번호 비교 전에 거른다, 이중 방어)
+            assertThatThrownBy(() -> userDetails.loadUserByUsername(gone.getLoginId()))
+                    .isInstanceOf(UsernameNotFoundException.class);
+        }
+
+        @Test
+        void deleted로_시작하는_아이디로는_가입할_수_없다() throws Exception {
+            // 지금 가입 규칙은 하이픈을 받지 않아 익명화 아이디와 겹칠 수 없다. 규칙이 바뀌어도 이 약속이 깨지면 알린다
+            mvc.perform(signUpRequest("deleted-abcdef123456", "흉내쟁이")).andExpect(status().isBadRequest());
+        }
+
+        @Test
+        void 탈퇴한_회원이라는_닉네임으로는_가입할_수_없다() throws Exception {
+            // "탈퇴한 회원"은 탈퇴했다는 표시다. 살아 있는 회원이 쓰면 후원 내역에서 진짜 탈퇴자와 구분할 수 없다(띄어쓰기만 바꾼 것도 막는다)
+            for (String nickname : new String[] {"탈퇴한 회원", " 탈퇴한회원 ", "탈퇴한  회원"}) {
+                mvc.perform(signUpRequest(newLoginId(), nickname))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(content().string(containsString("쓸 수 없는 닉네임")));
+            }
+        }
+
+        @Test
+        void 탈퇴한_회원의_방송에는_새_후원_주문을_만들_수_없다() throws Exception {
+            MockHttpSession me = signUp(mvc, newLoginId(), "받던이");
+            Long mine = recordedBy(me);
+            MockHttpSession donor = signUp(mvc, newLoginId(), "늦은후원자");
+
+            mvc.perform(deleteWith(me, PASSWORD)).andExpect(status().is3xxRedirection());
+
+            // 방송 정리가 어떤 이유로 빠져도 돈이 탈퇴한 회원에게 가지 않게 주문 생성에서 막는다
+            mvc.perform(post("/donations").session(donor).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"kind\":\"RECORDED\",\"broadcastId\":" + mine + ",\"amount\":1000,\"message\":\"\"}"))
+                    .andExpect(status().is4xxClientError());
+            assertThat(donations.total(DonationKind.RECORDED, mine)).isZero();
+        }
+
+        @Test
+        void 탈퇴하면_내가_쓴_댓글이_지워지고_남의_댓글은_남는다() throws Exception {
+            MockHttpSession me = signUp(mvc, newLoginId(), "댓글러");
+            MockHttpSession other = signUp(mvc, newLoginId(), "다른이");
+            Long recordedId = recordedBy(signUp(mvc, newLoginId(), "방송주인"));
+            comment(me, recordedId, "내가 쓴 댓글");
+            comment(other, recordedId, "남이 쓴 댓글");
+
+            mvc.perform(deleteWith(me, PASSWORD)).andExpect(status().is3xxRedirection());
+
+            assertThat(commentBodies(recordedId)).containsExactly("남이 쓴 댓글");
+        }
+
+        @Test
+        void 내가_보낸_후원은_탈퇴한_회원으로_메시지_없이_남고_합계는_그대로다() throws Exception {
+            MockHttpSession me = signUp(mvc, newLoginId(), "후원했던이");
+            Long recordedId = recordedBy(signUp(mvc, newLoginId(), "받은이"));
+            donate(me, recordedId, 5000, "힘내세요", "pk_keep");
+            long before = donations.total(DonationKind.RECORDED, recordedId);
+
+            mvc.perform(deleteWith(me, PASSWORD)).andExpect(status().is3xxRedirection());
+
+            assertThat(donations.total(DonationKind.RECORDED, recordedId)).isEqualTo(before).isEqualTo(5000);
+            assertThat(donations.list(DonationKind.RECORDED, recordedId)).singleElement().satisfies(d -> {
+                assertThat(d.donorNickname()).isEqualTo("탈퇴한 회원");
+                assertThat(d.message()).isNull();
+                assertThat(d.amount()).isEqualTo(5000);
+            });
+        }
+
+        @Test
+        void 승인_전_후원_주문은_보낸_것도_받을_것도_닫혀_이후_통지가_와도_확정되지_않는다() throws Exception {
+            MockHttpSession me = signUp(mvc, newLoginId(), "대기주문");
+            MockHttpSession other = signUp(mvc, newLoginId(), "상대");
+            Long othersRecorded = recordedBy(other);
+            Long myRecorded = recordedBy(me);
+            String sent = order(me, othersRecorded, 3000, "보낼 후원");
+            String toMe = order(other, myRecorded, 2000, "받을 후원");
+
+            mvc.perform(deleteWith(me, PASSWORD)).andExpect(status().is3xxRedirection());
+
+            // 내가 보낸 주문: 결제사 웹훅이 와도 확정되지 않는다(결제사에 묻기 전에 거절)
+            gateway.onQuery = key -> new PaymentResult("DONE", 3000, sent, key);
+            mvc.perform(post("/donations/webhook").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"eventType\":\"PAYMENT_STATUS_CHANGED\",\"data\":{\"paymentKey\":\"pk_sent\",\"orderId\":\""
+                                    + sent + "\",\"status\":\"DONE\"}}"))
+                    .andExpect(status().isOk());
+            assertThat(donations.total(DonationKind.RECORDED, othersRecorded)).isZero();
+            // 나에게 올 주문: 상대가 결제창에서 돌아와도 승인 API 를 부르지 않는다(돈이 빠져나가지 않는다)
+            mvc.perform(successRedirect(other, toMe, 2000, "pk_tome"));
+            assertThat(gateway.confirms).isEmpty();
+            assertThat(gateway.queries).isEmpty();
+        }
+
+        @Test
+        void 승인_직후_주문이_탈퇴로_닫혀_있으면_리다이렉트가_이_주문의_결제를_취소한다() throws Exception {
+            String loginId = newLoginId();
+            MockHttpSession me = signUp(mvc, loginId, "겹친탈퇴");
+            Long recordedId = recordedBy(signUp(mvc, newLoginId(), "받는이"));
+            String orderId = order(me, recordedId, 4000, "");
+            Long memberId = member(loginId).getId();
+            // 결제사가 승인한 바로 그때 다른 기기에서 탈퇴가 끝난 상황(스펙 가정 8)
+            gateway.onConfirm = c -> {
+                accountDeletion.execute(memberId);
+                return new PaymentResult("DONE", c.amount(), c.orderId(), c.paymentKey());
+            };
+
+            mvc.perform(successRedirect(me, orderId, 4000, "pk_race"));
+
+            assertThat(gateway.cancels).extracting(FakePaymentGateway.Cancel::paymentKey).containsExactly("pk_race");
+            assertThat(donations.total(DonationKind.RECORDED, recordedId)).isZero();
+        }
+
+        @Test
+        void 정리_중_하나라도_실패하면_아무것도_바뀌지_않는다() throws Exception {
+            String loginId = newLoginId();
+            MockHttpSession me = signUp(mvc, loginId, "롤백될이");
+            Long recordedId = recordedBy(signUp(mvc, newLoginId(), "받는이"));
+            comment(me, recordedId, "지워지면 안 되는 댓글");
+            donate(me, recordedId, 1000, "남아야 할 메시지", "pk_rollback");
+            String pending = order(me, recordedId, 2000, "");
+            FailingListener.failFor = member(loginId).getId();
+
+            // MockMvc 는 처리되지 않은 예외를 오류 화면(500)으로 바꾸지 않고 그대로 던진다(실제 서버에서는 500 오류 화면)
+            assertThatThrownBy(() -> mvc.perform(deleteWith(me, PASSWORD))).hasRootCauseMessage("테스트용 실패");
+
+            assertThat(member(loginId).getNickname()).isEqualTo("롤백될이");
+            assertThat(member(loginId).getDeletedAt()).isNull();
+            assertThat(commentBodies(recordedId)).contains("지워지면 안 되는 댓글");
+            assertThat(donations.list(DonationKind.RECORDED, recordedId)).singleElement()
+                    .satisfies(d -> assertThat(d.message()).isEqualTo("남아야 할 메시지"));
+            // 대기 주문도 닫히지 않았다: 결제창에서 돌아오면 그대로 확정된다
+            mvc.perform(successRedirect(me, pending, 2000, "pk_after_rollback")).andExpect(status().isOk());
+            assertThat(donations.total(DonationKind.RECORDED, recordedId)).isEqualTo(3000);
         }
     }
 }

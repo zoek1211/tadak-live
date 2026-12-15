@@ -10,10 +10,13 @@ import kr.devcourse.chzzk.broadcast.RecordedBroadcastService;
 import kr.devcourse.chzzk.live.LiveBroadcastService;
 import kr.devcourse.chzzk.live.LiveNotFoundException;
 import kr.devcourse.chzzk.member.Member;
+import kr.devcourse.chzzk.member.MemberDeleting;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -30,6 +33,8 @@ public class DonationService {
     static final long AMOUNT_UNIT = 1_000;
     static final String ALREADY_FINISHED = "이미 처리가 끝난 후원 주문입니다.";
     static final String CANCELED_CODE = "PAY_PROCESS_CANCELED";
+    /** 회원 탈퇴로 닫은 대기 주문의 실패 사유. */
+    static final String MEMBER_DELETED_REASON = "회원 탈퇴";
 
     /** 결제창을 여는 데 필요한 주문 정보. */
     public record OrderInfo(String orderId, long amount, String orderName) {
@@ -79,6 +84,10 @@ public class DonationService {
                 .orElseThrow(() -> new InvalidDonationException("소유자가 없는 방송에는 후원할 수 없습니다."));
         if (ownerId.equals(donorId)) {
             throw new InvalidDonationException("자기 방송에는 후원할 수 없습니다.");
+        }
+        // 탈퇴하면 방송도 지워지지만(#68), 그 정리가 어떤 이유로 빠져도 돈이 탈퇴한 회원에게 가지 않게 여기서 한 번 더 막는다
+        if (entityManager.find(Member.class, ownerId).isDeleted()) {
+            throw new InvalidDonationException("탈퇴한 회원의 방송에는 후원할 수 없습니다.");
         }
         if (amount == null || amount < MIN_AMOUNT || amount > MAX_AMOUNT || amount % AMOUNT_UNIT != 0) {
             throw new InvalidDonationException("후원 금액은 1,000원 단위로 1,000원 이상 1,000,000원 이하여야 합니다.");
@@ -160,6 +169,12 @@ public class DonationService {
             if (current.getStatus() == DonationStatus.CONFIRMED) {
                 return confirmed(current);
             }
+            // 승인과 확정 사이에 주문이 닫혔다(예: 다른 기기에서 탈퇴, SPEC-account-deletion.md 가정 8). 결제사는 이미 승인했으므로
+            // 그대로 두면 돈은 빠져나갔는데 후원은 실패로 남는다. 위 검증으로 이 주문의 결제임을 확인했으니 리다이렉트면 되돌린다.
+            // 웹훅은 ADR 0003 대로 취소하지 않는다(승인 API 를 부른 쪽이 아니다)
+            if (notice == ApprovalNotice.REDIRECT) {
+                cancelQuietly(paymentKey, "후원 주문이 이미 닫힘");
+            }
             throw rejected(current, ALREADY_FINISHED);
         }
         return confirmed(order);
@@ -186,6 +201,18 @@ public class DonationService {
         }
         return new Ended(order.getStatus(), order.getKind(), order.getBroadcastId(), order.getAmount(),
                 order.getMessage(), order.getFailureReason());
+    }
+
+    /**
+     * 회원이 탈퇴하면 그 회원이 보낸 후원의 메시지를 지우고, 보냈거나 받을 대기 주문을 실패로 닫는다(SPEC-account-deletion.md 가정 2).
+     * 후원 기록과 금액은 결제 기록이라 남긴다(후원자·수신자는 익명화된 회원 행을 가리켜 "탈퇴한 회원"으로 보인다).
+     * 반드시 탈퇴 트랜잭션 안에서 돈다(MANDATORY): 새 트랜잭션을 열면 다른 정리가 실패해도 이 변경은 되돌려지지 않는다.
+     */
+    @EventListener
+    @Transactional(propagation = Propagation.MANDATORY)
+    void onMemberDeleting(MemberDeleting event) {
+        orders.clearMessagesOfDonor(event.memberId());
+        orders.failPendingOf(event.memberId(), MEMBER_DELETED_REASON);
     }
 
     /** 방송의 확정된 후원을 최신 순으로 돌려준다. */

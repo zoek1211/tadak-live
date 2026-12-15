@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('회원 탈퇴')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<!--/* 회원 탈퇴(SPEC-account-deletion.md 가정 2·3). 지워지는 것과 남는 것을 쉬운 말로 먼저 보여 주고, 비밀번호를 다시 받는다.
+       되돌릴 수 없는 일이라 확인 문구 입력 대신 비밀번호로 본인임을 확인한다(세션만 훔친 사람은 탈퇴시킬 수 없다) */-->
+<main class="container narrow">
+    <h1>회원 탈퇴</h1>
+    <p>탈퇴하면 바로 처리되고 <strong>되돌릴 수 없습니다.</strong></p>
+
+    <table class="deletion-table">
+        <caption class="meta">탈퇴할 때 지워지는 것과 남는 것</caption>
+        <thead>
+        <tr><th scope="col">내 데이터</th><th scope="col">탈퇴하면</th></tr>
+        </thead>
+        <tbody>
+        <tr><td>내 녹화방송(영상 파일 포함)과 라이브 방송</td><td>지워집니다. 방송 중이면 먼저 끝냅니다. 그 방송에 달린 댓글도 함께 지워집니다.</td></tr>
+        <tr><td>내가 쓴 댓글</td><td>지워집니다.</td></tr>
+        <tr><td>내가 보낸·받은 후원 기록</td><td>결제 기록이라 남습니다. 내 이름은 "탈퇴한 회원"으로 보이고, 내가 보낸 후원 메시지는 지워집니다.</td></tr>
+        <tr><td>아이디·닉네임·비밀번호</td><td>남지 않습니다. 같은 아이디로 다시 가입할 수 있습니다.</td></tr>
+        <tr><td>로그인</td><td>로그아웃됩니다.</td></tr>
+        </tbody>
+    </table>
+
+    <p class="error" role="alert" th:if="${error}" th:text="${error}">비밀번호가 올바르지 않습니다.</p>
+
+    <form method="post" th:action="@{/account/delete}" class="form">
+        <label>
+            비밀번호
+            <input type="password" name="password" required autocomplete="current-password">
+        </label>
+        <div class="actions">
+            <button type="submit" class="button">탈퇴하기</button>
+            <a class="button button-ghost" th:href="@{/account}" href="/account">그만두기</a>
+        </div>
+    </form>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

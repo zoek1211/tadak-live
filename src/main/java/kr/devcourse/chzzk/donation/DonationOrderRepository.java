@@ -55,4 +55,25 @@ interface DonationOrderRepository extends JpaRepository<DonationOrder, Long> {
             where o.orderId = :orderId and o.status = kr.devcourse.chzzk.donation.DonationStatus.PENDING
             """)
     int cancelIfPending(String orderId, String reason);
+
+    /**
+     * 이 회원이 보낸 후원의 메시지를 모두 지운다(회원 탈퇴). 금액·상태·결제 기록은 그대로 둔다.
+     * 영속성 컨텍스트를 비우지 않는다(clearAutomatically 없음): 탈퇴 트랜잭션이 이미 읽어 둔 회원 엔티티가 분리되면 익명화가 저장되지 않는다.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("update DonationOrder o set o.message = null where o.donor.id = :memberId")
+    int clearMessagesOfDonor(Long memberId);
+
+    /**
+     * 이 회원이 보냈거나 받을 대기(PENDING) 주문을 실패로 닫는다(회원 탈퇴). 서버는 대기 주문만 확정하므로
+     * 이후 결제창 복귀·웹훅이 와도 확정되지 않는다. 영속성 컨텍스트를 비우지 않는 이유는 위와 같다.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            update DonationOrder o set o.status = kr.devcourse.chzzk.donation.DonationStatus.FAILED,
+                o.failureReason = :reason
+            where (o.donor.id = :memberId or o.recipient.id = :memberId)
+                and o.status = kr.devcourse.chzzk.donation.DonationStatus.PENDING
+            """)
+    int failPendingOf(Long memberId, String reason);
 }
