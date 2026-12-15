@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('내 정보')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<!--/* 내 정보(SPEC-account-deletion.md 가정 5). 머리글의 닉네임을 누르면 온다. 탈퇴 입구는 기능이 켜졌을 때만 보인다 */-->
+<main class="container narrow">
+    <h1>내 정보</h1>
+
+    <dl class="account-info">
+        <dt>아이디</dt>
+        <dd th:text="${account.loginId}">tadak</dd>
+        <dt>닉네임</dt>
+        <dd th:text="${account.nickname}">닉네임</dd>
+        <dt>가입일</dt>
+        <!--/* 다른 화면처럼 서비스 기준 시간대(한국)로 보인다 */-->
+        <dd><time th:text="${#temporals.format(account.joinedAt, 'yyyy-MM-dd', 'Asia/Seoul')}">2026-01-01</time></dd>
+    </dl>
+
+    <section class="account-danger" aria-labelledby="account-delete-title" th:if="${deletionEnabled}">
+        <h2 id="account-delete-title">회원 탈퇴</h2>
+        <p class="meta">탈퇴하면 내 방송과 댓글이 지워지고 되돌릴 수 없습니다. 다음 화면에서 지워지는 것과 남는 것을 확인할 수 있습니다.</p>
+        <a class="button button-secondary" th:href="@{/account/delete}" href="/account/delete">회원 탈퇴</a>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
