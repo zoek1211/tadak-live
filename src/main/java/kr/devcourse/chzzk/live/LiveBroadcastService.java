@@ -5,9 +5,12 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import kr.devcourse.chzzk.member.Member;
+import kr.devcourse.chzzk.member.MemberDeleting;
 import kr.devcourse.chzzk.moderation.BannedWords;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -76,6 +79,21 @@ public class LiveBroadcastService {
         }
         broadcasts.delete(broadcast);
         events.publishEvent(new LiveDeleted(id));
+    }
+
+    /**
+     * 회원이 탈퇴하면 그 회원의 라이브 방송을 모두 지운다(SPEC-account-deletion.md 가정 2·7). 방송 중이면 기존 종료 경로로 먼저 끝낸다:
+     * 종료 이벤트(LiveEnded)를 내고, 시청자 알림과 다른 인스턴스로의 전파(SignalingHandler)는 커밋 뒤에 나가므로 되돌려지면 알림도 나가지 않는다.
+     * 그 방송의 댓글은 삭제 이벤트(LiveDeleted)로 함께 지워진다. 반드시 탈퇴 트랜잭션 안에서 돈다(MANDATORY).
+     */
+    @EventListener
+    @Transactional(propagation = Propagation.MANDATORY)
+    void onMemberDeleting(MemberDeleting event) {
+        for (LiveBroadcast broadcast : broadcasts.findAllByOwnerId(event.memberId())) {
+            endAndAnnounce(broadcast);
+            broadcasts.delete(broadcast);
+            events.publishEvent(new LiveDeleted(broadcast.getId()));
+        }
     }
 
     /** 방송을 찾아 소유자인지 확인한다. 없으면 {@link LiveNotFoundException}, 소유자가 아니면 {@link NotLiveOwnerException}. */
