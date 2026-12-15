@@ -1,6 +1,7 @@
 package kr.devcourse.chzzk.legal;
 
 import java.time.LocalDate;
+import kr.devcourse.chzzk.member.AccountDeletionSettings;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -19,12 +20,12 @@ public class LegalProperties {
     /**
      * @param contactEmail    문의·개인정보 보호책임자 이메일(chzzk.legal.contact-email)
      * @param effectiveDate   시행일, ISO 형식 yyyy-MM-dd(chzzk.legal.effective-date)
-     * @param deletionEnabled 탈퇴 기능 공개 여부(chzzk.account.deletion-enabled). account-deletion 과 같은 플래그를 읽는다
+     * @param accountDeletion 탈퇴 기능 공개 여부. 설정을 따로 읽지 않고 회원 모듈의 빈을 본다: 내 정보 화면의 탈퇴 입구와 어긋나지 않게
      * @param turnUrl         TURN 서버 주소(chzzk.ice.turn-url). 비어 있지 않으면 라이브 영상이 중계 서버를 거칠 수 있다
      */
     LegalProperties(@Value("${chzzk.legal.contact-email}") String contactEmail,
                     @Value("${chzzk.legal.effective-date}") String effectiveDate,
-                    @Value("${chzzk.account.deletion-enabled:false}") boolean deletionEnabled,
+                    AccountDeletionSettings accountDeletion,
                     @Value("${chzzk.ice.turn-url:}") String turnUrl) {
         // 빈 값이면 처리방침에 연락처가 없는 채로 공개되므로 기동할 때 바로 실패시킨다.
         if (contactEmail == null || contactEmail.isBlank()) {
@@ -33,7 +34,7 @@ public class LegalProperties {
         this.contactEmail = contactEmail.strip();
         // 형식이 틀리면 DateTimeParseException 으로 기동 실패: 잘못된 시행일이 공개되는 것보다 낫다.
         this.effectiveDate = LocalDate.parse(effectiveDate.strip());
-        this.deletionEnabled = deletionEnabled;
+        this.deletionEnabled = accountDeletion.enabled();
         // 운영 설정(Secret)에 TURN 을 넣는 순간 처리방침도 따라 바뀌게, 문구를 고정하지 않고 같은 설정을 읽는다.
         this.turnRelayEnabled = turnUrl != null && !turnUrl.isBlank();
     }

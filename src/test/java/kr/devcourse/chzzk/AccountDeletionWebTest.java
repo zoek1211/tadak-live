@@ -1,5 +1,6 @@
 package kr.devcourse.chzzk;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -32,6 +33,7 @@ import org.springframework.web.context.WebApplicationContext;
 class AccountDeletionWebTest {
 
     private static final AtomicInteger SEQ = new AtomicInteger();
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
     @TempDir
     static Path dataDir;
@@ -79,15 +81,24 @@ class AccountDeletionWebTest {
         @Test
         void 내_정보에_아이디_닉네임_가입일이_보인다() throws Exception {
             String loginId = newLoginId();
+            // 가입일은 서비스 기준 시간대(한국)의 날짜로 보인다. 가입이 자정을 걸칠 수 있으므로 가입 전·후의 날짜를 모두 구해
+            // 둘 중 하나가 보이면 통과시킨다(가입 뒤에만 구하면 23:59:59 가입 → 00:00:00 계산일 때 어긋나 가끔 실패한다)
+            String before = LocalDate.now(SEOUL).toString();
             MockHttpSession me = signUp(mvc, loginId, "정보보기");
-            // 가입일은 서비스 기준 시간대(한국)의 날짜로 보인다. 자정 직전·직후에 돌아도 오늘 날짜다(가입과 확인 사이가 짧다)
-            String today = LocalDate.now(ZoneId.of("Asia/Seoul")).toString();
+            String after = LocalDate.now(SEOUL).toString();
 
-            mvc.perform(get("/account").session(me))
+            String html = mvc.perform(get("/account").session(me))
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString(loginId)))
                     .andExpect(content().string(containsString("정보보기")))
-                    .andExpect(content().string(containsString(today)));
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(html).containsAnyOf(before, after);
+        }
+
+        @Test
+        void 비로그인으로_내_정보_아래_경로를_열어도_로그인_화면으로_간다() throws Exception {
+            // 보안 필터는 컨트롤러를 찾기 전에 돈다: 탈퇴 경로(#67)가 기댈 /account/** 규칙을 지금 고정한다
+            mvc.perform(get("/account/delete")).andExpect(redirectedUrl("/login"));
         }
 
         @Test
@@ -103,9 +114,10 @@ class AccountDeletionWebTest {
         void 머리글의_닉네임은_내_정보_링크다() throws Exception {
             MockHttpSession me = signUp(mvc, newLoginId(), "머리글닉");
 
-            mvc.perform(get("/broadcasts").session(me))
-                    .andExpect(status().isOk())
-                    .andExpect(content().string(containsString("<a class=\"member-name\" href=\"/account\">머리글닉</a>")));
+            String html = mvc.perform(get("/broadcasts").session(me))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            // 보장하려는 것만 본다: class 가 member-name 이고 /account 로 가며 글자가 닉네임인 링크. 속성 순서·다른 속성에는 기대지 않는다
+            assertThat(html).containsPattern("<a(?=[^>]*class=\"member-name\")(?=[^>]*href=\"/account\")[^>]*>머리글닉</a>");
         }
     }
 
