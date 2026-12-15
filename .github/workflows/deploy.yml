@@ -128,11 +128,29 @@ jobs:
       # 문구가 아니라 support.html 의 data-account-deletion 표시를 본다: 안내 문구를 다듬어도 배포가 깨지지 않게
       - name: 외부에서 회원 탈퇴 설정 확인
         run: |
-          expected=$(grep -A1 'name: CHZZK_ACCOUNT_DELETION_ENABLED' deploy/k3s/app.yaml | grep -o '"true"\|"false"' || echo '"false"')
-          [ "$expected" = '"true"' ] && want=on || want=off
-          # 변수에 먼저 받는다: Actions 의 bash 는 pipefail 이라 curl | grep -q 는 grep 이 일찍 끝나면 curl 이 쓰기 오류로 실패할 수 있다
-          page=$(curl -fsS --max-time 15 "https://$TADAK_HOST/support")
-          if ! grep -q "data-account-deletion=\"$want\"" <<<"$page"; then
+          # 기대값은 app.yaml 에서 읽는다(끌 때 이 단계를 고칠 필요가 없게). 줄을 못 찾으면 "꺼짐"으로 치지 않고 실패시킨다:
+          # 줄을 지우거나 이름에 오타를 내면 앱도 꺼짐이 되어, 못 찾음=false 로 두면 둘이 맞아떨어져 조용히 통과한다
+          expected=$(grep -A1 'name: CHZZK_ACCOUNT_DELETION_ENABLED' deploy/k3s/app.yaml | grep -o '"true"\|"false"' || true)
+          case "$expected" in
+            '"true"') want=on ;;
+            '"false"') want=off ;;
+            *) echo "::error::deploy/k3s/app.yaml 에서 CHZZK_ACCOUNT_DELETION_ENABLED 값을 찾지 못했습니다(줄 삭제·이름 오타?). 배포는 이미 반영됐습니다."; exit 1 ;;
+          esac
+          # 롤아웃이 끝난 뒤에도 옛 파드는 preStop(sleep 5, app.yaml) 동안 요청을 받는다. 그래서 한 번의 응답으로 판정하지 않는다:
+          # 5초 간격으로 "연속 3번"(약 10초, preStop 보다 김) 맞아야 통과다. 옛 파드의 값으로 잘못 통과하는 것(오탐보다 위험)을 막는다.
+          # 최대 12번 시도, 최악 약 2분(시도마다 curl 최대 5초 + 대기 5초)
+          streak=0
+          for attempt in $(seq 1 12); do
+            # curl 결과는 변수에 먼저 받는다: Actions 의 bash 는 pipefail 이라 curl | grep -q 는 grep 이 일찍 끝나면 curl 이 쓰기 오류로 실패할 수 있다
+            page=$(curl -fsS --max-time 5 "https://$TADAK_HOST/support" || true)
+            # 받은 표시만 로그에 남긴다(페이지 전체는 남기지 않는다): 실패했을 때 off 였는지, 표시가 없었는지, 요청이 실패했는지 알 수 있게
+            got=$(grep -o 'data-account-deletion="[a-z]*"' <<<"$page" | head -1 || true)
+            echo "시도 $attempt: ${got:-표시 없음 또는 요청 실패} (기대: $want)"
+            if [ "$got" = "data-account-deletion=\"$want\"" ]; then streak=$((streak + 1)); else streak=0; fi
+            if [ "$streak" -ge 3 ]; then break; fi
+            if [ "$attempt" -lt 12 ]; then sleep 5; fi
+          done
+          if [ "$streak" -lt 3 ]; then
             echo "::error::회원 탈퇴가 app.yaml 값($expected)대로 동작하지 않습니다. 배포는 이미 공개 서버에 반영됐습니다(되돌려지지 않음)."
             echo "다음 할 일: VM 에서 kubectl -n tadak get deployment chzzk -o yaml 로 CHZZK_ACCOUNT_DELETION_ENABLED 를 확인하고, deploy/k3s/app.yaml 주석의 끄는 법(runbook)을 따르세요."
             exit 1
