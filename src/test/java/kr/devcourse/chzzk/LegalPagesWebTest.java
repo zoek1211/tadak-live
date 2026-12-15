@@ -103,6 +103,13 @@ class LegalPagesWebTest {
         }
 
         @Test
+        void 지원_페이지는_배포_확인용으로_탈퇴_꺼짐_표시를_단다() throws Exception {
+            // deploy.yml 의 smoke test 가 문구 대신 이 표시를 본다. 이름을 바꾸면 그 워크플로도 같이 고쳐야 한다
+            assertThat(page(context, "/support")).contains("data-account-deletion=\"off\"")
+                    .doesNotContain("data-account-deletion=\"on\"");
+        }
+
+        @Test
         void 이용약관이_비로그인으로_열리고_무관용과_신고_처리와_제재를_적는다() throws Exception {
             String html = page(context, "/terms");
             assertThat(html).contains("<title>이용약관 · 타닥 라이브</title>");
@@ -158,6 +165,13 @@ class LegalPagesWebTest {
                 assertThat(html).as(path).contains("href=\"/account\"");
                 assertThat(html).as(path).doesNotContain("탈퇴 기능을 준비하고 있습니다");
             }
+        }
+
+        @Test
+        void 지원_페이지는_배포_확인용으로_탈퇴_켜짐_표시를_단다() throws Exception {
+            // deploy.yml 의 smoke test 가 문구 대신 이 표시를 본다. 이름을 바꾸면 그 워크플로도 같이 고쳐야 한다
+            assertThat(page(context, "/support")).contains("data-account-deletion=\"on\"")
+                    .doesNotContain("data-account-deletion=\"off\"");
         }
 
         @Test
