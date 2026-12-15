@@ -34,11 +34,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
@@ -640,7 +643,9 @@ class AccountDeletionWebTest {
         }
 
         @Test
-        void 커밋_뒤_영상_파일_삭제가_실패해도_탈퇴는_정상으로_끝난다() throws Exception {
+        @ExtendWith(OutputCaptureExtension.class)
+        void 커밋_뒤_영상_파일_삭제가_실패해도_탈퇴는_정상으로_끝나고_남은_파일_이름이_로그에_남는다(CapturedOutput output)
+                throws Exception {
             String loginId = newLoginId();
             MockHttpSession me = signUp(mvc, loginId, "파일못지움");
             Long uploaded = uploadedBy(me);
@@ -655,6 +660,8 @@ class AccountDeletionWebTest {
             assertThat(lives.find(onAir)).isEmpty();
             // 파일만 찌꺼기로 남는다(보이지 않으니 덜 나쁜 쪽)
             assertThat(video).exists();
+            // 스프링도 예외를 잡아 로그를 남기지만 파일 이름은 없다: 운영자가 남은 파일을 찾을 수 있게 보관 이름이 로그에 있어야 한다
+            assertThat(output.getOut()).contains("영상 파일을 삭제하지 못해", video.getFileName().toString());
         }
     }
 }
