@@ -124,15 +124,18 @@ jobs:
           curl -fsS --max-time 15 "https://$TADAK_HOST/actuator/health" | grep '"status":"UP"'
 
       # 헬스 체크는 "살아 있나"만 본다. 기본값이 꺼짐인 기능 플래그는 이름 오타나 실수로 지운 줄이 있어도 앱이 멀쩡히 떠서
-      # 조용히 꺼진다. 그래서 app.yaml 에 적은 값과 실제 공개 화면(로그인 없이 보이는 지원 페이지 문구)이 맞는지 본다(smoke test)
+      # 조용히 꺼진다. 그래서 app.yaml 에 적은 값과 실제 공개 지원 페이지(로그인 없이 보임)가 맞는지 본다(smoke test).
+      # 문구가 아니라 support.html 의 data-account-deletion 표시를 본다: 안내 문구를 다듬어도 배포가 깨지지 않게
       - name: 외부에서 회원 탈퇴 설정 확인
         run: |
           expected=$(grep -A1 'name: CHZZK_ACCOUNT_DELETION_ENABLED' deploy/k3s/app.yaml | grep -o '"true"\|"false"' || echo '"false"')
+          [ "$expected" = '"true"' ] && want=on || want=off
+          # 변수에 먼저 받는다: Actions 의 bash 는 pipefail 이라 curl | grep -q 는 grep 이 일찍 끝나면 curl 이 쓰기 오류로 실패할 수 있다
           page=$(curl -fsS --max-time 15 "https://$TADAK_HOST/support")
-          if [ "$expected" = '"true"' ]; then
-            grep -q '에서 탈퇴할 수 있습니다' <<<"$page" || { echo "app.yaml 은 탈퇴 켜짐인데 지원 페이지는 꺼짐 문구다"; exit 1; }
-          else
-            grep -q '탈퇴 기능을 준비하고 있습니다' <<<"$page" || { echo "app.yaml 은 탈퇴 꺼짐인데 지원 페이지는 켜짐 문구다"; exit 1; }
+          if ! grep -q "data-account-deletion=\"$want\"" <<<"$page"; then
+            echo "::error::회원 탈퇴가 app.yaml 값($expected)대로 동작하지 않습니다. 배포는 이미 공개 서버에 반영됐습니다(되돌려지지 않음)."
+            echo "다음 할 일: VM 에서 kubectl -n tadak get deployment chzzk -o yaml 로 CHZZK_ACCOUNT_DELETION_ENABLED 를 확인하고, deploy/k3s/app.yaml 주석의 끄는 법(runbook)을 따르세요."
+            exit 1
           fi
 
       - name: 배포 키 지우기
