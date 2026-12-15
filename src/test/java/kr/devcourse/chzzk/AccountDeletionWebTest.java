@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -15,11 +16,13 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.concurrent.atomic.AtomicInteger;
+import kr.devcourse.chzzk.broadcast.RecordedBroadcastService;
 import kr.devcourse.chzzk.comment.BroadcastKind;
 import kr.devcourse.chzzk.comment.CommentService;
 import kr.devcourse.chzzk.donation.DonationKind;
 import kr.devcourse.chzzk.donation.DonationService;
 import kr.devcourse.chzzk.donation.PaymentResult;
+import kr.devcourse.chzzk.live.LiveBroadcastService;
 import kr.devcourse.chzzk.member.AccountDeletionService;
 import kr.devcourse.chzzk.member.Member;
 import kr.devcourse.chzzk.member.MemberDeleting;
@@ -38,6 +41,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -216,6 +220,10 @@ class AccountDeletionWebTest {
         AccountDeletionService accountDeletion;
         @Autowired
         UserDetailsService userDetails;
+        @Autowired
+        RecordedBroadcastService recordedBroadcasts;
+        @Autowired
+        LiveBroadcastService lives;
 
         MockMvc mvc;
 
@@ -244,6 +252,32 @@ class AccountDeletionWebTest {
                             .param("videoUrl", "https://example.com/v.mp4"))
                     .andReturn().getResponse().getRedirectedUrl();
             return Long.valueOf(url.substring(url.lastIndexOf('/') + 1));
+        }
+
+        /** session 회원이 영상 파일을 올려 녹화방송을 등록하고 id 를 돌려준다. */
+        Long uploadedBy(MockHttpSession owner) throws Exception {
+            String url = mvc.perform(multipart("/broadcasts").session(owner)
+                            .file(new MockMultipartFile("videoFile", "clip.mp4", "video/mp4", new byte[] {1, 2, 3}))
+                            .param("title", "올린 영상"))
+                    .andReturn().getResponse().getRedirectedUrl();
+            return Long.valueOf(url.substring(url.lastIndexOf('/') + 1));
+        }
+
+        /** 녹화방송에 올린 영상 파일의 경로(이 컨텍스트의 chzzk.data-dir/videos 아래). */
+        Path videoFileOf(Long recordedId) {
+            return dataDir.resolve("on").resolve("videos").resolve(recordedBroadcasts.find(recordedId).getVideoLocation());
+        }
+
+        /** session 회원이 라이브 방송을 시작하고(방송 중) id 를 돌려준다. */
+        Long liveBy(MockHttpSession owner) throws Exception {
+            String json = mvc.perform(post("/live").session(owner).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"title\":\"라이브\"}"))
+                    .andReturn().getResponse().getContentAsString();
+            return ((Number) JsonPath.read(json, "$.id")).longValue();
+        }
+
+        boolean recordedExists(Long id) {
+            return recordedBroadcasts.list().stream().anyMatch(b -> b.getId().equals(id));
         }
 
         void comment(MockHttpSession author, Long recordedId, String body) throws Exception {
@@ -400,7 +434,7 @@ class AccountDeletionWebTest {
 
             mvc.perform(deleteWith(me, PASSWORD)).andExpect(status().is3xxRedirection());
 
-            // 방송 정리가 어떤 이유로 빠져도 돈이 탈퇴한 회원에게 가지 않게 주문 생성에서 막는다
+            // 지금은 방송이 지워져 없는 방송(404)이다. 방송 정리가 어떤 이유로 빠져도 주문 생성이 탈퇴한 수신자를 거절한다(400)
             mvc.perform(post("/donations").session(donor).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"kind\":\"RECORDED\",\"broadcastId\":" + mine + ",\"amount\":1000,\"message\":\"\"}"))
                     .andExpect(status().is4xxClientError());
@@ -501,6 +535,59 @@ class AccountDeletionWebTest {
             // 대기 주문도 닫히지 않았다: 결제창에서 돌아오면 그대로 확정된다
             mvc.perform(successRedirect(me, pending, 2000, "pk_after_rollback")).andExpect(status().isOk());
             assertThat(donations.total(DonationKind.RECORDED, recordedId)).isEqualTo(3000);
+        }
+    
+        @Test
+        void 탈퇴하면_내_녹화방송과_영상_파일과_라이브_방송이_지워진다() throws Exception {
+            MockHttpSession me = signUp(mvc, newLoginId(), "방송하던이");
+            Long uploaded = uploadedBy(me);
+            Long linked = recordedBy(me);
+            Path video = videoFileOf(uploaded);
+            assertThat(video).exists();
+            // 이미 끝난 라이브와 방송 중인 라이브를 하나씩 둔다(한 회원은 방송 중인 라이브를 하나만 가질 수 있다)
+            Long ended = liveBy(me);
+            mvc.perform(post("/live/" + ended + "/end").session(me)).andExpect(status().isOk());
+            Long onAir = liveBy(me);
+            Long othersLive = liveBy(signUp(mvc, newLoginId(), "다른방송자"));
+
+            mvc.perform(deleteWith(me, PASSWORD)).andExpect(status().is3xxRedirection());
+
+            assertThat(recordedExists(uploaded)).isFalse();
+            assertThat(recordedExists(linked)).isFalse();
+            assertThat(video).doesNotExist();
+            assertThat(lives.find(ended)).isEmpty();
+            assertThat(lives.find(onAir)).isEmpty();
+            // 다른 회원의 방송은 그대로다
+            assertThat(lives.find(othersLive)).isPresent();
+        }
+
+        @Test
+        void 내_방송에_남이_쓴_댓글도_함께_지워진다() throws Exception {
+            MockHttpSession me = signUp(mvc, newLoginId(), "방송주인탈퇴");
+            Long mine = recordedBy(me);
+            comment(signUp(mvc, newLoginId(), "시청자"), mine, "남이 내 방송에 쓴 댓글");
+
+            mvc.perform(deleteWith(me, PASSWORD)).andExpect(status().is3xxRedirection());
+
+            // 방송이 없어지면 댓글 목록도 비어 있다(방송 삭제 이벤트로 지워짐)
+            assertThat(commentBodies(mine)).isEmpty();
+        }
+
+        @Test
+        void 탈퇴가_되돌려지면_영상_파일과_방송이_남아_있다() throws Exception {
+            String loginId = newLoginId();
+            MockHttpSession me = signUp(mvc, loginId, "파일지킴");
+            Long uploaded = uploadedBy(me);
+            Path video = videoFileOf(uploaded);
+            Long onAir = liveBy(me);
+            FailingListener.failFor = member(loginId).getId();
+
+            assertThatThrownBy(() -> mvc.perform(deleteWith(me, PASSWORD))).hasRootCauseMessage("테스트용 실패");
+
+            // 파일 삭제는 커밋 뒤에 한다: 롤백되면 DB 의 방송도, 디스크의 파일도 그대로다
+            assertThat(recordedExists(uploaded)).isTrue();
+            assertThat(video).exists();
+            assertThat(lives.find(onAir)).hasValueSatisfying(live -> assertThat(live.isOnAir()).isTrue());
         }
     }
 }

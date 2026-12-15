@@ -6,11 +6,16 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.Optional;
 import kr.devcourse.chzzk.member.Member;
+import kr.devcourse.chzzk.member.MemberDeleting;
 import kr.devcourse.chzzk.moderation.BannedWords;
 import kr.devcourse.chzzk.video.VideoStorage;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /** 녹화방송 모듈의 공개 인터페이스: 목록·조회·등록·수정·삭제. 수정·삭제는 소유자만 할 수 있다. */
 @Service
@@ -115,19 +120,47 @@ public class RecordedBroadcastService {
     }
 
     /**
-     * 소유자가 녹화방송을 삭제한다. 같은 트랜잭션에서 삭제 이벤트를 내고(댓글 정리), 업로드 영상 파일도 지운다.
+     * 소유자가 녹화방송을 삭제한다. 같은 트랜잭션에서 삭제 이벤트를 내고(댓글 정리), 업로드 영상 파일은 커밋 뒤에 지운다.
      *
      * @throws RecordedBroadcastNotFoundException 없는 녹화방송
      * @throws NotRecordedBroadcastOwnerException 소유자가 아님(소유자 없는 방송 포함)
      */
     @Transactional
     public void delete(Long id, Long memberId) {
-        RecordedBroadcast broadcast = findOwned(id, memberId);
+        remove(findOwned(id, memberId));
+    }
+
+    /**
+     * 회원이 탈퇴하면 그 회원의 녹화방송을 모두 지운다(SPEC-account-deletion.md 가정 2). 그 방송의 댓글은 삭제 이벤트로 함께 지워지고,
+     * 영상 파일은 커밋 뒤에 지운다. 반드시 탈퇴 트랜잭션 안에서 돈다(MANDATORY): 새 트랜잭션을 열면 다른 정리가 실패해도
+     * 이 삭제는 되돌려지지 않는다.
+     */
+    @EventListener
+    @Transactional(propagation = Propagation.MANDATORY)
+    void onMemberDeleting(MemberDeleting event) {
+        broadcasts.findAllByOwnerId(event.memberId()).forEach(this::remove);
+    }
+
+    /** 행을 지우고 삭제 이벤트(댓글 정리)를 낸다. 업로드 영상이면 커밋 뒤 파일 삭제를 예약한다. */
+    private void remove(RecordedBroadcast broadcast) {
         broadcasts.delete(broadcast);
-        events.publishEvent(new RecordedBroadcastDeleted(id));
+        events.publishEvent(new RecordedBroadcastDeleted(broadcast.getId()));
         if (broadcast.getVideoSource() == VideoSource.UPLOADED) {
-            videoStorage.delete(broadcast.getVideoLocation());
+            events.publishEvent(new UploadedVideoDiscarded(broadcast.getVideoLocation()));
         }
+    }
+
+    /**
+     * 커밋된 뒤에만 영상 파일을 지운다. 커밋 전에 지웠다가 트랜잭션이 되돌려지면(예: 탈퇴 도중 다른 정리가 실패) DB 에는 방송이
+     * 남는데 파일만 사라져 재생할 수 없게 된다. 반대로 커밋 뒤 파일 삭제가 실패하면 파일만 남는다(보이지 않는 찌꺼기라 덜 나쁘다).
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void deleteVideoFile(UploadedVideoDiscarded discarded) {
+        videoStorage.delete(discarded.storedName());
+    }
+
+    /** 지운 녹화방송의 업로드 영상(보관 파일 이름). 커밋 뒤 파일 삭제에만 쓰는 모듈 안 이벤트다. */
+    record UploadedVideoDiscarded(String storedName) {
     }
 
     /** 소유자 확인을 거쳐 녹화방송을 찾는다. 수정 폼을 보여 줄 때도 쓴다. */
