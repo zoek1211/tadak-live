@@ -64,6 +64,8 @@
   - [서버 배포 설정](#서버-배포-설정)
   - [클라이언트 빌드·패키징 설정](#클라이언트-빌드패키징-설정)
   - [다운로드 페이지](#다운로드-페이지)
+  - [개인정보처리방침·지원](#개인정보처리방침지원)
+  - [운영자 설정과 신고 처리](#운영자-설정과-신고-처리)
   - [비밀 값과 결제 정보](#비밀-값과-결제-정보)
 - [K3s 오토스케일](#k3s-오토스케일)
   - [K3s 설치와 이미지](#k3s-설치와-이미지)
@@ -208,6 +210,46 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
 
 처리방침은 코드가 실제로 저장하는 것만 적습니다. **저장하는 항목을 바꾸는 PR은 [privacy.html](src/main/resources/templates/legal/privacy.html)과 시행일도 함께 고칩니다.**
 
+### 운영자 설정과 신고 처리
+
+회원은 남의 댓글·방송·회원을 신고하고 다른 회원을 차단할 수 있습니다(App Store 심사 요건). 신고는 **운영자**가 `/admin/reports` 에서 처리합니다. 계약: [SPEC-ugc-moderation.md](SPEC-ugc-moderation.md)
+
+**운영자 정하기.** 역할 테이블이 없고, 환경변수 `CHZZK_ADMINS` 에 `회원 번호:로그인 아이디` 쌍을 쉼표로 적습니다(예: `12:myloginid`). **둘 다 맞아야** 운영자입니다. 아이디만 보면 운영자가 탈퇴한 뒤 그 아이디로 새로 가입한 사람이, 번호만 보면 DB를 새로 만든 뒤 같은 번호를 받은 낯선 가입자가 운영자가 되기 때문입니다. 형식이 틀리면 앱이 뜨지 않습니다(조용히 운영자가 없어지는 것을 막으려고). 값이 없으면 운영자가 없습니다.
+
+공개 서버에 운영자를 넣는 순서:
+
+1. 공개 서버에서 운영자로 쓸 계정을 가입합니다.
+2. 회원 번호는 화면에 나오지 않으므로 VM에서 DB를 한 번 조회합니다. **운영 DB 직접 조회는 이 경우와 아래의 정지 해제만 허용한 예외**입니다(스펙 Boundaries).
+   ```bash
+   # VM 에서. <내 아이디> 는 방금 가입한 로그인 아이디
+   kubectl -n tadak exec deploy/postgres -- psql -U chzzk -d chzzk -c "select id, login_id from member where login_id = '<내 아이디>'"
+   ```
+3. GitHub Secret `CHZZK_ADMINS` 에 `번호:아이디` 를 넣습니다(`gh secret set CHZZK_ADMINS`). 저장소·이슈·PR에는 적지 않습니다.
+4. `gh workflow run deploy.yml` 로 다시 배포합니다. 그 계정으로 로그인하면 머리글에 "신고 N"이 보입니다.
+
+> **배포가 실패했다면 값을 고치고 다시 배포하세요. 자동으로 되돌려지지 않습니다.** 형식이 틀린 값은 배포 워크플로가 VM에 보내기 전에 걸러 냅니다(아무것도 바뀌지 않음). 그 검사를 통과했는데도 앱이 거절하는 값(번호 0, 같은 번호 두 번)은 K3s Secret에 이미 들어간 뒤라 `rollout undo` 로 돌아오지 않습니다. 기존 파드는 계속 떠 있어 서비스는 멀쩡해 보이지만, 새로 뜨는 파드는 전부 실패하므로 그대로 두면 안 됩니다.
+
+> **DB를 새로 만들거나 초기화했다면** 회원 번호가 1부터 다시 매겨집니다. `CHZZK_ADMINS` 가 여전히 내 계정을 가리키는지 2번부터 다시 확인하세요. 번호와 아이디를 함께 보므로 낯선 사람이 운영자가 되지는 않지만, 내 계정이 운영자가 아니게 됩니다.
+
+**신고 처리.** 신고는 24시간 안에 확인하기로 약관에 적었습니다. 알림 메일이 없으므로 하루에 한 번 로그인해 머리글의 신고 수를 봅니다.
+
+| 처리 | 대상 | 결과 |
+| --- | --- | --- |
+| 콘텐츠 삭제 | 댓글·녹화방송·라이브 신고 | 콘텐츠를 지웁니다(녹화방송은 영상 파일도, 라이브는 끝낸 뒤). 같은 대상의 신고가 함께 닫힙니다 |
+| 이용 정지 | 회원 신고 | 그 회원은 로그인할 수 없고, 남은 세션이 끊기고, 방송 중이던 라이브가 끝납니다. 콘텐츠는 남습니다. 운영자는 정지할 수 없습니다 |
+| 문제 없음 | 모두 | 아무것도 바꾸지 않고 같은 대상의 신고를 닫습니다 |
+| 이미 삭제된 신고 모두 닫기 | 대상이 사라진 신고 | 방송을 지우면 그 방송의 댓글 신고가 "이미 삭제됨"으로 남습니다. 한 번에 닫습니다 |
+
+**정지된 회원의 탈퇴 요청(대리 탈퇴).** 정지된 회원은 로그인할 수 없어 `support@zoek.im` 으로 탈퇴를 요청합니다. 회원 정보에 이메일이 없어 보낸 사람이 계정 주인인지 확실히 알 수 없으므로, **닉네임과 그 계정으로 올린 방송 제목이나 쓴 댓글 하나를 답장으로 묻고, 맞지 않거나 확신이 없으면 처리하지 않습니다.** 확인되면 `/admin/reports` 아래의 "회원 대리 탈퇴"에 로그인 아이디를 넣습니다. 정지된 회원만 처리되고, 탈퇴 스위치(`CHZZK_ACCOUNT_DELETION_ENABLED`)가 꺼져 있으면 거절됩니다.
+
+**정지 해제.** 화면이 없습니다. 드문 일이라 DB에서 합니다(위와 같은 예외).
+
+```bash
+kubectl -n tadak exec deploy/postgres -- psql -U chzzk -d chzzk -c "update member set suspended_at = null where login_id = '<아이디>'"
+```
+
+**감사 기록.** 이용 정지와 대리 탈퇴는 실행 기록에 운영자·대상의 회원 번호를 남깁니다(`kubectl -n tadak logs -l app=chzzk --prefix --tail=-1 | grep -E '이용 정지:|대리 탈퇴:'`). 파드가 여러 개라 `deploy/chzzk` 로 보면 그중 하나만 보이므로 라벨로 전부 봅니다(`--tail=-1` 이 없으면 라벨로 볼 때 파드마다 마지막 10줄만 나옵니다). 파드 로그라 그 파드가 없어지면 함께 사라집니다: 재배포, HPA가 파드를 줄일 때, 파드 재시작. 오래 남겨야 하는 기록이 아니라 "방금 누가 처리했나"를 보는 용도입니다.
+
 ### 비밀 값과 결제 정보
 
 저장소에는 실제 비밀 값과 결제 정보가 없습니다. 이름만 적어 두고 값은 아래 위치에만 있습니다.
@@ -217,9 +259,10 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
 | CI 배포용 SSH 비밀 키 | GitHub Secret `VM_SSH_KEY`(만든 사람 컴퓨터의 `~/.ssh/tadak_deploy` 에서 사용자가 직접 입력) |
 | 토스 테스트 키 | GitHub Secret `TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY`(사용자가 직접 입력) |
 | TURN 자격 증명(선택) | GitHub Secret `CHZZK_TURN_URL`, `CHZZK_TURN_USERNAME`, `CHZZK_TURN_CREDENTIAL` |
+| 운영자(회원 번호:아이디) | GitHub Secret `CHZZK_ADMINS`(사용자가 직접 입력, [운영자 설정](#운영자-설정과-신고-처리)) |
 | VM 주소·호스트 키(공개 정보) | GitHub 변수 `TADAK_HOST`, `VM_SSH_KNOWN_HOSTS` |
 | VM의 실행 설정 | VM `/opt/tadak/.env`(권한 600, Caddy 주소) |
-| 앱 비밀 값·DB 비밀번호 | K3s Secret `tadak/chzzk-secrets`. 토스·TURN 키는 배포할 때마다 GitHub Secrets 기준으로 다시 쓰고, DB 비밀번호는 첫 배포 때 VM에서 무작위로 한 번 만듦 |
+| 앱 비밀 값·DB 비밀번호 | K3s Secret `tadak/chzzk-secrets`. 토스·TURN 키와 운영자 설정은 배포할 때마다 GitHub Secrets 기준으로 다시 쓰고, DB 비밀번호는 첫 배포 때 VM에서 무작위로 한 번 만듦 |
 | OCI 자원 ID·공인 IP 기록 | 로컬 `deploy/oci/.state.env`(gitignore) |
 | OCI 로그인 | 로컬 `~/.oci/`(1시간짜리 세션 토큰) |
 | 과금 알림 메일 주소 | OCI 예산 알림 설정에만(실행할 때 `TADAK_BUDGET_EMAIL` 로 넘김) |
@@ -509,6 +552,9 @@ APPLE_DEVELOPMENT_TEAM=<팀 ID> pnpm tauri ios run "<iPhone 이름>"   # USB로 
 | `TOSS_CONNECT_TIMEOUT` / `TOSS_READ_TIMEOUT` | `5s` / `10s` | 토스 API 제한 시간 |
 | `CHZZK_DESKTOP_DOWNLOAD_BASE` | `https://github.com/zoek1211/tadak-live/releases/latest/download` | 앱 받기 페이지(`/download`)의 설치 파일 주소 앞부분. 파일 이름(`Tadak-Live-windows-x64-setup.exe`, `Tadak-Live-macos-universal.dmg`)은 고정 |
 | `CHZZK_COOKIE_SECURE` | `false` | `true` 면 로그인 세션 쿠키에 Secure를 붙임. HTTPS 프록시 뒤 배포에서만 켬(공개 서버는 배포가 켬. 로컬 `http://localhost` 에서 켜면 로그인이 유지되지 않음) |
+| `CHZZK_ACCOUNT_DELETION_ENABLED` | `false` | `true` 면 회원 탈퇴(내 정보 화면의 탈퇴, 운영자 대리 탈퇴)가 켜짐. 공개 서버는 배포가 켬 |
+| `CHZZK_ADMINS` | (없음) | 운영자. `회원 번호:로그인 아이디` 쌍을 쉼표로. 둘 다 맞아야 운영자이고, 형식이 틀리면 앱이 뜨지 않음([운영자 설정](#운영자-설정과-신고-처리)) |
+| `CHZZK_LEGAL_CONTACT_EMAIL` | `support@zoek.im` | 처리방침·지원 페이지에 공개되는 연락 이메일 |
 | `SPRING_PROFILES_ACTIVE` | (없음) | `cluster` 면 클러스터 모드: 여러 인스턴스가 Postgres·Redis·영상 디렉터리를 함께 씀(공개 서버 K3s). 없으면 단독 모드(H2) |
 | `CHZZK_DB_URL` / `CHZZK_DB_USERNAME` / `CHZZK_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/chzzk` / `chzzk` / (없음) | 클러스터 모드 Postgres 접속. 공개 서버는 Service `postgres` 와 Secret `chzzk-secrets` |
 | `CHZZK_REDIS_HOST` / `CHZZK_REDIS_PORT` | `redis` / `6379` | 클러스터 모드 Redis(세션·라이브 상태·시그널링 중계) |

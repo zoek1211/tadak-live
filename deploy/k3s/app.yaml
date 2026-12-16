@@ -102,6 +102,12 @@ spec:
             - name: CHZZK_TURN_CREDENTIAL
               valueFrom:
                 secretKeyRef: { name: chzzk-secrets, key: CHZZK_TURN_CREDENTIAL, optional: true }
+            # 운영자: "회원 번호:로그인 아이디" 쌍(SPEC-ugc-moderation.md 가정 6). 누가 운영자인지 저장소에 남기지 않으려고
+            # GitHub Secret CHZZK_ADMINS 에서 온다. 없으면 운영자가 없다(신고는 쌓이지만 처리 화면에 아무도 못 들어간다).
+            # DB 를 새로 만들면 회원 번호가 다시 매겨지므로 이 값이 여전히 내 계정인지 다시 확인한다(README "운영자 설정")
+            - name: CHZZK_ADMINS
+              valueFrom:
+                secretKeyRef: { name: chzzk-secrets, key: CHZZK_ADMINS, optional: true }
           volumeMounts:
             - name: data
               mountPath: /data
