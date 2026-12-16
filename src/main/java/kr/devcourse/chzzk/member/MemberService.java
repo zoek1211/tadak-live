@@ -92,7 +92,7 @@ public class MemberService {
      * 라이브 모듈이 같은 트랜잭션에서 끝낸다.
      * <strong>권한 검사는 부르는 쪽의 책임이다.</strong> 운영자 확인을 마친 신고 처리(report 모듈)만 불러야 한다.
      *
-     * @return 정지된 상태가 됐으면 true(이미 정지된 회원 포함). 없거나 탈퇴한 회원이면 false
+     * @return 정지된 상태가 됐으면 true(이미 정지된 회원 포함: 시각은 그대로 두고 이벤트만 다시 낸다). 없거나 탈퇴한 회원이면 false
      */
     @Transactional
     public boolean suspend(Long memberId) {
@@ -100,12 +100,12 @@ public class MemberService {
         if (found.isEmpty()) {
             return false;
         }
-        Member member = found.get();
-        if (!member.isSuspended()) {
-            member.suspend();
-            // 이미 정지된 회원에게 다시 내지 않는다: 그 회원은 로그인할 수 없어 끝낼 방송이 새로 생기지 않는다
-            events.publishEvent(new MemberSuspended(memberId));
-        }
+        // 이미 정지된 회원이면 처음 정지한 시각은 그대로 둔다(Member.suspend)
+        found.get().suspend();
+        // 이벤트는 이미 정지된 회원에게도 다시 낸다. 정지와 거의 동시에 시작한 라이브는 남을 수 있다: 세션 필터는 요청이 시작될 때 한 번만 보므로,
+        // 필터를 지난 "방송 시작" 요청이 정지 커밋 뒤에 방송을 만들면 정지 때의 정리가 그 방송을 보지 못한다(check-then-act 경쟁).
+        // 다시 내면 운영자가 정지를 한 번 더 눌러 그 방송을 끝낼 수 있고, 듣는 쪽(라이브 종료)은 이미 끝난 방송에 아무 일도 하지 않아 해가 없다
+        events.publishEvent(new MemberSuspended(memberId));
         return true;
     }
 

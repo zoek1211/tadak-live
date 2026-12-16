@@ -1,6 +1,7 @@
 package kr.devcourse.chzzk.report;
 
 import kr.devcourse.chzzk.member.AccountDeletionService;
+import kr.devcourse.chzzk.member.AccountDeletionSettings;
 import kr.devcourse.chzzk.member.Member;
 import kr.devcourse.chzzk.member.MemberPrincipal;
 import kr.devcourse.chzzk.member.MemberService;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
  *
  * <p>비밀번호 확인 없이 탈퇴시키는 유일한 진입점이다({@link AccountDeletionService#execute}). 그래서 두 겹으로 좁힌다:
  * 운영자만 부를 수 있고, <b>정지된 회원만</b> 대상이다(정지되지 않은 회원은 스스로 탈퇴할 수 있다).
+ * 탈퇴 기능 스위치가 꺼져 있으면 이 입구도 닫힌다(모든 탈퇴 입구가 같은 스위치를 본다).
  * 요청 메일에는 회원 번호가 아니라 로그인 아이디가 오므로 아이디로 찾는다. 처리하면 실행 기록에 운영자와 대상의 회원 번호를 남긴다.
  */
 @Controller
@@ -32,9 +34,11 @@ class AdminMemberController {
     private final MemberService members;
     private final AccountDeletionService accountDeletion;
     private final ReportService reports;
+    private final AccountDeletionSettings deletion;
 
     AdminMemberController(ModerationProperties moderation, MemberService members, AccountDeletionService accountDeletion,
-                          ReportService reports) {
+                          ReportService reports, AccountDeletionSettings deletion) {
+        this.deletion = deletion;
         this.moderation = moderation;
         this.members = members;
         this.accountDeletion = accountDeletion;
@@ -52,6 +56,11 @@ class AdminMemberController {
                   @AuthenticationPrincipal MemberPrincipal me) {
         // 운영자 검사가 맨 먼저다: 운영자가 아닌 요청에는 그 아이디의 회원이 있는지조차 알려 주지 않는다
         moderation.requireAdmin(me);
+        // 탈퇴 스위치(chzzk.account.deletion-enabled)를 이 입구도 따른다. 탈퇴 처리에 문제가 생겨 스위치를 내렸는데
+        // 이 폼으로 같은 탈퇴 경로가 돌면 스위치가 무의미하다. 게다가 이쪽은 비밀번호 확인도 없고 되돌릴 수 없다
+        if (!deletion.enabled()) {
+            throw new InvalidProxyDeletionException("탈퇴 기능이 꺼져 있어 대리 탈퇴를 처리할 수 없습니다. 기능을 다시 켠 뒤 처리해 주세요.");
+        }
         if (!confirm) {
             throw new InvalidProxyDeletionException("되돌릴 수 없는 처리입니다. 확인란에 체크해 주세요.");
         }

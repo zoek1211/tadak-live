@@ -92,15 +92,20 @@ class LiveMemberSuspendedTest {
     }
 
     @Test
-    void 이미_정지된_회원을_다시_정지해도_처음_정지한_시각이_그대로이고_정지_이벤트를_다시_내지_않는다() {
+    void 이미_정지된_회원을_다시_정지하면_처음_정지한_시각은_그대로이고_그_사이_남은_방송을_끝낸다() {
         members.suspend(memberId);
         var firstSuspendedAt = members.findById(memberId).orElseThrow().getSuspendedAt();
+        // 정지와 거의 동시에 시작해 정리를 피한 방송을 흉내 낸다: 세션 필터를 이미 지난 "방송 시작" 요청이 정지 커밋 뒤에 방송을 만든 경우다.
+        // (서비스는 정지 여부를 다시 보지 않는다. 막는 것은 요청이 시작될 때의 필터다)
+        Long leftoverLiveId = lives.start("정지 뒤에 남은 라이브", memberId).id();
 
         assertThat(members.suspend(memberId)).isTrue();
 
         assertThat(members.findById(memberId).orElseThrow().getSuspendedAt()).isEqualTo(firstSuspendedAt);
-        // 이벤트는 처음 정지할 때 한 번만: 듣는 쪽(라이브 종료 등)이 같은 일을 두 번 하지 않는다
-        assertThat(SuspendedRecorder.SUSPENDED).filteredOn(memberId::equals).hasSize(1);
+        // 이벤트를 다시 내므로 운영자가 정지를 한 번 더 누르면 남은 방송이 끝난다
+        assertThat(SuspendedRecorder.SUSPENDED).filteredOn(memberId::equals).hasSize(2);
+        assertThat(lives.find(leftoverLiveId)).hasValueSatisfying(live -> assertThat(live.isOnAir()).isFalse());
+        assertThat(EndedRecorder.ENDED).contains(leftoverLiveId);
     }
 
     @Test

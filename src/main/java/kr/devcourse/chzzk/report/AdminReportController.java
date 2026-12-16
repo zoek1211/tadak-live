@@ -3,6 +3,8 @@ package kr.devcourse.chzzk.report;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import kr.devcourse.chzzk.member.MemberPrincipal;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -15,10 +17,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 
 /**
  * 운영자 신고 처리 화면(SPEC-ugc-moderation.md 가정 7). 로그인은 보안 설정이 막고(비로그인이면 로그인 화면으로),
- * 운영자인지는 모든 요청이 {@link #requireAdmin}으로 먼저 확인한다(아니면 403). 화면의 링크를 숨기는 것은 편의일 뿐이다.
+ * 운영자인지는 모든 요청이 {@link ModerationProperties#requireAdmin}으로 먼저 확인한다(아니면 403). 화면의 링크를 숨기는 것은 편의일 뿐이다.
  */
 @Controller
 class AdminReportController {
+
+    private static final Logger log = LoggerFactory.getLogger(AdminReportController.class);
 
     private final ReportService reports;
     private final ModerationProperties moderation;
@@ -48,7 +52,10 @@ class AdminReportController {
     @PostMapping("/admin/reports/{id}/suspend-member")
     String suspendMember(@PathVariable Long id, @AuthenticationPrincipal MemberPrincipal me) {
         moderation.requireAdmin(me);
-        reports.suspendMember(id, me.memberId());
+        Long suspendedMemberId = reports.suspendMember(id);
+        // 감사 기록: 되돌리기 어려운 운영자 처분은 누가 언제 누구에게 했는지 남긴다. 서비스의 트랜잭션이 커밋된 뒤라 실제로 일어난 처분만 남는다.
+        // 번호만 남기고 아이디·닉네임은 남기지 않는다(회원이 탈퇴한 뒤에도 남는 기록이라)
+        log.info("이용 정지: 운영자 회원 번호={}, 대상 회원 번호={}, 신고 번호={}", me.memberId(), suspendedMemberId, id);
         return "redirect:/admin/reports";
     }
 
