@@ -215,12 +215,13 @@ public class ReportService {
      * 그 회원의 콘텐츠는 지우지 않는다: 지울 것은 콘텐츠 신고에서 따로 처리한다.
      * 운영자 검사는 부르는 쪽(컨트롤러)이 한다.
      *
-     * @return 정지된 회원의 번호. 부르는 쪽이 감사 기록을 남기는 데 쓴다(화면에는 내지 않는다)
+     * @return 정지된 회원의 번호(부르는 쪽이 감사 기록을 남기는 데 쓴다. 화면에는 내지 않는다).
+     *         정지할 회원이 없어 신고만 닫았으면 비어 있다: 일어나지 않은 정지가 기록되지 않게 반환 타입으로 드러낸다
      * @throws ReportNotFoundException          없는 신고이거나 이미 처리함
      * @throws UnsupportedReportActionException 회원 신고가 아니거나, 대상이 운영자
      */
     @Transactional
-    Long suspendMember(Long reportId) {
+    Optional<Long> suspendMember(Long reportId) {
         List<Report> sameTarget = lockOpenSameTarget(reportId);
         Report report = sameTarget.get(0);
         if (report.getTargetType() != ReportTargetType.MEMBER) {
@@ -238,7 +239,7 @@ public class ReportService {
         // TARGET_GONE 쪽은 그 정리가 빠진 데이터를 만났을 때 신고가 영영 열려 있지 않게 하는 안전망이다
         close(sameTarget, suspended ? ReportStatus.MEMBER_SUSPENDED : ReportStatus.TARGET_GONE);
         // 감사 기록은 여기서 남기지 않는다: 이 줄은 커밋 전이라, 커밋이 실패하면 일어나지 않은 처분이 기록에 남는다. 컨트롤러가 커밋 뒤에 남긴다
-        return memberId;
+        return suspended ? Optional.of(memberId) : Optional.empty();
     }
 
     /**

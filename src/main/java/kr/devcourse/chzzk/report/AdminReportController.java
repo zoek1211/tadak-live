@@ -52,10 +52,11 @@ class AdminReportController {
     @PostMapping("/admin/reports/{id}/suspend-member")
     String suspendMember(@PathVariable Long id, @AuthenticationPrincipal MemberPrincipal me) {
         moderation.requireAdmin(me);
-        Long suspendedMemberId = reports.suspendMember(id);
-        // 감사 기록: 되돌리기 어려운 운영자 처분은 누가 언제 누구에게 했는지 남긴다. 서비스의 트랜잭션이 커밋된 뒤라 실제로 일어난 처분만 남는다.
+        // 감사 기록: 되돌리기 어려운 운영자 처분은 누가 언제 누구에게 했는지 남긴다. 서비스의 트랜잭션이 커밋된 뒤이고,
+        // 실제로 정지됐을 때만(Optional 이 차 있을 때만) 남긴다: 감사 기록에서는 빠진 줄보다 일어나지 않은 일이 적힌 줄이 더 나쁘다.
         // 번호만 남기고 아이디·닉네임은 남기지 않는다(회원이 탈퇴한 뒤에도 남는 기록이라)
-        log.info("이용 정지: 운영자 회원 번호={}, 대상 회원 번호={}, 신고 번호={}", me.memberId(), suspendedMemberId, id);
+        reports.suspendMember(id).ifPresent(suspendedMemberId -> log.info(
+                "이용 정지: 운영자 회원 번호={}, 대상 회원 번호={}, 신고 번호={}", me.memberId(), suspendedMemberId, id));
         return "redirect:/admin/reports";
     }
 
