@@ -31,6 +31,8 @@
             <div class="comment-actions" th:unless="${c.mine}">
                 <a class="button button-small" th:href="@{/reports/new(type='COMMENT',id=${c.id})}">신고</a>
                 <a class="button button-small" th:href="@{/reports/new(type='COMMENT_AUTHOR',id=${c.id})}">작성자 신고</a>
+                <!--/* 차단도 댓글 번호로 한다. 누르면 확인 화면으로 간다(SPEC-ugc-moderation.md 가정 3) */-->
+                <a class="button button-small" th:href="@{/blocks/new(type='COMMENT_AUTHOR',id=${c.id})}">작성자 차단</a>
             </div>
         </li>
     </ul>
@@ -101,11 +103,12 @@
                 box.append(details, del);
                 return box;
             }
-            // 남의 댓글의 신고 링크. 서버 렌더링(위 th:unless="${c.mine}")과 같은 주소·글자를 낸다
+            // 남의 댓글의 신고·차단 링크. 서버 렌더링(위 th:unless="${c.mine}")과 같은 주소·글자를 낸다
             function reportLinks(c) {
                 var box = document.createElement('div');
                 box.className = 'comment-actions';
-                [['신고', '/reports/new?type=COMMENT&id='], ['작성자 신고', '/reports/new?type=COMMENT_AUTHOR&id=']]
+                [['신고', '/reports/new?type=COMMENT&id='], ['작성자 신고', '/reports/new?type=COMMENT_AUTHOR&id='],
+                    ['작성자 차단', '/blocks/new?type=COMMENT_AUTHOR&id=']]
                     .forEach(function (pair) {
                         var link = document.createElement('a');
                         link.className = 'button button-small';

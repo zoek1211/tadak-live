@@ -4,6 +4,7 @@ import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import kr.devcourse.chzzk.broadcast.RecordedBroadcastDeleted;
 import kr.devcourse.chzzk.broadcast.RecordedBroadcastRepository;
 import kr.devcourse.chzzk.live.LiveBroadcastRepository;
@@ -11,6 +12,7 @@ import kr.devcourse.chzzk.live.LiveDeleted;
 import kr.devcourse.chzzk.member.Member;
 import kr.devcourse.chzzk.member.MemberDeleting;
 import kr.devcourse.chzzk.moderation.BannedWords;
+import kr.devcourse.chzzk.moderation.BlockService;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -48,9 +50,12 @@ public class CommentService {
     private final LiveBroadcastRepository live;
     private final EntityManager entityManager;
     private final BannedWords bannedWords;
+    private final BlockService blocks;
 
     CommentService(CommentRepository comments, RecordedBroadcastRepository recorded,
-                   LiveBroadcastRepository live, EntityManager entityManager, BannedWords bannedWords) {
+                   LiveBroadcastRepository live, EntityManager entityManager, BannedWords bannedWords,
+                   BlockService blocks) {
+        this.blocks = blocks;
         this.comments = comments;
         this.recorded = recorded;
         this.live = live;
@@ -58,10 +63,16 @@ public class CommentService {
         this.bannedWords = bannedWords;
     }
 
-    /** 방송의 댓글을 오래된 순으로 돌려준다. 누구나 읽을 수 있고, {@code viewerId}(비로그인이면 null)의 댓글은 mine이 된다. */
+    /**
+     * 방송의 댓글을 오래된 순으로 돌려준다. 누구나 읽을 수 있고, {@code viewerId}(비로그인이면 null)의 댓글은 mine이 된다.
+     * 보는 사람이 차단한 회원의 댓글은 뺀다(SPEC-ugc-moderation.md 가정 3). 차단은 보는 사람 기준이라 댓글을 지우지 않고 여기서 거른다:
+     * 화면(HTML)과 JSON 이 모두 이 메서드를 거치므로 한 곳에서 거르면 둘 다 걸러진다.
+     */
     @Transactional(readOnly = true)
     public List<CommentView> list(BroadcastKind kind, Long broadcastId, Long viewerId) {
+        Set<Long> hiddenAuthors = blocks.blockedBy(viewerId);
         return comments.findOldestFirst(kind, broadcastId).stream()
+                .filter(c -> !hiddenAuthors.contains(c.getAuthor().getId()))
                 .map(c -> view(c, viewerId))
                 .toList();
     }
@@ -80,10 +91,17 @@ public class CommentService {
                 c.getAuthor().getNickname(), c.getBody(), c.getKind(), c.getBroadcastId()));
     }
 
-    /** 회원이 방송에 댓글을 단다. 없는 방송이면 {@link BroadcastNotFoundException}, 본문 규칙 위반(금지어 포함)이면 {@link InvalidCommentException}. */
+    /**
+     * 회원이 방송에 댓글을 단다. 없는 방송이면 {@link BroadcastNotFoundException}, 본문 규칙 위반(금지어 포함)이면 {@link InvalidCommentException}.
+     * 방송 소유자가 이 회원을 차단했다면 쓸 수 없다({@link InvalidCommentException}, SPEC-ugc-moderation.md 가정 3).
+     */
     @Transactional
     public CommentView add(BroadcastKind kind, Long broadcastId, Long memberId, String body) {
-        requireBroadcast(kind, broadcastId);
+        Long ownerId = ownerIdOf(kind, broadcastId);
+        if (blocks.isBlocked(ownerId, memberId)) {
+            // 누가 막았는지는 적지 않는다. 다만 "이 방송"이라고는 알린다: 이유 없이 실패하면 같은 댓글을 계속 다시 보내게 된다
+            throw new InvalidCommentException("이 방송에는 댓글을 쓸 수 없습니다.");
+        }
         String validBody = validBody(body);
         Member author = entityManager.getReference(Member.class, memberId);
         Comment saved = comments.save(new Comment(kind, broadcastId, author, validBody));
@@ -168,6 +186,15 @@ public class CommentService {
         if (!exists) {
             throw new BroadcastNotFoundException();
         }
+    }
+
+    /** 방송 소유자의 회원 번호. 소유자 없는 방송(회원 기능 이전 데이터)이면 null, 없는 방송이면 {@link BroadcastNotFoundException}. */
+    private Long ownerIdOf(BroadcastKind kind, Long id) {
+        Member owner = switch (kind) {
+            case RECORDED -> recorded.findById(id).orElseThrow(BroadcastNotFoundException::new).getOwner();
+            case LIVE -> live.findById(id).orElseThrow(BroadcastNotFoundException::new).getOwner();
+        };
+        return owner == null ? null : owner.getId();
     }
 
     private static CommentView view(Comment c, Long viewerId) {

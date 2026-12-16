@@ -45,10 +45,17 @@ public class ReportService {
 
         /** 신고 접수 안내가 보이게 돌아갈 주소. */
         public String returnUrlAfterReport() {
-            return returnPath + "?reported" + returnAnchor;
+            // 앵커(#comments)는 붙이지 않는다: 붙이면 화면이 댓글 위치로 내려가 맨 위의 접수 안내가 보이지 않는다
+            return returnPath + "?reported";
         }
 
-        /** 신고하지 않고 돌아갈 주소. */
+        /** 차단 안내가 보이게 돌아갈 주소. */
+        public String returnUrlAfterBlock() {
+            // 신고와 같은 이유로 앵커를 붙이지 않는다(맨 위의 안내가 보이게)
+            return returnPath + "?blocked";
+        }
+
+        /** 신고(차단)하지 않고 돌아갈 주소. */
         public String returnUrl() {
             return returnPath + returnAnchor;
         }
@@ -130,6 +137,24 @@ public class ReportService {
                 throw e;
             }
             throw new InvalidReportException(ALREADY_REPORTED);
+        }
+        return target;
+    }
+
+    /**
+     * 댓글·방송 번호로 그 작성자·소유자(회원)를 찾는다. 차단 화면이 쓴다: 회원 번호를 화면에 내보내지 않으므로 차단도 신고처럼
+     * 댓글·방송 번호로 받고, 번호를 회원으로 바꾸는 일은 이 층이 한다(SPEC-ugc-moderation.md 가정 2).
+     *
+     * @param requestType 회원을 가리키는 종류(COMMENT_AUTHOR·BROADCAST_OWNER·LIVE_OWNER)
+     * @return 대상 회원. {@code subjectId} 가 회원 번호, {@code preview} 가 닉네임
+     * @throws ReportTargetNotFoundException 없는 댓글·방송이거나 소유자 없는 방송
+     * @throws IllegalArgumentException      회원을 가리키지 않는 종류(콘텐츠 신고용 종류)
+     */
+    @Transactional(readOnly = true)
+    public Target memberOf(ReportRequestType requestType, Long id) {
+        Target target = resolve(requestType, id);
+        if (target.type() != ReportTargetType.MEMBER) {
+            throw new IllegalArgumentException("회원을 가리키는 종류가 아닙니다: " + requestType);
         }
         return target;
     }

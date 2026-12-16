@@ -61,6 +61,12 @@ class LegalPagesWebTest {
         }
 
         @Test
+        void 처리방침에_차단_항목이_있다() throws Exception {
+            // 차단을 저장하기 시작하는 PR 이 표에 함께 적는다(SPEC-ugc-moderation.md 가정 9)
+            assertThat(page(context, "/privacy")).contains("차단한 회원, 차단된 회원, 차단 시각");
+        }
+
+        @Test
         void 처리방침에_이용_정지_시각과_운영자_처분_기록이_있다() throws Exception {
             String html = page(context, "/privacy");
             // 이용 정지를 저장하기 시작하는 PR 이 표에 함께 적는다(SPEC-ugc-moderation.md 가정 9)

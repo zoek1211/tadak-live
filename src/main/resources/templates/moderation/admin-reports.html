@@ -26,9 +26,10 @@
                 <th:block th:if="${r.sameTargetCount() > 1}">· <strong th:text="'같은 대상 신고 ' + ${r.sameTargetCount()} + '건'">같은 대상 신고 2건</strong></th:block>
             </p>
             <!--/* 대상 요약과 신고 설명은 사용자가 쓴 글이라 th:text 로만 넣는다(CODING_STANDARDS "화면") */-->
-            <p class="report-preview" th:unless="${r.gone()}">
-                <a th:if="${r.link() != null}" th:href="@{${r.link()}}" th:text="${r.preview()}">신고된 내용</a>
-                <span th:if="${r.link() == null}" th:text="${r.preview()}">신고된 회원</span>
+            <!--/* report-preview 는 줄바꿈을 그대로 보이는(pre-wrap) 클래스라 글자를 담은 요소에만 붙인다: 감싸는 p 에 붙이면 템플릿의 들여쓰기가 화면에 나온다 */-->
+            <p th:unless="${r.gone()}">
+                <a class="report-preview" th:if="${r.link() != null}" th:href="@{${r.link()}}" th:text="${r.preview()}">신고된 내용</a>
+                <strong class="report-preview" th:if="${r.link() == null}" th:text="${r.preview()}">신고된 회원</strong>
             </p>
             <p class="report-preview meta" th:if="${r.gone()}">이미 삭제됨 (작성자가 지웠거나 회원이 탈퇴했습니다)</p>
             <p th:if="${r.description() != null}">설명: <span class="report-preview" th:text="${r.description()}">설명</span></p>
