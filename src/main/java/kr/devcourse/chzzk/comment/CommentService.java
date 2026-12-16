@@ -3,6 +3,7 @@ package kr.devcourse.chzzk.comment;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import kr.devcourse.chzzk.broadcast.RecordedBroadcastDeleted;
 import kr.devcourse.chzzk.broadcast.RecordedBroadcastRepository;
 import kr.devcourse.chzzk.live.LiveBroadcastRepository;
@@ -34,6 +35,14 @@ public class CommentService {
     public record Target(BroadcastKind kind, Long broadcastId) {
     }
 
+    /**
+     * 다른 모듈(신고)이 댓글 하나를 물을 때 받는 요약. 작성자 번호는 서버 안에서 "누구의 댓글인가"를 판단하는 데만 쓰고
+     * 화면이나 JSON 으로 내보내지 않는다.
+     */
+    public record CommentSummary(Long id, Long authorId, String authorNickname, String body, BroadcastKind kind,
+                                 Long broadcastId) {
+    }
+
     private final CommentRepository comments;
     private final RecordedBroadcastRepository recorded;
     private final LiveBroadcastRepository live;
@@ -62,6 +71,13 @@ public class CommentService {
     public List<CommentView> listExisting(BroadcastKind kind, Long broadcastId, Long viewerId) {
         requireBroadcast(kind, broadcastId);
         return list(kind, broadcastId, viewerId);
+    }
+
+    /** 댓글 하나의 요약. 없는 댓글이면 비어 있다. */
+    @Transactional(readOnly = true)
+    public Optional<CommentSummary> find(Long commentId) {
+        return comments.findById(commentId).map(c -> new CommentSummary(c.getId(), c.getAuthor().getId(),
+                c.getAuthor().getNickname(), c.getBody(), c.getKind(), c.getBroadcastId()));
     }
 
     /** 회원이 방송에 댓글을 단다. 없는 방송이면 {@link BroadcastNotFoundException}, 본문 규칙 위반(금지어 포함)이면 {@link InvalidCommentException}. */

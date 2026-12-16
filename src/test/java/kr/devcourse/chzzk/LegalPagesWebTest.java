@@ -89,7 +89,7 @@ class LegalPagesWebTest {
             String html = page(context, "/privacy");
             assertThat(html).contains("이용자의 권리", "개인정보 보호책임자");
             assertThat(html).contains("mailto:support@zoek.im");
-            assertThat(html).contains("2026년 12월 15일");
+            assertThat(html).contains("2026년 12월 16일");
         }
 
         @Test
@@ -118,7 +118,7 @@ class LegalPagesWebTest {
             assertThat(html).contains("부적절한 콘텐츠와 괴롭힘은 용납하지 않습니다");
             assertThat(html).contains("24시간 안에 확인");
             assertThat(html).contains("삭제", "이용을 정지");
-            assertThat(html).contains("mailto:support@zoek.im", "2026년 12월 15일");
+            assertThat(html).contains("mailto:support@zoek.im", "2026년 12월 16일");
         }
 
         @Test

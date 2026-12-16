@@ -399,6 +399,18 @@ h2 { font-size: 1.25rem; font-weight: 700; margin: 0; }
 /* 처리가 끝났음을 알리는 한 줄(예: 탈퇴 뒤 목록). 오류(.error)와 구분되게 차분한 색으로 */
 .page-notice { margin: 0 0 24px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; color: var(--text-soft); }
 
+/* 머리글 바로 아래에 뜨는 안내(신고 접수 등): 본문 폭에 맞춘다 */
+.site-notice { max-width: 1160px; margin: 16px auto 0; }
+
+/* ---------- 신고 ---------- */
+
+/* 신고할 내용 미리보기: 긴 댓글도 줄을 바꿔 다 보인다 */
+.report-preview { white-space: pre-wrap; overflow-wrap: anywhere; }
+.report-reasons { display: grid; gap: 8px; margin: 0; padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; }
+.report-reasons legend { padding: 0 4px; color: var(--muted); }
+/* 라디오와 글자를 한 줄에. 줄 전체를 누를 수 있게 높이를 준다(터치 대상 44px) */
+.choice { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+
 /* ---------- 내 정보 ---------- */
 
 /* 이름표(dt)와 값(dd)을 두 열로. 좁은 화면에서도 아이디가 길면 값 칸에서 줄을 바꾼다(.container 의 overflow-wrap) */
