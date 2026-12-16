@@ -1,6 +1,6 @@
 # Spec: account-deletion — V1
 
-Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("심사 요건: 회원 탈퇴") · 목표: 12/16 공개 서버 배포
+Status: implemented(2026-12-15 공개 서버 배포, #66~#70. 공개 서버·iPhone 앱 확인과 사용자 검토 2026-12-16, [#70](https://github.com/zoek1211/tadak-live/issues/70). 남은 경합은 [#127](https://github.com/zoek1211/tadak-live/issues/127)) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("심사 요건: 회원 탈퇴") · 목표: 12/16 공개 서버 배포
 
 ## Objective
 

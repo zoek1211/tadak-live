@@ -2,7 +2,7 @@
 
 Source spec: `SPEC-account-deletion.md`(2026-12-11 승인) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`
 
-**상태: 계획(2026-12-11).** 작업은 GitHub Issues에서 관리한다. 부모 이슈 #65 아래 하위 이슈이고, 순서는 차단(blocked-by) 관계로 걸려 있다. 작업 내용·완료 조건은 각 이슈가 기준이다.
+**상태: 완료(2026-12-16). 하위 이슈 #66~#70 을 모두 마쳤고 2026-12-15 에 공개 서버에 켰다.** 작업은 GitHub Issues에서 관리한다. 부모 이슈 #65 아래 하위 이슈이고, 순서는 차단(blocked-by) 관계로 걸려 있다. 작업 내용·완료 조건은 각 이슈가 기준이다.
 
 ## Overview
 
