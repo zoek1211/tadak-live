@@ -93,15 +93,11 @@ public class CommentService {
 
     /**
      * 회원이 방송에 댓글을 단다. 없는 방송이면 {@link BroadcastNotFoundException}, 본문 규칙 위반(금지어 포함)이면 {@link InvalidCommentException}.
-     * 방송 소유자가 이 회원을 차단했다면 쓸 수 없다({@link InvalidCommentException}, SPEC-ugc-moderation.md 가정 3).
+     * 방송 소유자가 이 회원을 차단했다면 쓸 수 없다({@link InvalidCommentException}, SPEC-ugc-moderation.md 가정 3). 수정도 같다.
      */
     @Transactional
     public CommentView add(BroadcastKind kind, Long broadcastId, Long memberId, String body) {
-        Long ownerId = ownerIdOf(kind, broadcastId);
-        if (blocks.isBlocked(ownerId, memberId)) {
-            // 누가 막았는지는 적지 않는다. 다만 "이 방송"이라고는 알린다: 이유 없이 실패하면 같은 댓글을 계속 다시 보내게 된다
-            throw new InvalidCommentException("이 방송에는 댓글을 쓸 수 없습니다.");
-        }
+        requireNotBlockedByOwner(kind, broadcastId, memberId);
         String validBody = validBody(body);
         Member author = entityManager.getReference(Member.class, memberId);
         Comment saved = comments.save(new Comment(kind, broadcastId, author, validBody));
@@ -113,11 +109,14 @@ public class CommentService {
      *
      * @throws CommentNotFoundException 없는 댓글
      * @throws NotCommentAuthorException 작성자가 아님
-     * @throws InvalidCommentException 본문 규칙 위반(금지어 포함)
+     * @throws InvalidCommentException 본문 규칙 위반(금지어 포함), 또는 방송 소유자가 이 회원을 차단함
      */
     @Transactional
     public Target edit(Long commentId, Long memberId, String body) {
         Comment comment = authoredComment(commentId, memberId);
+        // 수정도 "쓰기"다: 차단 전에 남긴 댓글을 고쳐 새 내용을 올리면 새 댓글을 쓴 것과 결과가 같다(다른 시청자에게 보인다).
+        // 삭제는 막지 않는다: 자기 글을 거두는 일이다
+        requireNotBlockedByOwner(comment.getKind(), comment.getBroadcastId(), memberId);
         comment.edit(validBody(body));
         return new Target(comment.getKind(), comment.getBroadcastId());
     }
@@ -185,6 +184,17 @@ public class CommentService {
         };
         if (!exists) {
             throw new BroadcastNotFoundException();
+        }
+    }
+
+    /**
+     * 방송 소유자가 이 회원을 차단했으면 {@link InvalidCommentException}(SPEC-ugc-moderation.md 가정 3). 댓글 내용을 바꾸는 모든 경로
+     * (작성·수정)가 거친다. 없는 방송이면 {@link BroadcastNotFoundException}.
+     */
+    private void requireNotBlockedByOwner(BroadcastKind kind, Long broadcastId, Long memberId) {
+        if (blocks.isBlocked(ownerIdOf(kind, broadcastId), memberId)) {
+            // 누가 막았는지는 적지 않는다. 다만 "이 방송"이라고는 알린다: 이유 없이 실패하면 같은 댓글을 계속 다시 보내게 된다
+            throw new InvalidCommentException("이 방송에는 댓글을 쓸 수 없습니다.");
         }
     }
 

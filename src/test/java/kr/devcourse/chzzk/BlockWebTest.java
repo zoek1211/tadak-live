@@ -213,6 +213,25 @@ class BlockWebTest {
     }
 
     @Test
+    void 차단당한_회원은_차단_전에_쓴_댓글을_고칠_수_없지만_지울_수는_있다() throws Exception {
+        MockHttpSession a = MemberSessions.signUpAs(mvc, "수정차단A");
+        MockHttpSession b = MemberSessions.signUpAs(mvc, "수정차단B");
+        Long recordedOfA = recordedBy(a, "수정 차단: A의 방송");
+        Long commentId = commentOn(recordedOfA, b, "차단 전에 쓴 원래 댓글");
+        mvc.perform(block(a, "COMMENT_AUTHOR", commentId)).andExpect(status().is3xxRedirection());
+
+        // 수정도 쓰기다: 고친 내용은 A 에게는 안 보여도 다른 시청자에게 보인다
+        mvc.perform(post("/comments/" + commentId + "/edit").session(b).param("body", "차단 뒤에 고친 내용"))
+                .andExpect(status().isBadRequest());
+        assertThat(comments.list(BroadcastKind.RECORDED, recordedOfA, null)).extracting(CommentService.CommentView::body)
+                .containsExactly("차단 전에 쓴 원래 댓글");
+
+        // 자기 글을 거두는 것은 막지 않는다
+        mvc.perform(post("/comments/" + commentId + "/delete").session(b)).andExpect(status().is3xxRedirection());
+        assertThat(comments.list(BroadcastKind.RECORDED, recordedOfA, null)).isEmpty();
+    }
+
+    @Test
     void 같은_회원을_두_번_차단해도_차단은_한_건이다() throws Exception {
         MockHttpSession a = signUp("twicea1", "두번차단A");
         MockHttpSession b = signUp("twiceb1", "두번차단B");

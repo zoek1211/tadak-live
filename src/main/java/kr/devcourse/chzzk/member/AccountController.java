@@ -4,6 +4,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.time.Instant;
+import java.util.Map;
+import java.util.List;
 import kr.devcourse.chzzk.moderation.BlockService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -66,10 +68,12 @@ class AccountController {
         model.addAttribute("deletionEnabled", deletion.enabled());
         // 차단한 회원 목록(SPEC-ugc-moderation.md 가정 3). 차단 저장소는 회원을 번호로만 알아, 닉네임은 여기서 찾는다.
         // 탈퇴한 회원의 차단은 탈퇴 때 지워지므로 여기 남아 있지 않다
-        model.addAttribute("blockedMembers", blocks.blocksOf(me.memberId()).stream()
+        List<BlockService.Block> myBlocks = blocks.blocksOf(me.memberId());
+        // 닉네임은 한 번에 읽는다: 차단마다 회원을 한 명씩 조회하면 차단 수만큼 쿼리가 나간다(N+1)
+        Map<Long, String> nicknames = members.nicknamesOf(myBlocks.stream().map(BlockService.Block::blockedId).toList());
+        model.addAttribute("blockedMembers", myBlocks.stream()
                 .map(block -> new BlockedMemberView(block.id(),
-                        members.findById(block.blockedId()).map(Member::getNickname).orElse(Member.DELETED_NICKNAME),
-                        block.blockedAt()))
+                        nicknames.getOrDefault(block.blockedId(), Member.DELETED_NICKNAME), block.blockedAt()))
                 .toList());
         return "member/account";
     }
