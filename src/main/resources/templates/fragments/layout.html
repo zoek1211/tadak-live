@@ -37,6 +37,8 @@
         </th:block>
         <th:block th:if="${currentMember != null}">
             <!--/* 닉네임 = 내 정보로 가는 길(SPEC-account-deletion.md 가정 5). 탈퇴도 여기서 시작한다 */-->
+            <!--/* 운영자에게만: 처리 안 된 신고 수(AdminAdvice 가 운영자일 때만 값을 싣는다). 신고 알림이 따로 없어 여기서 알아챈다 */-->
+            <a class="button button-ghost" th:if="${openReportCount != null}" th:href="@{/admin/reports}">신고 <span class="badge" th:text="${openReportCount}">0</span></a>
             <a class="member-name" th:href="@{/account}" th:text="${currentMember.nickname()}">닉네임</a>
             <form method="post" th:action="@{/logout}" class="inline-form">
                 <button type="submit" class="button button-ghost">로그아웃</button>

@@ -1,6 +1,11 @@
 package kr.devcourse.chzzk.report;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 import kr.devcourse.chzzk.broadcast.RecordedBroadcast;
 import kr.devcourse.chzzk.broadcast.RecordedBroadcastNotFoundException;
 import kr.devcourse.chzzk.broadcast.RecordedBroadcastService;
@@ -10,6 +15,7 @@ import kr.devcourse.chzzk.comment.CommentService.CommentSummary;
 import kr.devcourse.chzzk.live.LiveBroadcast;
 import kr.devcourse.chzzk.live.LiveBroadcastService;
 import kr.devcourse.chzzk.member.Member;
+import kr.devcourse.chzzk.member.MemberService;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -48,14 +54,36 @@ public class ReportService {
         }
     }
 
+    /**
+     * 운영자 화면에 보여 줄 처리 안 된 신고 한 건.
+     *
+     * @param targetLabel      대상 종류 이름(댓글·다시 보기·라이브 방송·회원)
+     * @param gone             대상이 이미 사라졌는가(작성자가 지웠거나 회원이 탈퇴). 그러면 preview·link 는 null
+     * @param preview          대상 요약(댓글 본문·방송 제목·닉네임)
+     * @param link             대상을 볼 수 있는 화면. 회원 신고면 null
+     * @param sameTargetCount  같은 대상의 처리 안 된 신고 수(이 신고 포함)
+     * @param reporterNickname 신고한 회원. 운영자에게만 보인다(신고당한 사람에게는 알리지 않는다)
+     * @param contentDeletable 지울 콘텐츠가 있는 종류인가(회원 신고는 아니다)
+     */
+    public record OpenReport(Long id, String targetLabel, boolean gone, String preview, String link, String reason,
+                             String description, Instant createdAt, long sameTargetCount, String reporterNickname,
+                             boolean contentDeletable) {
+    }
+
+    /** 대상이 아직 있을 때의 요약과 볼 수 있는 화면(회원이면 link 는 null). */
+    private record Existing(String preview, String link) {
+    }
+
     private final ReportRepository reports;
+    private final MemberService members;
     private final CommentService comments;
     private final RecordedBroadcastService recordedBroadcasts;
     private final LiveBroadcastService liveBroadcasts;
 
-    ReportService(ReportRepository reports, CommentService comments, RecordedBroadcastService recordedBroadcasts,
-                  LiveBroadcastService liveBroadcasts) {
+    ReportService(ReportRepository reports, MemberService members, CommentService comments,
+                  RecordedBroadcastService recordedBroadcasts, LiveBroadcastService liveBroadcasts) {
         this.reports = reports;
+        this.members = members;
         this.comments = comments;
         this.recordedBroadcasts = recordedBroadcasts;
         this.liveBroadcasts = liveBroadcasts;
@@ -120,6 +148,126 @@ public class ReportService {
             }
         }
         return false;
+    }
+
+    /**
+     * 처리 안 된 신고를 최신순으로 돌려준다. 운영자 화면용이다: 신고한 회원이 들어 있으므로 부르는 쪽이 운영자인지 먼저 확인한다.
+     * 신고마다 대상과 신고자를 따로 조회한다. 신고는 하루 몇 건 수준이라 그대로 두고, 많아지면 종류별로 묶어 읽는다.
+     */
+    @Transactional(readOnly = true)
+    public List<OpenReport> open() {
+        List<Report> open = reports.findByStatusOrderByCreatedAtDescIdDesc(ReportStatus.OPEN);
+        Map<String, Long> countByTarget = open.stream()
+                .collect(Collectors.groupingBy(ReportService::targetKey, Collectors.counting()));
+        return open.stream().map(report -> {
+            Optional<Existing> existing = existing(report.getTargetType(), report.getTargetId());
+            return new OpenReport(report.getId(), report.getTargetType().label(), existing.isEmpty(),
+                    existing.map(Existing::preview).orElse(null), existing.map(Existing::link).orElse(null),
+                    report.getReason().label(), report.getDescription(), report.getCreatedAt(),
+                    countByTarget.get(targetKey(report)),
+                    members.findById(report.getReporterId()).map(Member::getNickname).orElse("알 수 없음"),
+                    report.getTargetType() != ReportTargetType.MEMBER);
+        }).toList();
+    }
+
+    /**
+     * 운영자가 신고된 콘텐츠를 지우고 같은 대상의 신고를 함께 닫는다. 이미 지워진 대상이면 지울 것 없이 닫기만 한다.
+     * 운영자 검사는 부르는 쪽(컨트롤러)이 한다. 다른 패키지에서는 부를 수 없다.
+     *
+     * @throws ReportNotFoundException          없는 신고이거나 이미 처리함
+     * @throws UnsupportedReportActionException 회원 신고(지울 콘텐츠가 없다)
+     */
+    @Transactional
+    void deleteContent(Long reportId) {
+        List<Report> sameTarget = lockOpenSameTarget(reportId);
+        Report report = sameTarget.get(0);
+        // 방송을 지우면 댓글 정리는 방송 모듈이 내는 삭제 이벤트로 흐른다(방송 모듈은 댓글을 모른다)
+        boolean deleted = switch (report.getTargetType()) {
+            case COMMENT -> comments.deleteByAdmin(report.getTargetId());
+            case RECORDED -> recordedBroadcasts.deleteByAdmin(report.getTargetId());
+            case LIVE -> liveBroadcasts.deleteByAdmin(report.getTargetId());
+            case MEMBER -> throw new UnsupportedReportActionException("회원 신고에는 지울 콘텐츠가 없습니다. 다른 처리를 골라 주세요.");
+        };
+        close(sameTarget, deleted ? ReportStatus.CONTENT_DELETED : ReportStatus.TARGET_GONE);
+    }
+
+    /**
+     * 운영자가 문제 없다고 보고 같은 대상의 신고를 닫는다. 콘텐츠는 그대로 둔다. 대상이 이미 사라졌으면 그 사실로 닫는다.
+     * 운영자 검사는 부르는 쪽(컨트롤러)이 한다.
+     *
+     * @throws ReportNotFoundException 없는 신고이거나 이미 처리함
+     */
+    @Transactional
+    void dismiss(Long reportId) {
+        List<Report> sameTarget = lockOpenSameTarget(reportId);
+        Report report = sameTarget.get(0);
+        boolean gone = existing(report.getTargetType(), report.getTargetId()).isEmpty();
+        close(sameTarget, gone ? ReportStatus.TARGET_GONE : ReportStatus.DISMISSED);
+    }
+
+    /**
+     * 대상이 이미 사라진 처리 안 된 신고를 한 번에 닫는다. 방송을 지우면 그 방송의 댓글도 함께 지워져(방송 모듈의 삭제 이벤트)
+     * 그 댓글에 달린 신고가 "이미 삭제됨"으로 여러 건 남는데, 운영자가 하나씩 닫지 않게 한다.
+     * 저절로 닫지 않고 목록에 보여 준 뒤 닫게 하는 이유: 신고당한 뒤 스스로 지운 경우도 운영자가 한 번은 보게 하려는 것이다.
+     * 운영자 검사는 부르는 쪽(컨트롤러)이 한다.
+     *
+     * @return 닫은 신고 수
+     */
+    @Transactional
+    int closeAllGone() {
+        List<Report> gone = reports.findByStatusOrderByCreatedAtDescIdDesc(ReportStatus.OPEN).stream()
+                .filter(report -> existing(report.getTargetType(), report.getTargetId()).isEmpty()).toList();
+        // 잠그지 않는다: 닫기만 하고(지우는 것이 없다) 이미 닫힌 신고에는 close 가 아무 일도 하지 않아, 동시에 눌러도 결과가 같다
+        close(gone, ReportStatus.TARGET_GONE);
+        return gone.size();
+    }
+
+    /**
+     * 처리할 신고와 같은 대상의 처리 안 된 신고를 모두 잠가서 읽는다(이 신고 포함). 운영자 처리의 첫 단계다.
+     *
+     * <p>"열린 신고인지 확인 → 콘텐츠 삭제 → 닫기" 사이에 잠금이 없으면, 같은 대상을 거의 동시에 두 번 처리할 때(버튼 두 번 누름,
+     * 같은 대상의 다른 신고를 동시에 처리) 둘 다 확인을 통과해 같은 콘텐츠를 두 번 지우려다 늦은 쪽이 500 이 되거나,
+     * "문제 없음"과 "삭제"가 서로 덮어쓴다(check-then-act 경쟁). 잠가 두면 두 번째 요청은 첫 번째 커밋까지 기다렸다가
+     * 열린 신고가 없는 것을 보고 "이미 처리함"(404)으로 끝난다. 운영자가 한두 명이라 기다림이 문제 될 일은 없다.
+     *
+     * @return 같은 대상의 열린 신고(모두 대상이 같다). reportId 의 신고가 반드시 들어 있다
+     * @throws ReportNotFoundException 없는 신고이거나 이미 처리함
+     */
+    private List<Report> lockOpenSameTarget(Long reportId) {
+        // 대상(종류·번호)은 신고가 생긴 뒤 바뀌지 않으므로 잠그기 전에 읽어도 된다. 상태는 아래 잠금 쿼리가 DB 에서 다시 본다
+        Report report = reports.findById(reportId).orElseThrow(ReportNotFoundException::new);
+        List<Report> open = reports.lockByTarget(report.getTargetType(), report.getTargetId(), ReportStatus.OPEN);
+        if (open.stream().noneMatch(same -> same.getId().equals(reportId))) {
+            throw new ReportNotFoundException();
+        }
+        return open;
+    }
+
+    /** 신고들을 같은 결과로 닫는다. 같은 대상의 신고를 함께 닫아 운영자가 같은 것을 여러 번 처리하지 않게 한다. */
+    private static void close(List<Report> targets, ReportStatus result) {
+        targets.forEach(report -> report.close(result));
+    }
+
+    private static String targetKey(Report report) {
+        return report.getTargetType() + ":" + report.getTargetId();
+    }
+
+    /** 대상이 아직 있으면 그 요약. 지워졌거나 탈퇴했으면 비어 있다. */
+    private Optional<Existing> existing(ReportTargetType type, Long targetId) {
+        return switch (type) {
+            case COMMENT -> comments.find(targetId)
+                    .map(comment -> new Existing(comment.body(), broadcastPath(comment) + "#comments"));
+            case RECORDED -> {
+                try {
+                    yield Optional.of(new Existing(recordedBroadcasts.find(targetId).getTitle(), "/broadcasts/" + targetId));
+                } catch (RecordedBroadcastNotFoundException e) {
+                    yield Optional.empty();
+                }
+            }
+            case LIVE -> liveBroadcasts.find(targetId).map(live -> new Existing(live.getTitle(), "/live/" + targetId));
+            case MEMBER -> members.findById(targetId).filter(member -> !member.isDeleted())
+                    .map(member -> new Existing(member.getNickname(), null));
+        };
     }
 
     /** 회원이 한 신고를 모두 지운다(탈퇴: 그 회원의 데이터다). */

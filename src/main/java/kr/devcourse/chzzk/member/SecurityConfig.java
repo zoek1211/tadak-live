@@ -52,6 +52,8 @@ class SecurityConfig {
                                 "/comments/*/edit", "/comments/*/delete").authenticated()
                         // 신고: 로그인한 회원만(SPEC-ugc-moderation.md 가정 1). 비로그인이면 로그인 화면으로
                         .requestMatchers("/reports", "/reports/**").authenticated()
+                        // 운영자 화면: 로그인 필수. 운영자인지는 컨트롤러가 검사해 403(SPEC-ugc-moderation.md 가정 6)
+                        .requestMatchers("/admin/**").authenticated()
                         .anyRequest().permitAll())
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())

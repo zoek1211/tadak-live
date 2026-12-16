@@ -135,6 +135,19 @@ public class RecordedBroadcastService {
     }
 
     /**
+     * 운영자가 신고된 녹화방송을 지운다(SPEC-ugc-moderation.md 가정 7). 소유자가 아니어도, 소유자 없는 옛 방송이어도 지운다:
+     * 부르는 쪽(신고 모듈)이 운영자인지 먼저 확인한다. 지우는 방식은 소유자 삭제와 같다(댓글은 삭제 이벤트로, 영상 파일은 커밋 뒤).
+     *
+     * @return 지웠으면 true, 이미 없는 녹화방송이면 false(소유자가 먼저 지운 경우로, 오류가 아니다)
+     */
+    @Transactional
+    public boolean deleteByAdmin(Long id) {
+        Optional<RecordedBroadcast> broadcast = broadcasts.findById(id);
+        broadcast.ifPresent(this::remove);
+        return broadcast.isPresent();
+    }
+
+    /**
      * 회원이 탈퇴하면 그 회원의 녹화방송을 모두 지운다(SPEC-account-deletion.md 가정 2). 그 방송의 댓글은 삭제 이벤트로 함께 지워지고,
      * 영상 파일은 커밋 뒤에 지운다. 반드시 탈퇴 트랜잭션 안에서 돈다(MANDATORY): 새 트랜잭션을 열면 다른 정리가 실패해도
      * 이 삭제는 되돌려지지 않는다.

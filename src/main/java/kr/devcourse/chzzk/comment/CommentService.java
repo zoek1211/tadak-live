@@ -117,6 +117,18 @@ public class CommentService {
         return new Target(comment.getKind(), comment.getBroadcastId());
     }
 
+    /**
+     * 운영자가 신고된 댓글을 지운다(SPEC-ugc-moderation.md 가정 7). 작성자가 아니어도 지운다: 부르는 쪽(신고 모듈)이 운영자인지 먼저 확인한다.
+     *
+     * @return 지웠으면 true, 이미 없는 댓글이면 false(작성자가 먼저 지운 경우로, 오류가 아니다)
+     */
+    @Transactional
+    public boolean deleteByAdmin(Long commentId) {
+        Optional<Comment> comment = comments.findById(commentId);
+        comment.ifPresent(comments::delete);
+        return comment.isPresent();
+    }
+
     private Comment authoredComment(Long commentId, Long memberId) {
         Comment comment = comments.findById(commentId).orElseThrow(CommentNotFoundException::new);
         if (!comment.getAuthor().getId().equals(memberId)) {
