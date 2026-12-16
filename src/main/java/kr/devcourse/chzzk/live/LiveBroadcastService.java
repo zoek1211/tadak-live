@@ -82,6 +82,20 @@ public class LiveBroadcastService {
     }
 
     /**
+     * 운영자가 신고된 라이브 방송을 지운다(SPEC-ugc-moderation.md 가정 7). 방송 중이면 기존 종료 경로로 먼저 끝낸다:
+     * 시청자 종료 알림과 다른 인스턴스로의 전파가 커밋 뒤에 그대로 따라온다. 소유자가 아니어도 지운다:
+     * 부르는 쪽(신고 모듈)이 운영자인지 먼저 확인한다.
+     *
+     * @return 지웠으면 true, 이미 없는 라이브 방송이면 false(소유자가 먼저 지운 경우로, 오류가 아니다)
+     */
+    @Transactional
+    public boolean deleteByAdmin(Long id) {
+        Optional<LiveBroadcast> found = broadcasts.findById(id);
+        found.ifPresent(this::endAndRemove);
+        return found.isPresent();
+    }
+
+    /**
      * 회원이 탈퇴하면 그 회원의 라이브 방송을 모두 지운다(SPEC-account-deletion.md 가정 2·7). 방송 중이면 기존 종료 경로로 먼저 끝낸다:
      * 종료 이벤트(LiveEnded)를 내고, 시청자 알림과 다른 인스턴스로의 전파(SignalingHandler)는 커밋 뒤에 나가므로 되돌려지면 알림도 나가지 않는다.
      * 그 방송의 댓글은 삭제 이벤트(LiveDeleted)로 함께 지워진다. 반드시 탈퇴 트랜잭션 안에서 돈다(MANDATORY).
@@ -89,11 +103,14 @@ public class LiveBroadcastService {
     @EventListener
     @Transactional(propagation = Propagation.MANDATORY)
     void onMemberDeleting(MemberDeleting event) {
-        for (LiveBroadcast broadcast : broadcasts.findAllByOwnerId(event.memberId())) {
-            endAndAnnounce(broadcast);
-            broadcasts.delete(broadcast);
-            events.publishEvent(new LiveDeleted(broadcast.getId()));
-        }
+        broadcasts.findAllByOwnerId(event.memberId()).forEach(this::endAndRemove);
+    }
+
+    /** 방송 중이면 끝내고(종료 이벤트), 행을 지우고 삭제 이벤트(댓글 정리)를 낸다. 탈퇴 정리와 운영자 삭제가 함께 쓴다. */
+    private void endAndRemove(LiveBroadcast broadcast) {
+        endAndAnnounce(broadcast);
+        broadcasts.delete(broadcast);
+        events.publishEvent(new LiveDeleted(broadcast.getId()));
     }
 
     /** 방송을 찾아 소유자인지 확인한다. 없으면 {@link LiveNotFoundException}, 소유자가 아니면 {@link NotLiveOwnerException}. */
