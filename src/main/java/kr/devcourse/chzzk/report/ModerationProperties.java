@@ -34,6 +34,16 @@ public class ModerationProperties {
         return member != null && isAdmin(member.memberId(), member.getUsername());
     }
 
+    /**
+     * 운영자가 아니면 {@link AdminOnlyException}(403, AdminAdvice 가 처리). 운영자 전용 요청을 받는 컨트롤러 메서드가 맨 먼저 부른다:
+     * 화면에서 버튼을 숨기는 것만으로는 주소를 직접 부르는 요청을 막지 못한다.
+     */
+    void requireAdmin(MemberPrincipal member) {
+        if (!isAdmin(member)) {
+            throw new AdminOnlyException();
+        }
+    }
+
     /** 번호와 아이디가 둘 다 설정의 한 쌍과 맞는가. */
     boolean isAdmin(Long memberId, String loginId) {
         return memberId != null && loginId != null && loginId.equals(admins.get(memberId));

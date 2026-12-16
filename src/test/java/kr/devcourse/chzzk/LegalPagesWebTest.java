@@ -61,6 +61,15 @@ class LegalPagesWebTest {
         }
 
         @Test
+        void 처리방침에_이용_정지_시각과_정지된_회원의_탈퇴_요청_방법이_있다() throws Exception {
+            String html = page(context, "/privacy");
+            // 이용 정지를 저장하기 시작하는 PR 이 표에 함께 적는다(SPEC-ugc-moderation.md 가정 9)
+            assertThat(html).contains("이용 정지 시각");
+            // 정지된 회원은 로그인할 수 없어 스스로 탈퇴할 수 없다: 이메일로 요청하는 길을 알린다(가정 7)
+            assertThat(html).contains("이용이 정지된 회원은 로그인할 수 없으므로", "탈퇴를 요청하면");
+        }
+
+        @Test
         void 처리방침에_위탁과_국외_이전이_있다() throws Exception {
             String html = page(context, "/privacy");
             assertThat(html).contains("토스페이먼츠", "테스트 결제");
@@ -128,6 +137,8 @@ class LegalPagesWebTest {
             assertThat(html).contains("mailto:support@zoek.im");
             assertThat(html).contains("href=\"/privacy\"", "href=\"/download\"");
             assertThat(html).contains("신고");
+            // 정지된 회원이 탈퇴하는 길(SPEC-ugc-moderation.md 가정 7)
+            assertThat(html).contains("이용이 정지된 회원은 로그인할 수 없습니다", "탈퇴를 요청하면");
         }
     }
 

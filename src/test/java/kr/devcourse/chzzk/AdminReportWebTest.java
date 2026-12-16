@@ -138,6 +138,17 @@ class AdminReportWebTest {
                 .andReturn().getResponse().getContentAsString();
     }
 
+    /** 같은 회원으로 따로 로그인한 세션(다른 기기). */
+    MockHttpSession logIn(String loginId) throws Exception {
+        return (MockHttpSession) mvc.perform(post("/login").param("username", loginId).param("password", PASSWORD))
+                .andExpect(redirectedUrl("/"))
+                .andReturn().getRequest().getSession(false);
+    }
+
+    boolean isSuspended(String loginId) {
+        return members.findByLoginId(loginId).orElseThrow().isSuspended();
+    }
+
     // ---------- 누가 운영자인가 ----------
 
     @Test
@@ -362,5 +373,183 @@ class AdminReportWebTest {
                     .andReturn().getResponse().getContentAsString();
             assertThat(html).doesNotContain("/admin/reports");
         }
+    }
+
+    // ---------- 이용 정지 ----------
+
+    @Test
+    void 회원_신고를_이용_정지로_처리하면_로그인할_수_없고_남은_세션이_끊기며_그_회원의_신고가_함께_닫힌다() throws Exception {
+        MockHttpSession target = signUp("suspendme1", "정지될이");
+        MockHttpSession otherDevice = logIn("suspendme1");
+        MockHttpSession app = logIn("suspendme1");
+        MockHttpSession socket = logIn("suspendme1");
+        MockHttpSession a = MemberSessions.signUpAs(mvc, "정지신고자A");
+        MockHttpSession b = MemberSessions.signUpAs(mvc, "정지신고자B");
+        Long recordedId = recordedBy(target, "정지될 회원의 방송");
+        Long reportA = report(a, "BROADCAST_OWNER", recordedId, "정지: 신고 A");
+        Long reportB = report(b, "BROADCAST_OWNER", recordedId, "정지: 신고 B");
+        assertThat(open("정지: 신고 A").suspendable()).isTrue();
+
+        mvc.perform(post("/admin/reports/" + reportA + "/suspend-member").session(admin))
+                .andExpect(redirectedUrl("/admin/reports"));
+
+        assertThat(isSuspended("suspendme1")).isTrue();
+        // 다시 로그인할 수 없다(없는 회원·틀린 비밀번호와 같은 실패로 답한다)
+        mvc.perform(post("/login").param("username", "suspendme1").param("password", PASSWORD))
+                .andExpect(redirectedUrl("/login?error"));
+        // 로그인해 둔 세션은 다음 요청에서 끊긴다: 화면은 로그인 화면으로, 글쓰기도 되지 않는다
+        mvc.perform(get("/account").session(target)).andExpect(redirectedUrl("/login"));
+        mvc.perform(post("/broadcasts/" + recordedId + "/comments").session(otherDevice).param("body", "정지된 뒤 쓴 댓글"))
+                .andExpect(redirectedUrl("/login"));
+        assertThat(commentBodies(recordedId)).doesNotContain("정지된 뒤 쓴 댓글");
+        // fetch 와 새 WebSocket 핸드셰이크는 401
+        mvc.perform(get("/broadcasts/" + recordedId + "/comments").session(app).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/ws/live/1/broadcaster").session(socket)).andExpect(status().isUnauthorized());
+        // 같은 회원에 대한 신고가 함께 닫힌다
+        assertThat(isOpen(reportA)).isFalse();
+        assertThat(isOpen(reportB)).isFalse();
+        // 정지는 콘텐츠 삭제가 아니다: 그 회원의 방송은 남는다
+        mvc.perform(get("/broadcasts/" + recordedId)).andExpect(status().isOk());
+    }
+
+    @Test
+    void 정지되지_않은_회원은_그대로_쓴다() throws Exception {
+        MockHttpSession suspended = signUp("suspendme2", "옆에서정지된이");
+        MockHttpSession bystander = signUp("bystander1", "무관한이");
+        MockHttpSession reporter = MemberSessions.signUpAs(mvc, "옆신고자");
+        Long recordedId = recordedBy(suspended, "옆 사람 방송");
+        Long reportId = report(reporter, "BROADCAST_OWNER", recordedId, "옆 사람 정지 신고");
+
+        mvc.perform(post("/admin/reports/" + reportId + "/suspend-member").session(admin))
+                .andExpect(redirectedUrl("/admin/reports"));
+
+        assertThat(isSuspended("bystander1")).isFalse();
+        mvc.perform(get("/account").session(bystander)).andExpect(status().isOk());
+        logIn("bystander1");
+        mvc.perform(post("/broadcasts/" + recordedId + "/comments").session(bystander).param("body", "정지와 무관한 댓글"))
+                .andExpect(status().is3xxRedirection());
+        assertThat(commentBodies(recordedId)).contains("정지와 무관한 댓글");
+    }
+
+    @Test
+    void 정지하면_방송_중이던_라이브가_끝나고_지워지지는_않는다() throws Exception {
+        MockHttpSession target = signUp("suspendme3", "방송중정지");
+        MockHttpSession reporter = MemberSessions.signUpAs(mvc, "라이브정지신고자");
+        Long liveId = liveBy(target, "정지로 끝날 라이브");
+        Long reportId = report(reporter, "LIVE_OWNER", liveId, "방송 중 정지 신고");
+        assertThat(lives.find(liveId)).hasValueSatisfying(live -> assertThat(live.isOnAir()).isTrue());
+
+        mvc.perform(post("/admin/reports/" + reportId + "/suspend-member").session(admin))
+                .andExpect(redirectedUrl("/admin/reports"));
+
+        assertThat(lives.find(liveId)).hasValueSatisfying(live -> assertThat(live.isOnAir()).isFalse());
+    }
+
+    @Test
+    void 콘텐츠_신고는_이용_정지로_처리할_수_없다() throws Exception {
+        MockHttpSession owner = signUp("notsuspend1", "콘텐츠신고대상");
+        MockHttpSession reporter = MemberSessions.signUpAs(mvc, "콘텐츠정지신고자");
+        Long reportId = report(reporter, "RECORDED", recordedBy(owner, "콘텐츠 신고 방송"), "콘텐츠 신고 정지 시도");
+        assertThat(open("콘텐츠 신고 정지 시도").suspendable()).isFalse();
+
+        mvc.perform(post("/admin/reports/" + reportId + "/suspend-member").session(admin)).andExpect(status().isBadRequest());
+
+        assertThat(isSuspended("notsuspend1")).isFalse();
+        assertThat(isOpen(reportId)).isTrue();
+    }
+
+    @Test
+    void 운영자가_아니면_정지할_수_없다() throws Exception {
+        MockHttpSession target = signUp("notsuspend2", "정지안될이");
+        MockHttpSession reporter = MemberSessions.signUpAs(mvc, "권한없는정지신고자");
+        Long reportId = report(reporter, "BROADCAST_OWNER", recordedBy(target, "권한 없는 정지 방송"), "권한 없는 정지 시도");
+
+        mvc.perform(post("/admin/reports/" + reportId + "/suspend-member")).andExpect(redirectedUrl("/login"));
+        mvc.perform(post("/admin/reports/" + reportId + "/suspend-member").session(reporter)).andExpect(status().isForbidden());
+        mvc.perform(post("/admin/reports/" + reportId + "/suspend-member").session(sameNumberOnly))
+                .andExpect(status().isForbidden());
+
+        assertThat(isSuspended("notsuspend2")).isFalse();
+        assertThat(isOpen(reportId)).isTrue();
+    }
+
+    @Test
+    void 운영자는_정지할_수_없다() throws Exception {
+        MockHttpSession reporter = MemberSessions.signUpAs(mvc, "운영자신고자");
+        Long reportId = report(reporter, "BROADCAST_OWNER", recordedBy(admin, "운영자의 방송"), "운영자 정지 시도");
+
+        // 스스로를 정지하면 신고를 처리할 사람이 없어지고 화면으로는 되돌릴 수 없다
+        mvc.perform(post("/admin/reports/" + reportId + "/suspend-member").session(admin)).andExpect(status().isBadRequest());
+
+        assertThat(isSuspended("adminone")).isFalse();
+        assertThat(isOpen(reportId)).isTrue();
+        mvc.perform(get("/admin/reports").session(admin)).andExpect(status().isOk());
+        // 다른 테스트의 머리글 신고 수에 남지 않게 닫는다
+        mvc.perform(post("/admin/reports/" + reportId + "/dismiss").session(admin)).andExpect(redirectedUrl("/admin/reports"));
+    }
+
+    // ---------- 정지된 회원의 대리 탈퇴 ----------
+
+    @Test
+    void 비로그인이나_운영자가_아닌_회원은_대리_탈퇴를_시킬_수_없다() throws Exception {
+        signUp("proxykeep1", "대리탈퇴안될이");
+        members.suspend(members.findByLoginId("proxykeep1").orElseThrow().getId());
+        MockHttpSession member = MemberSessions.signUpAs(mvc, "보통회원대리");
+
+        mvc.perform(post("/admin/members/delete").param("loginId", "proxykeep1").param("confirm", "true"))
+                .andExpect(redirectedUrl("/login"));
+        mvc.perform(post("/admin/members/delete").session(member).param("loginId", "proxykeep1").param("confirm", "true"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/admin/members/delete").session(sameLoginIdOnly).param("loginId", "proxykeep1").param("confirm", "true"))
+                .andExpect(status().isForbidden());
+
+        assertThat(members.findByLoginId("proxykeep1")).isPresent();
+    }
+
+    @Test
+    void 정지되지_않은_회원이나_없는_아이디나_확인_없는_요청은_대리_탈퇴되지_않는다() throws Exception {
+        signUp("proxykeep2", "정지안된이");
+        signUp("proxykeep3", "확인없는이");
+        members.suspend(members.findByLoginId("proxykeep3").orElseThrow().getId());
+
+        String notSuspended = mvc.perform(post("/admin/members/delete").session(admin)
+                        .param("loginId", "proxykeep2").param("confirm", "true"))
+                .andExpect(status().isBadRequest()).andReturn().getResponse().getContentAsString();
+        assertThat(notSuspended).contains("정지된 회원만 대리 탈퇴할 수 있습니다");
+        mvc.perform(post("/admin/members/delete").session(admin).param("loginId", "nosuchmember").param("confirm", "true"))
+                .andExpect(status().isBadRequest());
+        // 확인란은 화면의 required 를 우회해도 서버가 막는다
+        mvc.perform(post("/admin/members/delete").session(admin).param("loginId", "proxykeep3"))
+                .andExpect(status().isBadRequest());
+
+        assertThat(members.findByLoginId("proxykeep2")).isPresent();
+        assertThat(members.findByLoginId("proxykeep3")).isPresent();
+    }
+
+    @Test
+    void 정지된_회원을_대리_탈퇴시키면_본인_탈퇴처럼_익명화되고_방송과_댓글이_지워진다() throws Exception {
+        MockHttpSession target = signUp("proxygone1", "대리탈퇴될이");
+        MockHttpSession owner = MemberSessions.signUpAs(mvc, "남의방송자");
+        Long ownRecordedId = recordedBy(target, "대리 탈퇴로 지워질 방송");
+        Long othersRecordedId = recordedBy(owner, "남의 방송");
+        commentOn(othersRecordedId, target, "대리 탈퇴로 지워질 댓글");
+        Long memberId = members.findByLoginId("proxygone1").orElseThrow().getId();
+        members.suspend(memberId);
+
+        mvc.perform(post("/admin/members/delete").session(admin).param("loginId", " proxygone1 ").param("confirm", "true"))
+                .andExpect(redirectedUrl("/admin/reports?memberDeleted"));
+
+        // 아이디가 풀리고(익명화) 회원 행은 탈퇴 상태로 남는다
+        assertThat(members.findByLoginId("proxygone1")).isEmpty();
+        assertThat(members.findById(memberId)).hasValueSatisfying(member -> {
+            assertThat(member.isDeleted()).isTrue();
+            // 누구였는지 알 수 없게 된 행에 정지 기록을 남기지 않는다
+            assertThat(member.isSuspended()).isFalse();
+        });
+        mvc.perform(get("/broadcasts/" + ownRecordedId)).andExpect(status().isNotFound());
+        assertThat(commentBodies(othersRecordedId)).doesNotContain("대리 탈퇴로 지워질 댓글");
+        assertThat(mvc.perform(get("/admin/reports").session(admin).param("memberDeleted", ""))
+                .andReturn().getResponse().getContentAsString()).contains("대리 탈퇴를 처리했습니다");
     }
 }

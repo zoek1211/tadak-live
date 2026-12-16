@@ -5,9 +5,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import kr.devcourse.chzzk.moderation.BannedWords;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** 회원 모듈의 공개 인터페이스. 가입 규칙(아이디·비밀번호·닉네임)을 이 모듈이 소유한다. */
 @Service
@@ -21,11 +23,14 @@ public class MemberService {
     private final MemberRepository members;
     private final PasswordEncoder passwordEncoder;
     private final BannedWords bannedWords;
+    private final ApplicationEventPublisher events;
 
-    MemberService(MemberRepository members, PasswordEncoder passwordEncoder, BannedWords bannedWords) {
+    MemberService(MemberRepository members, PasswordEncoder passwordEncoder, BannedWords bannedWords,
+                  ApplicationEventPublisher events) {
         this.members = members;
         this.passwordEncoder = passwordEncoder;
         this.bannedWords = bannedWords;
+        this.events = events;
     }
 
     /**
@@ -79,6 +84,29 @@ public class MemberService {
      */
     public static boolean isValidLoginId(String loginId) {
         return loginId != null && LOGIN_ID.matcher(loginId).matches();
+    }
+
+    /**
+     * 회원의 이용을 정지한다(SPEC-ugc-moderation.md 가정 7). 정지된 회원은 로그인할 수 없고(MemberDetailsService),
+     * 남은 세션은 다음 요청에서 끊긴다(DeletedMemberFilter). 방송 중이던 라이브는 {@link MemberSuspended} 이벤트를 받은
+     * 라이브 모듈이 같은 트랜잭션에서 끝낸다.
+     * <strong>권한 검사는 부르는 쪽의 책임이다.</strong> 운영자 확인을 마친 신고 처리(report 모듈)만 불러야 한다.
+     *
+     * @return 정지된 상태가 됐으면 true(이미 정지된 회원 포함). 없거나 탈퇴한 회원이면 false
+     */
+    @Transactional
+    public boolean suspend(Long memberId) {
+        Optional<Member> found = members.findById(memberId).filter(member -> !member.isDeleted());
+        if (found.isEmpty()) {
+            return false;
+        }
+        Member member = found.get();
+        if (!member.isSuspended()) {
+            member.suspend();
+            // 이미 정지된 회원에게 다시 내지 않는다: 그 회원은 로그인할 수 없어 끝낼 방송이 새로 생기지 않는다
+            events.publishEvent(new MemberSuspended(memberId));
+        }
+        return true;
     }
 
     public Optional<Member> findByLoginId(String loginId) {

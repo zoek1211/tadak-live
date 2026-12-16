@@ -37,12 +37,35 @@
                       onsubmit="return confirm('이 콘텐츠를 삭제할까요? 되돌릴 수 없습니다.')">
                     <button type="submit" class="button button-secondary">콘텐츠 삭제</button>
                 </form>
+                <form method="post" th:if="${r.suspendable() and !r.gone()}" th:action="@{/admin/reports/{id}/suspend-member(id=${r.id()})}"
+                      onsubmit="return confirm('이 회원의 이용을 정지할까요? 로그인할 수 없게 되고, 방송 중인 라이브가 끝납니다. 해제는 화면에서 할 수 없습니다.')">
+                    <button type="submit" class="button button-secondary">이용 정지</button>
+                </form>
                 <form method="post" th:action="@{/admin/reports/{id}/dismiss(id=${r.id()})}">
                     <button type="submit" class="button button-ghost" th:text="${r.gone()} ? '닫기' : '문제 없음'">문제 없음</button>
                 </form>
             </div>
         </li>
     </ul>
+
+    <!--/* 회원 대리 탈퇴(SPEC-ugc-moderation.md 가정 7): 정지된 회원은 로그인할 수 없어 이메일로 탈퇴를 요청한다.
+           요청 메일에 오는 것은 로그인 아이디라 아이디로 찾는다. 정지된 회원만 처리된다(서버가 검사, AdminMemberController). */-->
+    <section class="admin-section" id="proxy-deletion">
+        <h2>회원 대리 탈퇴</h2>
+        <p class="meta">이용이 정지된 회원이 이메일로 탈퇴를 요청했을 때만 씁니다. 처리하기 전에 닉네임과, 그 계정으로 올린 방송 제목이나 쓴 댓글 하나를 답장으로 물어 본인인지 확인하세요. 확신이 없으면 처리하지 않습니다.</p>
+        <p class="page-notice" role="status" th:if="${param.memberDeleted != null}">대리 탈퇴를 처리했습니다.</p>
+        <p class="error" role="alert" th:if="${memberError}" th:text="${memberError}">처리할 수 없습니다.</p>
+        <form method="post" th:action="@{/admin/members/delete}" class="form">
+            <label>로그인 아이디
+                <input name="loginId" type="text" required maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false">
+            </label>
+            <label class="checkbox">
+                <input type="checkbox" name="confirm" value="true" required>
+                <span>본인 확인을 마쳤고, 되돌릴 수 없음을 확인했습니다.</span>
+            </label>
+            <button type="submit" class="button button-secondary">대리 탈퇴</button>
+        </form>
+    </section>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
