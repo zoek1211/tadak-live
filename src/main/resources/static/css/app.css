@@ -409,6 +409,9 @@ h2 { font-size: 1.25rem; font-weight: 700; margin: 0; }
 .report { padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
 .report > p { margin: 0 0 8px; }
 .report .actions form { margin: 0; }
+/* 신고 목록 아래의 드문 운영 작업(대리 탈퇴). 목록과 구분되게 선을 긋고, 입력 칸이 화면 폭만큼 늘어나지 않게 한다 */
+.admin-section { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--border); }
+.admin-section .form { max-width: 420px; }
 
 /* 신고할 내용 미리보기: 긴 댓글도 줄을 바꿔 다 보인다 */
 .report-preview { white-space: pre-wrap; overflow-wrap: anywhere; }

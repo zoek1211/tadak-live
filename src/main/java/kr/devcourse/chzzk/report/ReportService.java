@@ -64,10 +64,11 @@ public class ReportService {
      * @param sameTargetCount  같은 대상의 처리 안 된 신고 수(이 신고 포함)
      * @param reporterNickname 신고한 회원. 운영자에게만 보인다(신고당한 사람에게는 알리지 않는다)
      * @param contentDeletable 지울 콘텐츠가 있는 종류인가(회원 신고는 아니다)
+     * @param suspendable      이용 정지로 처리할 수 있는 종류인가(회원 신고만)
      */
     public record OpenReport(Long id, String targetLabel, boolean gone, String preview, String link, String reason,
                              String description, Instant createdAt, long sameTargetCount, String reporterNickname,
-                             boolean contentDeletable) {
+                             boolean contentDeletable, boolean suspendable) {
     }
 
     /** 대상이 아직 있을 때의 요약과 볼 수 있는 화면(회원이면 link 는 null). */
@@ -79,9 +80,12 @@ public class ReportService {
     private final CommentService comments;
     private final RecordedBroadcastService recordedBroadcasts;
     private final LiveBroadcastService liveBroadcasts;
+    private final ModerationProperties moderation;
 
     ReportService(ReportRepository reports, MemberService members, CommentService comments,
-                  RecordedBroadcastService recordedBroadcasts, LiveBroadcastService liveBroadcasts) {
+                  RecordedBroadcastService recordedBroadcasts, LiveBroadcastService liveBroadcasts,
+                  ModerationProperties moderation) {
+        this.moderation = moderation;
         this.reports = reports;
         this.members = members;
         this.comments = comments;
@@ -166,7 +170,7 @@ public class ReportService {
                     report.getReason().label(), report.getDescription(), report.getCreatedAt(),
                     countByTarget.get(targetKey(report)),
                     members.findById(report.getReporterId()).map(Member::getNickname).orElse("알 수 없음"),
-                    report.getTargetType() != ReportTargetType.MEMBER);
+                    report.getTargetType() != ReportTargetType.MEMBER, report.getTargetType() == ReportTargetType.MEMBER);
         }).toList();
     }
 
@@ -206,6 +210,39 @@ public class ReportService {
     }
 
     /**
+     * 운영자가 신고된 회원의 이용을 정지하고 그 회원에 대한 신고를 함께 닫는다(SPEC-ugc-moderation.md 가정 7).
+     * 정지된 회원은 로그인할 수 없고, 남은 세션이 끊기며, 방송 중이던 라이브가 끝난다(회원·라이브 모듈이 한다).
+     * 그 회원의 콘텐츠는 지우지 않는다: 지울 것은 콘텐츠 신고에서 따로 처리한다.
+     * 운영자 검사는 부르는 쪽(컨트롤러)이 한다.
+     *
+     * @return 정지된 회원의 번호(부르는 쪽이 감사 기록을 남기는 데 쓴다. 화면에는 내지 않는다).
+     *         정지할 회원이 없어 신고만 닫았으면 비어 있다: 일어나지 않은 정지가 기록되지 않게 반환 타입으로 드러낸다
+     * @throws ReportNotFoundException          없는 신고이거나 이미 처리함
+     * @throws UnsupportedReportActionException 회원 신고가 아니거나, 대상이 운영자
+     */
+    @Transactional
+    Optional<Long> suspendMember(Long reportId) {
+        List<Report> sameTarget = lockOpenSameTarget(reportId);
+        Report report = sameTarget.get(0);
+        if (report.getTargetType() != ReportTargetType.MEMBER) {
+            throw new UnsupportedReportActionException("이용 정지는 회원 신고에서만 할 수 있습니다. 콘텐츠 신고는 삭제나 문제 없음으로 처리해 주세요.");
+        }
+        Long memberId = report.getTargetId();
+        // 운영자가 자기 자신(이나 다른 운영자)을 정지하면 신고를 처리할 사람이 없어지고, 화면으로는 되돌릴 수 없다(해제는 DB 에서만)
+        boolean targetIsAdmin = members.findById(memberId)
+                .filter(member -> moderation.isAdmin(member.getId(), member.getLoginId())).isPresent();
+        if (targetIsAdmin) {
+            throw new UnsupportedReportActionException("운영자는 정지할 수 없습니다. 운영자에서 빼려면 설정(CHZZK_ADMINS)을 바꿔 주세요.");
+        }
+        boolean suspended = members.suspend(memberId);
+        // 평소에는 늘 정지된다: 회원이 탈퇴하면 탈퇴 리스너가 그 회원의 신고를 먼저 닫으므로, 탈퇴한 회원의 신고는 위 잠금 읽기에서 404 로 끝난다.
+        // TARGET_GONE 쪽은 그 정리가 빠진 데이터를 만났을 때 신고가 영영 열려 있지 않게 하는 안전망이다
+        close(sameTarget, suspended ? ReportStatus.MEMBER_SUSPENDED : ReportStatus.TARGET_GONE);
+        // 감사 기록은 여기서 남기지 않는다: 이 줄은 커밋 전이라, 커밋이 실패하면 일어나지 않은 처분이 기록에 남는다. 컨트롤러가 커밋 뒤에 남긴다
+        return suspended ? Optional.of(memberId) : Optional.empty();
+    }
+
+    /**
      * 대상이 이미 사라진 처리 안 된 신고를 한 번에 닫는다. 방송을 지우면 그 방송의 댓글도 함께 지워져(방송 모듈의 삭제 이벤트)
      * 그 댓글에 달린 신고가 "이미 삭제됨"으로 여러 건 남는데, 운영자가 하나씩 닫지 않게 한다.
      * 저절로 닫지 않고 목록에 보여 준 뒤 닫게 하는 이유: 신고당한 뒤 스스로 지운 경우도 운영자가 한 번은 보게 하려는 것이다.
@@ -217,7 +254,10 @@ public class ReportService {
     int closeAllGone() {
         List<Report> gone = reports.findByStatusOrderByCreatedAtDescIdDesc(ReportStatus.OPEN).stream()
                 .filter(report -> existing(report.getTargetType(), report.getTargetId()).isEmpty()).toList();
-        // 잠그지 않는다: 닫기만 하고(지우는 것이 없다) 이미 닫힌 신고에는 close 가 아무 일도 하지 않아, 동시에 눌러도 결과가 같다
+        // 잠그지 않는다. 그 사이 다른 처리가 이 신고를 닫고 커밋했다면 여기서 그 결과를 덮어쓴다(lost update):
+        // close 의 "열려 있을 때만" 검사는 이 트랜잭션이 읽어 둔 값만 본다. 그래도 괜찮은 이유는 값이 같아서다:
+        // 대상이 사라진 신고는 삭제·문제 없음·정지 어느 쪽으로 처리해도 TARGET_GONE 이다.
+        // 결과가 달라질 수 있는 곳에는 이 방식(잠금 없이 읽고 닫기)을 쓰지 않는다: lockOpenSameTarget 으로 잠근다
         close(gone, ReportStatus.TARGET_GONE);
         return gone.size();
     }
@@ -266,7 +306,8 @@ public class ReportService {
             }
             case LIVE -> liveBroadcasts.find(targetId).map(live -> new Existing(live.getTitle(), "/live/" + targetId));
             case MEMBER -> members.findById(targetId).filter(member -> !member.isDeleted())
-                    .map(member -> new Existing(member.getNickname(), null));
+                    // 이미 정지된 회원을 또 신고한 경우(콘텐츠는 남아 있어 신고할 수 있다) 운영자가 알아보게 표시한다
+                    .map(member -> new Existing(member.getNickname() + (member.isSuspended() ? " (이용 정지됨)" : ""), null));
         };
     }
 
@@ -276,11 +317,14 @@ public class ReportService {
         reports.deleteByReporter(reporterId);
     }
 
-    /** 대상이 사라진 신고를 닫는다(예: 신고당한 회원의 탈퇴). 처리할 것이 없어졌으므로 운영자 목록에서 빠진다. */
+    /**
+     * 대상이 사라진 신고를 닫는다(예: 신고당한 회원의 탈퇴). 처리할 것이 없어졌으므로 운영자 목록에서 빠진다.
+     * 운영자 처리와 같은 잠금으로 읽는다: 잠그지 않으면, 운영자가 그 회원을 정지한 처리(MEMBER_SUSPENDED)가 거의 동시에 커밋됐을 때
+     * 여기서 읽어 둔 "열림"을 기준으로 TARGET_GONE 을 덮어쓴다. 잠가 두면 그 처리가 끝난 뒤 아직 열린 신고만 닫는다.
+     */
     @Transactional
     void closeAsGone(ReportTargetType type, Long targetId) {
-        reports.findByTargetTypeAndTargetIdAndStatus(type, targetId, ReportStatus.OPEN)
-                .forEach(report -> report.close(ReportStatus.TARGET_GONE));
+        close(reports.lockByTarget(type, targetId, ReportStatus.OPEN), ReportStatus.TARGET_GONE);
     }
 
     private static final String ALREADY_REPORTED = "이미 신고한 대상입니다. 운영자가 24시간 안에 확인합니다.";

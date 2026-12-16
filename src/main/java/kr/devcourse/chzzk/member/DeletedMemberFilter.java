@@ -15,13 +15,19 @@ import org.springframework.security.web.authentication.logout.SecurityContextLog
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * 탈퇴한 회원의 남은 세션을 끊는다(SPEC-account-deletion.md 가정 4 A). 다른 기기(예: 휴대폰 앱)에 로그인해 둔 세션이 남으면
+ * 탈퇴했거나 이용이 정지된 회원의 남은 세션을 끊는다. 처음에는 탈퇴용으로 만들었고(SPEC-account-deletion.md 가정 4 A, 이름이 그래서다),
+ * 이용 정지(SPEC-ugc-moderation.md 가정 7)가 같은 확인을 함께 쓴다: 정지된 회원이 로그인해 둔 세션으로 계속 글을 쓰지 못하게 한다.
+ * 아래 설명의 "탈퇴"는 정지에도 그대로 해당한다.
+ *
+ * <p> 다른 기기(예: 휴대폰 앱)에 로그인해 둔 세션이 남으면
  * 그 세션으로 댓글을 쓸 수 있으므로, 로그인된 요청마다 회원이 탈퇴했는지(deleted_at) 확인하고 탈퇴했으면 세션을 끝낸다.
  * 화면 이동은 로그인 화면으로 보내고, fetch 와 WebSocket 핸드셰이크는 401 로 답한다.
  *
  * <p>세션 저장소를 뒤지지 않고 요청 때 확인하므로 단독(메모리 세션)·클러스터(Redis 세션) 모드에서 같은 구현이다.
  * 로그인된 요청마다 기본 키 조회가 한 번 늘지만 가볍다. 정적 리소스와 헬스체크는 건너뛴다.
  * 이미 열린 WebSocket 연결은 필터를 다시 지나지 않지만, 탈퇴하면 그 회원의 라이브가 종료·삭제되어 방이 닫힌다(가정 7).
+ * 정지하면 방송 중인 라이브가 종료되어 방이 닫힌다. 정지된 회원이 시청자로 열어 둔 연결은 바로 끊지 않는다(알려진 한계:
+ * 그 연결로는 영상만 받고 글을 쓸 수 없으며, 끊기면 새 핸드셰이크가 여기서 막힌다).
  *
  * <p>스프링 빈으로 등록하지 않는다(SecurityConfig 가 보안 필터 체인 안에 직접 넣는다): 빈이면 서블릿 필터로도 한 번 더 등록된다.
  */
@@ -49,7 +55,7 @@ class DeletedMemberFilter extends OncePerRequestFilter {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         // 비로그인(익명) 요청은 조회하지 않는다
         if (authentication == null || !(authentication.getPrincipal() instanceof MemberPrincipal me)
-                || !members.existsByIdAndDeletedAtIsNotNull(me.memberId())) {
+                || !members.isDeletedOrSuspended(me.memberId())) {
             chain.doFilter(request, response);
             return;
         }

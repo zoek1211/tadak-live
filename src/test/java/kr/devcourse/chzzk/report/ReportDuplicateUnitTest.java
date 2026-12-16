@@ -33,7 +33,7 @@ class ReportDuplicateUnitTest {
                 new CommentSummary(7L, 2L, "작성자", "본문", BroadcastKind.RECORDED, 3L)));
         // 이 경로가 쓰지 않는 의존성도 목으로 넘긴다: null 이면 나중에 경로가 바뀌었을 때 원인 모를 NPE 가 난다
         return new ReportService(reports, mock(MemberService.class), comments, mock(RecordedBroadcastService.class),
-                mock(LiveBroadcastService.class));
+                mock(LiveBroadcastService.class), new ModerationProperties(""));
     }
 
     private static DataIntegrityViolationException violationOf(String constraintName) {

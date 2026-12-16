@@ -18,8 +18,6 @@ interface ReportRepository extends JpaRepository<Report, Long> {
     /** 최신순. 같은 시각이면 나중에 저장된(번호가 큰) 것이 먼저. */
     List<Report> findByStatusOrderByCreatedAtDescIdDesc(ReportStatus status);
 
-    List<Report> findByTargetTypeAndTargetIdAndStatus(ReportTargetType targetType, Long targetId, ReportStatus status);
-
     /** 회원이 한 신고를 모두 지운다(탈퇴). 벌크 삭제라 영속성 컨텍스트를 거치지 않는다. */
     @Modifying(flushAutomatically = true)
     @Query("delete from Report r where r.reporterId = :reporterId")

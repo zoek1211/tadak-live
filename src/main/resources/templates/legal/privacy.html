@@ -19,7 +19,7 @@
             <thead><tr><th scope="col">구분</th><th scope="col">저장하는 것</th></tr></thead>
             <tbody>
             <tr><th scope="row">회원</th>
-                <td>아이디, 닉네임, 가입 시각, 비밀번호 해시(BCrypt로 바꾼 값이며 비밀번호 원문은 저장하지 않습니다)</td></tr>
+                <td>아이디, 닉네임, 가입 시각, 비밀번호 해시(BCrypt로 바꾼 값이며 비밀번호 원문은 저장하지 않습니다), 이용 정지 시각(이용약관 위반으로 이용이 정지된 경우에만)</td></tr>
             <tr><th scope="row">방송</th>
                 <td>다시 보기: 제목, 영상 파일(서버 디스크) 또는 영상 주소, 등록 시각, 올린 회원<br>
                     라이브: 제목, 방송 상태, 시작·종료 시각, 방송한 회원</td></tr>
@@ -36,7 +36,7 @@
             <tr><th scope="row">로그인 상태</th>
                 <td>세션 쿠키(JSESSIONID)와 요청 위조 방지 쿠키(XSRF-TOKEN). 로그인 세션은 서버에 저장됩니다.</td></tr>
             <tr><th scope="row">접속 기록</th>
-                <td>요청마다 남는 접속 기록(access log)을 따로 남기도록 설정하지 않습니다. 다만 서버 실행 기록(오류 등)은 남을 수 있습니다.</td></tr>
+                <td>요청마다 남는 접속 기록(access log)을 따로 남기도록 설정하지 않습니다. 다만 서버 실행 기록(오류 등)은 남을 수 있습니다. 운영자가 이용 정지나 대리 탈퇴를 처리하면, 처리한 운영자와 대상 회원의 회원 번호, 처리 시각이 서버 실행 기록에 남습니다(아이디·닉네임은 남기지 않습니다).</td></tr>
             </tbody>
         </table>
     </section>
@@ -60,6 +60,10 @@
             <th:block th:unless="${legal.deletionEnabled()}">탈퇴 기능을 준비하고 있습니다. 그동안은
                 <a th:href="|mailto:${legal.contactEmail()}|" th:text="${legal.contactEmail()}" href="#">연락 이메일</a>로 탈퇴를 요청해 주세요.</th:block>
         </p>
+        <!--/* 정지된 회원은 로그인할 수 없어 계정 화면에 갈 수 없다(SPEC-ugc-moderation.md 가정 7). 운영자가 대신 처리한다.
+             대리 탈퇴도 탈퇴 스위치를 따르므로 켜졌을 때만 약속한다(꺼진 동안은 바로 위 문단이 모두에게 이메일 요청을 안내한다) */-->
+        <p th:if="${legal.deletionEnabled()}">이용이 정지된 회원은 로그인할 수 없으므로,
+            <a th:href="|mailto:${legal.contactEmail()}|" th:text="${legal.contactEmail()}" href="#">연락 이메일</a>로 아이디를 적어 탈퇴를 요청하면 본인인지 확인한 뒤 운영자가 처리합니다.</p>
         <!--/* 아래 처리 범위는 탈퇴 기능(#67~#69)이 들어가야 사실이 되므로, 플래그가 켜졌을 때만 보인다 */-->
         <th:block th:if="${legal.deletionEnabled()}">
         <p>탈퇴하면 바로 다음처럼 처리합니다.</p>

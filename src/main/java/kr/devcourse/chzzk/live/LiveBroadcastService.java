@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import kr.devcourse.chzzk.member.Member;
 import kr.devcourse.chzzk.member.MemberDeleting;
+import kr.devcourse.chzzk.member.MemberSuspended;
 import kr.devcourse.chzzk.moderation.BannedWords;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
@@ -104,6 +105,17 @@ public class LiveBroadcastService {
     @Transactional(propagation = Propagation.MANDATORY)
     void onMemberDeleting(MemberDeleting event) {
         broadcasts.findAllByOwnerId(event.memberId()).forEach(this::endAndRemove);
+    }
+
+    /**
+     * 회원의 이용이 정지되면 그 회원의 방송 중인 라이브를 끝낸다(SPEC-ugc-moderation.md 가정 7). 지우지는 않는다: 정지는 콘텐츠 삭제가 아니다.
+     * 소유자가 끝낼 때와 같은 종료 경로라 시청자 알림과 다른 인스턴스로의 전파가 커밋 뒤에 따라오고, 방이 닫히며 방송자 연결도 닫힌다.
+     * 반드시 정지 트랜잭션 안에서 돈다(MANDATORY): 정지가 되돌려지면 종료도 되돌려진다.
+     */
+    @EventListener
+    @Transactional(propagation = Propagation.MANDATORY)
+    void onMemberSuspended(MemberSuspended event) {
+        broadcasts.findAllByOwnerId(event.memberId()).forEach(this::endAndAnnounce);
     }
 
     /** 방송 중이면 끝내고(종료 이벤트), 행을 지우고 삭제 이벤트(댓글 정리)를 낸다. 탈퇴 정리와 운영자 삭제가 함께 쓴다. */

@@ -61,6 +61,22 @@ class LegalPagesWebTest {
         }
 
         @Test
+        void 처리방침에_이용_정지_시각과_운영자_처분_기록이_있다() throws Exception {
+            String html = page(context, "/privacy");
+            // 이용 정지를 저장하기 시작하는 PR 이 표에 함께 적는다(SPEC-ugc-moderation.md 가정 9)
+            assertThat(html).contains("이용 정지 시각");
+            // 운영자 처분(정지·대리 탈퇴)의 감사 기록이 실행 기록에 남는다는 것도 알린다
+            assertThat(html).contains("회원 번호, 처리 시각이 서버 실행 기록에 남습니다");
+        }
+
+        @Test
+        void 탈퇴_기능이_꺼져_있으면_정지된_회원의_대리_탈퇴를_약속하지_않는다() throws Exception {
+            // 대리 탈퇴도 탈퇴 스위치를 따른다. 꺼진 동안은 "탈퇴 기능을 준비하고 있습니다 … 이메일로 요청"이 모두에게 해당한다
+            assertThat(page(context, "/privacy")).doesNotContain("이용이 정지된 회원은 로그인할 수 없으므로");
+            assertThat(page(context, "/support")).doesNotContain("이용이 정지됐는데 탈퇴하려면?");
+        }
+
+        @Test
         void 처리방침에_위탁과_국외_이전이_있다() throws Exception {
             String html = page(context, "/privacy");
             assertThat(html).contains("토스페이먼츠", "테스트 결제");
@@ -165,6 +181,13 @@ class LegalPagesWebTest {
                 assertThat(html).as(path).contains("href=\"/account\"");
                 assertThat(html).as(path).doesNotContain("탈퇴 기능을 준비하고 있습니다");
             }
+        }
+
+        @Test
+        void 탈퇴_기능이_켜져_있으면_정지된_회원이_탈퇴를_요청하는_방법을_알린다() throws Exception {
+            // 정지된 회원은 로그인할 수 없어 스스로 탈퇴할 수 없다: 이메일로 요청하면 운영자가 처리한다(SPEC-ugc-moderation.md 가정 7)
+            assertThat(page(context, "/privacy")).contains("이용이 정지된 회원은 로그인할 수 없으므로", "탈퇴를 요청하면");
+            assertThat(page(context, "/support")).contains("이용이 정지됐는데 탈퇴하려면?", "이용이 정지된 회원은 로그인할 수 없습니다");
         }
 
         @Test
