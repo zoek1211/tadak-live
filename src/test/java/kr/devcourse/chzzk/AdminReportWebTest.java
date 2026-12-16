@@ -304,6 +304,37 @@ class AdminReportWebTest {
     }
 
     @Test
+    void 방송을_지운_뒤_남은_댓글_신고는_이미_삭제됨으로_보이고_한_번에_닫을_수_있다() throws Exception {
+        MockHttpSession owner = MemberSessions.signUpAs(mvc, "한번에방송자");
+        MockHttpSession writer = MemberSessions.signUpAs(mvc, "한번에댓글쓴이");
+        MockHttpSession reporter = MemberSessions.signUpAs(mvc, "한번에신고자");
+        Long recordedId = recordedBy(owner, "한 번에 닫을 방송");
+        Long keptRecordedId = recordedBy(owner, "남아 있는 방송");
+        Long broadcastReport = report(reporter, "RECORDED", recordedId, "한 번에: 방송 신고");
+        Long commentReportA = report(reporter, "COMMENT", commentOn(recordedId, writer, "한번에 댓글 A"), "한 번에: 댓글 신고 A");
+        Long commentReportB = report(reporter, "COMMENT", commentOn(recordedId, writer, "한번에 댓글 B"), "한 번에: 댓글 신고 B");
+        Long keptReport = report(reporter, "RECORDED", keptRecordedId, "한 번에: 남을 신고");
+
+        // 방송을 지우면 방송 신고만 닫히고, 함께 지워진 댓글의 신고 두 건은 "이미 삭제됨"으로 남는다
+        mvc.perform(post("/admin/reports/" + broadcastReport + "/delete-content").session(admin))
+                .andExpect(redirectedUrl("/admin/reports"));
+        assertThat(open("한 번에: 댓글 신고 A").gone()).isTrue();
+        assertThat(open("한 번에: 댓글 신고 B").gone()).isTrue();
+        assertThat(adminPage()).contains("이미 삭제된 신고 모두 닫기");
+
+        // 운영자가 아니면 닫을 수 없다
+        mvc.perform(post("/admin/reports/close-gone").session(sameNumberOnly)).andExpect(status().isForbidden());
+        assertThat(isOpen(commentReportA)).isTrue();
+
+        mvc.perform(post("/admin/reports/close-gone").session(admin)).andExpect(redirectedUrl("/admin/reports"));
+
+        assertThat(isOpen(commentReportA)).isFalse();
+        assertThat(isOpen(commentReportB)).isFalse();
+        // 대상이 남아 있는 신고는 건드리지 않는다
+        assertThat(isOpen(keptReport)).isTrue();
+    }
+
+    @Test
     void 없는_신고나_이미_처리한_신고를_다시_처리하면_404다() throws Exception {
         MockHttpSession owner = MemberSessions.signUpAs(mvc, "두번처리방송자");
         MockHttpSession reporter = MemberSessions.signUpAs(mvc, "두번처리신고자");

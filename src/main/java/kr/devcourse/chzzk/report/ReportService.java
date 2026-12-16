@@ -179,7 +179,8 @@ public class ReportService {
      */
     @Transactional
     void deleteContent(Long reportId) {
-        Report report = openReport(reportId);
+        List<Report> sameTarget = lockOpenSameTarget(reportId);
+        Report report = sameTarget.get(0);
         // 방송을 지우면 댓글 정리는 방송 모듈이 내는 삭제 이벤트로 흐른다(방송 모듈은 댓글을 모른다)
         boolean deleted = switch (report.getTargetType()) {
             case COMMENT -> comments.deleteByAdmin(report.getTargetId());
@@ -187,7 +188,7 @@ public class ReportService {
             case LIVE -> liveBroadcasts.deleteByAdmin(report.getTargetId());
             case MEMBER -> throw new UnsupportedReportActionException("회원 신고에는 지울 콘텐츠가 없습니다. 다른 처리를 골라 주세요.");
         };
-        closeSameTarget(report, deleted ? ReportStatus.CONTENT_DELETED : ReportStatus.TARGET_GONE);
+        close(sameTarget, deleted ? ReportStatus.CONTENT_DELETED : ReportStatus.TARGET_GONE);
     }
 
     /**
@@ -198,20 +199,53 @@ public class ReportService {
      */
     @Transactional
     void dismiss(Long reportId) {
-        Report report = openReport(reportId);
+        List<Report> sameTarget = lockOpenSameTarget(reportId);
+        Report report = sameTarget.get(0);
         boolean gone = existing(report.getTargetType(), report.getTargetId()).isEmpty();
-        closeSameTarget(report, gone ? ReportStatus.TARGET_GONE : ReportStatus.DISMISSED);
+        close(sameTarget, gone ? ReportStatus.TARGET_GONE : ReportStatus.DISMISSED);
     }
 
-    private Report openReport(Long reportId) {
-        return reports.findById(reportId).filter(report -> report.getStatus() == ReportStatus.OPEN)
-                .orElseThrow(ReportNotFoundException::new);
+    /**
+     * 대상이 이미 사라진 처리 안 된 신고를 한 번에 닫는다. 방송을 지우면 그 방송의 댓글도 함께 지워져(방송 모듈의 삭제 이벤트)
+     * 그 댓글에 달린 신고가 "이미 삭제됨"으로 여러 건 남는데, 운영자가 하나씩 닫지 않게 한다.
+     * 저절로 닫지 않고 목록에 보여 준 뒤 닫게 하는 이유: 신고당한 뒤 스스로 지운 경우도 운영자가 한 번은 보게 하려는 것이다.
+     * 운영자 검사는 부르는 쪽(컨트롤러)이 한다.
+     *
+     * @return 닫은 신고 수
+     */
+    @Transactional
+    int closeAllGone() {
+        List<Report> gone = reports.findByStatusOrderByCreatedAtDescIdDesc(ReportStatus.OPEN).stream()
+                .filter(report -> existing(report.getTargetType(), report.getTargetId()).isEmpty()).toList();
+        // 잠그지 않는다: 닫기만 하고(지우는 것이 없다) 이미 닫힌 신고에는 close 가 아무 일도 하지 않아, 동시에 눌러도 결과가 같다
+        close(gone, ReportStatus.TARGET_GONE);
+        return gone.size();
     }
 
-    /** 같은 대상의 처리 안 된 신고를 모두 같은 결과로 닫는다: 운영자가 같은 것을 여러 번 처리하지 않게. */
-    private void closeSameTarget(Report report, ReportStatus result) {
-        reports.findByTargetTypeAndTargetIdAndStatus(report.getTargetType(), report.getTargetId(), ReportStatus.OPEN)
-                .forEach(same -> same.close(result));
+    /**
+     * 처리할 신고와 같은 대상의 처리 안 된 신고를 모두 잠가서 읽는다(이 신고 포함). 운영자 처리의 첫 단계다.
+     *
+     * <p>"열린 신고인지 확인 → 콘텐츠 삭제 → 닫기" 사이에 잠금이 없으면, 같은 대상을 거의 동시에 두 번 처리할 때(버튼 두 번 누름,
+     * 같은 대상의 다른 신고를 동시에 처리) 둘 다 확인을 통과해 같은 콘텐츠를 두 번 지우려다 늦은 쪽이 500 이 되거나,
+     * "문제 없음"과 "삭제"가 서로 덮어쓴다(check-then-act 경쟁). 잠가 두면 두 번째 요청은 첫 번째 커밋까지 기다렸다가
+     * 열린 신고가 없는 것을 보고 "이미 처리함"(404)으로 끝난다. 운영자가 한두 명이라 기다림이 문제 될 일은 없다.
+     *
+     * @return 같은 대상의 열린 신고(모두 대상이 같다). reportId 의 신고가 반드시 들어 있다
+     * @throws ReportNotFoundException 없는 신고이거나 이미 처리함
+     */
+    private List<Report> lockOpenSameTarget(Long reportId) {
+        // 대상(종류·번호)은 신고가 생긴 뒤 바뀌지 않으므로 잠그기 전에 읽어도 된다. 상태는 아래 잠금 쿼리가 DB 에서 다시 본다
+        Report report = reports.findById(reportId).orElseThrow(ReportNotFoundException::new);
+        List<Report> open = reports.lockByTarget(report.getTargetType(), report.getTargetId(), ReportStatus.OPEN);
+        if (open.stream().noneMatch(same -> same.getId().equals(reportId))) {
+            throw new ReportNotFoundException();
+        }
+        return open;
+    }
+
+    /** 신고들을 같은 결과로 닫는다. 같은 대상의 신고를 함께 닫아 운영자가 같은 것을 여러 번 처리하지 않게 한다. */
+    private static void close(List<Report> targets, ReportStatus result) {
+        targets.forEach(report -> report.close(result));
     }
 
     private static String targetKey(Report report) {

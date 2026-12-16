@@ -37,7 +37,7 @@ public class MemberService {
     public Member signUp(String loginId, String password, String nickname, boolean agreedToTerms) {
         String nick = nickname == null ? "" : nickname.strip();
         List<String> reasons = new ArrayList<>();
-        if (loginId == null || !LOGIN_ID.matcher(loginId).matches()) {
+        if (!isValidLoginId(loginId)) {
             reasons.add("아이디는 영문 소문자와 숫자 4~20자여야 합니다.");
         }
         if (password == null || password.length() < MIN_PASSWORD) {
@@ -71,6 +71,14 @@ public class MemberService {
             // 동시에 같은 아이디로 가입한 경우
             throw new InvalidSignUpException(List.of("이미 사용 중인 아이디입니다."));
         }
+    }
+
+    /**
+     * 가입할 수 있는 로그인 아이디 모양인가(영문 소문자·숫자 4~20자). 규칙은 이 모듈이 소유하고, 다른 모듈은 이 메서드로만 확인한다:
+     * 같은 규칙을 두 곳에 적으면 언젠가 어긋난다. 운영자 설정 검사(ModerationProperties)가 쓴다.
+     */
+    public static boolean isValidLoginId(String loginId) {
+        return loginId != null && LOGIN_ID.matcher(loginId).matches();
     }
 
     public Optional<Member> findByLoginId(String loginId) {

@@ -44,6 +44,14 @@ class AdminReportController {
         return "redirect:/admin/reports";
     }
 
+    /** 대상이 이미 사라진 신고를 한 번에 닫는다(방송을 지운 뒤 남은 댓글 신고 등). */
+    @PostMapping("/admin/reports/close-gone")
+    String closeGone(@AuthenticationPrincipal MemberPrincipal me) {
+        requireAdmin(me);
+        reports.closeAllGone();
+        return "redirect:/admin/reports";
+    }
+
     /** 문제 없음: 콘텐츠는 그대로 두고 같은 대상의 신고만 닫는다. */
     @PostMapping("/admin/reports/{id}/dismiss")
     String dismiss(@PathVariable Long id, @AuthenticationPrincipal MemberPrincipal me) {

@@ -12,6 +12,10 @@
     <p class="error" role="alert" th:if="${error}" th:text="${error}">처리할 수 없습니다.</p>
     <p class="empty" th:if="${#lists.isEmpty(reports)}">처리할 신고가 없습니다.</p>
 
+    <!--/* 방송을 지우면 그 방송의 댓글 신고가 "이미 삭제됨"으로 여러 건 남는다. 하나씩 닫지 않게 한 번에 닫는 버튼 */-->
+    <form method="post" th:action="@{/admin/reports/close-gone}" th:if="${reports.?[gone()].size() > 1}">
+        <button type="submit" class="button button-ghost">이미 삭제된 신고 모두 닫기</button>
+    </form>
     <ul class="report-list">
         <li th:each="r : ${reports}" class="report">
             <p class="meta">
@@ -23,7 +27,7 @@
             </p>
             <!--/* 대상 요약과 신고 설명은 사용자가 쓴 글이라 th:text 로만 넣는다(CODING_STANDARDS "화면") */-->
             <p class="report-preview" th:unless="${r.gone()}">
-                <a th:if="${r.link() != null}" th:href="${r.link()}" th:text="${r.preview()}">신고된 내용</a>
+                <a th:if="${r.link() != null}" th:href="@{${r.link()}}" th:text="${r.preview()}">신고된 내용</a>
                 <span th:if="${r.link() == null}" th:text="${r.preview()}">신고된 회원</span>
             </p>
             <p class="report-preview meta" th:if="${r.gone()}">이미 삭제됨 (작성자가 지웠거나 회원이 탈퇴했습니다)</p>
