@@ -20,8 +20,11 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "report", uniqueConstraints = @UniqueConstraint(
-        name = "uk_report_reporter_target", columnNames = {"reporter_id", "target_type", "target_id"}))
+        name = Report.UNIQUE_REPORTER_TARGET, columnNames = {"reporter_id", "target_type", "target_id"}))
 class Report {
+
+    /** "같은 회원이 같은 대상을 두 번 신고할 수 없다"를 지키는 유일 제약의 이름(소문자). 위반을 알아볼 때 쓴다. */
+    static final String UNIQUE_REPORTER_TARGET = "uk_report_reporter_target";
 
     static final int MAX_DESCRIPTION_LENGTH = 200;
 

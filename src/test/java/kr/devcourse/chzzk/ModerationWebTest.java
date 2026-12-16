@@ -201,9 +201,12 @@ class ModerationWebTest {
                 .andExpect(status().isBadRequest());
         assertThat(reports.openCount()).isEqualTo(before);
 
-        // 설명은 선택이고 200자까지 된다
+        // 설명은 선택이고 200자까지 된다. 브라우저는 줄바꿈을 CRLF 로 보내지만 화면(maxlength)처럼 한 글자로 센다
         mvc.perform(post("/reports").session(reporter).param("type", "RECORDED").param("id", "" + recordedId)
-                        .param("reason", "OTHER").param("description", "가".repeat(200)))
+                        .param("reason", "OTHER").param("description", "가".repeat(197) + "\r\n\r\n\r\n"+ "나"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/reports").session(reporter).param("type", "RECORDED").param("id", "" + recordedId)
+                        .param("reason", "OTHER").param("description", "가".repeat(196) + "\r\n\r\n\r\n" + "나"))
                 .andExpect(status().is3xxRedirection());
     }
 

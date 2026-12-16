@@ -1,5 +1,6 @@
 package kr.devcourse.chzzk.report;
 
+import java.util.Locale;
 import kr.devcourse.chzzk.broadcast.RecordedBroadcast;
 import kr.devcourse.chzzk.broadcast.RecordedBroadcastNotFoundException;
 import kr.devcourse.chzzk.broadcast.RecordedBroadcastService;
@@ -9,6 +10,7 @@ import kr.devcourse.chzzk.comment.CommentService.CommentSummary;
 import kr.devcourse.chzzk.live.LiveBroadcast;
 import kr.devcourse.chzzk.live.LiveBroadcastService;
 import kr.devcourse.chzzk.member.Member;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -90,7 +92,11 @@ public class ReportService {
             // 바로 flush 해서 유일 제약 위반을 이 메서드 안에서 잡는다: 커밋 때 터지면 500 이 된다
             reports.saveAndFlush(new Report(reporterId, target.type(), target.targetId(), reason, validDescription));
         } catch (DataIntegrityViolationException e) {
-            // 같은 신고 두 건이 거의 동시에 오면 둘 다 위의 확인을 통과한다. 그때는 DB 유일 제약이 막는다
+            // 같은 신고 두 건이 거의 동시에 오면 둘 다 위의 확인을 통과한다. 그때는 DB 유일 제약이 막는다.
+            // 다른 제약 위반(NOT NULL, 길이 등)은 우리 쪽 버그이므로 "이미 신고함"으로 가리지 않고 그대로 던진다
+            if (!isDuplicateReport(e)) {
+                throw e;
+            }
             throw new InvalidReportException(ALREADY_REPORTED);
         }
         return target;
@@ -100,6 +106,20 @@ public class ReportService {
     @Transactional(readOnly = true)
     public long openCount() {
         return reports.countByStatus(ReportStatus.OPEN);
+    }
+
+    /**
+     * 이 무결성 위반이 "같은 회원이 같은 대상을 두 번 신고"(유일 제약 {@link Report#UNIQUE_REPORTER_TARGET})인가.
+     * DB 마다 제약 이름의 대소문자나 뒤에 붙는 말이 달라(H2 는 대문자에 색인 이름을 덧붙인다) 포함 여부로 본다.
+     */
+    static boolean isDuplicateReport(DataIntegrityViolationException e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation && violation.getConstraintName() != null
+                    && violation.getConstraintName().toLowerCase(Locale.ROOT).contains(Report.UNIQUE_REPORTER_TARGET)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** 회원이 한 신고를 모두 지운다(탈퇴: 그 회원의 데이터다). */
@@ -204,7 +224,9 @@ public class ReportService {
         if (description == null || description.isBlank()) {
             return null;
         }
-        String trimmed = description.strip();
+        // 브라우저는 textarea 의 줄바꿈을 maxlength 에서는 1글자로 세고 보낼 때는 CRLF(2글자)로 바꾼다.
+        // 줄바꿈을 LF 로 맞춘 뒤 세어야 화면에서 200자를 채운 설명이 서버에서 거절되지 않는다
+        String trimmed = description.replace("\r\n", "\n").strip();
         if (trimmed.length() > Report.MAX_DESCRIPTION_LENGTH) {
             throw new InvalidReportException("설명은 " + Report.MAX_DESCRIPTION_LENGTH + "자 이하로 입력해 주세요.");
         }
