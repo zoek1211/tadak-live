@@ -1,9 +1,12 @@
 package kr.devcourse.chzzk.member;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import kr.devcourse.chzzk.moderation.BannedWords;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -107,6 +110,14 @@ public class MemberService {
         // 다시 내면 운영자가 정지를 한 번 더 눌러 그 방송을 끝낼 수 있고, 듣는 쪽(라이브 종료)은 이미 끝난 방송에 아무 일도 하지 않아 해가 없다
         events.publishEvent(new MemberSuspended(memberId));
         return true;
+    }
+
+    /**
+     * 여러 회원의 닉네임을 한 번의 조회로 읽는다(회원 번호 → 닉네임). 목록을 그릴 때 한 명씩 조회하지 않게(N+1) 쓴다.
+     * 없는 번호는 결과에 들어 있지 않다.
+     */
+    public Map<Long, String> nicknamesOf(Collection<Long> memberIds) {
+        return members.findAllById(memberIds).stream().collect(Collectors.toMap(Member::getId, Member::getNickname));
     }
 
     public Optional<Member> findByLoginId(String loginId) {

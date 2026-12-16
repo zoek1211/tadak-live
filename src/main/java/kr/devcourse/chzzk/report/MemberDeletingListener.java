@@ -1,22 +1,25 @@
 package kr.devcourse.chzzk.report;
 
 import kr.devcourse.chzzk.member.MemberDeleting;
+import kr.devcourse.chzzk.moderation.BlockService;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 회원 탈퇴 때 신고를 정리한다(SPEC-ugc-moderation.md 가정 10). 회원 모듈은 신고를 모르므로(순환을 피하려고)
+ * 회원 탈퇴 때 신고와 차단을 정리한다(SPEC-ugc-moderation.md 가정 10). 회원 모듈은 신고를 모르므로(순환을 피하려고)
  * 탈퇴 이벤트를 이쪽에서 받는다.
  */
 @Component
 class MemberDeletingListener {
 
     private final ReportService reports;
+    private final BlockService blocks;
 
-    MemberDeletingListener(ReportService reports) {
+    MemberDeletingListener(ReportService reports, BlockService blocks) {
         this.reports = reports;
+        this.blocks = blocks;
     }
 
     /**
@@ -32,5 +35,8 @@ class MemberDeletingListener {
     void onMemberDeleting(MemberDeleting event) {
         reports.deleteAllBy(event.memberId());
         reports.closeAsGone(ReportTargetType.MEMBER, event.memberId());
+        // 차단도 여기서 지운다: 차단 저장소(moderation)는 아래 층이라 회원 모듈의 이벤트 타입을 알 수 없다.
+        // 탈퇴한 회원이 한 차단은 그 회원의 데이터이고, 그 회원을 향한 차단은 가릴 대상이 없어졌다(남기면 차단 목록에 "탈퇴한 회원"만 남는다)
+        blocks.deleteAllInvolving(event.memberId());
     }
 }

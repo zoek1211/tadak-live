@@ -114,9 +114,9 @@ class ModerationWebTest {
 
         // 신고가 끝나면 보던 화면으로 돌아가 접수 안내를 본다
         mvc.perform(report(reporter, "COMMENT", commentId))
-                .andExpect(redirectedUrl("/broadcasts/" + recordedId + "?reported#comments"));
+                .andExpect(redirectedUrl("/broadcasts/" + recordedId + "?reported"));
         mvc.perform(report(reporter, "COMMENT_AUTHOR", commentId))
-                .andExpect(redirectedUrl("/broadcasts/" + recordedId + "?reported#comments"));
+                .andExpect(redirectedUrl("/broadcasts/" + recordedId + "?reported"));
         mvc.perform(report(reporter, "RECORDED", recordedId)).andExpect(redirectedUrl("/broadcasts/" + recordedId + "?reported"));
         mvc.perform(report(reporter, "LIVE", liveId)).andExpect(redirectedUrl("/live/" + liveId + "?reported"));
         mvc.perform(report(reporter, "BROADCAST_OWNER", recordedId))

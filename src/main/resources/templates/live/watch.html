@@ -48,6 +48,9 @@
             <a class="button button-small" th:href="@{/reports/new(type='LIVE',id=${live.id})}">방송 신고</a>
             <a class="button button-small" th:if="${live.owner != null}"
                th:href="@{/reports/new(type='LIVE_OWNER',id=${live.id})}">방송자 신고</a>
+            <!--/* 차단도 방송 번호로 한다. 누르면 확인 화면으로 간다(SPEC-ugc-moderation.md 가정 3) */-->
+            <a class="button button-small" th:if="${live.owner != null}"
+               th:href="@{/blocks/new(type='LIVE_OWNER',id=${live.id})}">방송자 차단</a>
         </div>
 
         <!--/* 모바일 앱에서는 후원을 뺀다(SPEC-mobile-app.md 결정 7): 앱 안에서는 결제를 시작할 길이 없게 프래그먼트를 그리지 않는다.

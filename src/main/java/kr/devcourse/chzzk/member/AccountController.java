@@ -4,6 +4,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.time.Instant;
+import java.util.Map;
+import java.util.List;
+import kr.devcourse.chzzk.moderation.BlockService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -16,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 내 정보 화면과 회원 탈퇴 화면(SPEC-account-deletion.md 가정 3·5). 아이디·닉네임·가입일을 보여 주고, 탈퇴 기능이 켜져 있으면
+ * 내 정보 화면과 회원 탈퇴 화면(SPEC-account-deletion.md 가정 3·5). 아이디·닉네임·가입일과 차단한 회원 목록을 보여 주고, 탈퇴 기능이 켜져 있으면
  * "회원 탈퇴"로 들어가 비밀번호를 다시 넣어 탈퇴한다. 기능이 꺼져 있으면 탈퇴 경로는 404 다(링크만 숨기면 주소를 쳐서 들어올 수 있다).
  * 로그인이 필요한 경로라 비로그인 요청은 SecurityConfig 가 로그인 화면으로 보낸다.
  */
@@ -30,6 +33,12 @@ class AccountController {
     record AccountView(String loginId, String nickname, Instant joinedAt) {
     }
 
+    /**
+     * 내가 차단한 회원 한 명. 해제는 차단 행 번호({@code blockId})로 한다: 회원 번호는 화면에 내지 않는다(CODING_STANDARDS).
+     */
+    record BlockedMemberView(Long blockId, String nickname, Instant blockedAt) {
+    }
+
     /** 탈퇴 비밀번호를 세션당 몇 번까지 틀릴 수 있는지. 이만큼 틀리면 세션을 끝낸다(스펙 가정 3, 2026-12-11 결정). */
     static final int MAX_PASSWORD_FAILURES = 5;
     /** 틀린 횟수를 세는 세션 속성. 세션에 두므로 단독(메모리)·클러스터(Redis) 모드에서 같은 코드로 동작한다. */
@@ -38,9 +47,12 @@ class AccountController {
     private final MemberService members;
     private final AccountDeletionSettings deletion;
     private final AccountDeletionService accountDeletion;
+    private final BlockService blocks;
     private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
-    AccountController(MemberService members, AccountDeletionSettings deletion, AccountDeletionService accountDeletion) {
+    AccountController(MemberService members, AccountDeletionSettings deletion, AccountDeletionService accountDeletion,
+                      BlockService blocks) {
+        this.blocks = blocks;
         this.members = members;
         this.deletion = deletion;
         this.accountDeletion = accountDeletion;
@@ -54,6 +66,15 @@ class AccountController {
                 .orElseThrow(() -> new IllegalStateException("로그인한 회원의 행이 없습니다"));
         model.addAttribute("account", new AccountView(member.getLoginId(), member.getNickname(), member.getJoinedAt()));
         model.addAttribute("deletionEnabled", deletion.enabled());
+        // 차단한 회원 목록(SPEC-ugc-moderation.md 가정 3). 차단 저장소는 회원을 번호로만 알아, 닉네임은 여기서 찾는다.
+        // 탈퇴한 회원의 차단은 탈퇴 때 지워지므로 여기 남아 있지 않다
+        List<BlockService.Block> myBlocks = blocks.blocksOf(me.memberId());
+        // 닉네임은 한 번에 읽는다: 차단마다 회원을 한 명씩 조회하면 차단 수만큼 쿼리가 나간다(N+1)
+        Map<Long, String> nicknames = members.nicknamesOf(myBlocks.stream().map(BlockService.Block::blockedId).toList());
+        model.addAttribute("blockedMembers", myBlocks.stream()
+                .map(block -> new BlockedMemberView(block.id(),
+                        nicknames.getOrDefault(block.blockedId(), Member.DELETED_NICKNAME), block.blockedAt()))
+                .toList());
         return "member/account";
     }
 
