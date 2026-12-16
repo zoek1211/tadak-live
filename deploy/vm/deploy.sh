@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # VM(/opt/tadak)에서 deploy 사용자로 실행: K3s 에 백엔드를 배포하고 Caddy(HTTPS 프록시)를 맞춘다.
 # 실패하면 Deployment 를 이전 리비전으로 되돌리고 종료 코드 1.
+#   되돌리는 것은 파드 템플릿(이미지)뿐이다. Secret 은 롤아웃 전에 이미 바뀌어 있고 되돌리지 않는다:
+#   비밀 값이 틀려서 앱이 못 뜬 경우에는 값을 고쳐 다시 배포해야 한다.
 # 사용: deploy.sh <이미지> [--secrets-from-stdin]
-#   --secrets-from-stdin: 표준 입력의 KEY=VALUE 줄(TOSS_*, CHZZK_TURN_*)로 Secret chzzk-secrets 의 해당 키를 통째로 바꾼다(없는 키는 지움).
+#   --secrets-from-stdin: 표준 입력의 KEY=VALUE 줄(TOSS_*, CHZZK_TURN_*, CHZZK_ADMINS)로 Secret chzzk-secrets 의 해당 키를 통째로 바꾼다(없는 키는 지움).
+#   키 목록은 두 곳에 있다: 아래 SECRET_KEYS_RE 와 deploy.yml 의 for 문. 한쪽만 고치면 값이 오류 없이 버려진다.
 #   db-password 는 처음 한 번 무작위로 만들고 이후 그대로 둔다(바꾸면 Postgres 데이터에 접속할 수 없다).
 # 전제: deploy/k3s/install.sh 로 K3s 가 설치돼 ~/.kube/config 가 있다. 매니페스트는 ./k3s/ 에 올려 둔다(deploy.yml).
 set -euo pipefail
