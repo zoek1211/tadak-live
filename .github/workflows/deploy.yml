@@ -120,8 +120,9 @@ jobs:
           # 앱의 ModerationProperties 와 같은 모양(번호:아이디, 아이디는 소문자·숫자 4~20자)만 확인하는 1차 방어다.
           # 0번·중복 번호 같은 것은 앱만 걸러 내므로, 규칙을 바꾸면 두 곳을 함께 고친다. 값은 비밀이라 출력하지 않는다
           pair=' *[0-9]+ *: *[a-z0-9]{4,20} *'
-          if [ -n "$CHZZK_ADMINS" ] && ! printf '%s' "$CHZZK_ADMINS" | grep -Eq "^$pair(,$pair)*\$"; then
-            echo "::error::GitHub Secret CHZZK_ADMINS 형식이 틀렸습니다. '회원 번호:로그인 아이디' 쌍을 쉼표로 적습니다(예: 12:myloginid). 아무것도 배포하지 않았습니다."
+          # grep 이 아니라 [[ =~ ]] 로 본다: grep 은 줄 단위라 여러 줄 값은 첫 줄만 맞아도 통과한다. [[ =~ ]] 는 값 전체를 본다
+          if [ -n "$CHZZK_ADMINS" ] && ! [[ "$CHZZK_ADMINS" =~ ^$pair(,$pair)*$ ]]; then
+            echo "::error::GitHub Secret CHZZK_ADMINS 형식이 틀렸습니다. '회원 번호:로그인 아이디' 쌍을 쉼표로, 줄바꿈 없이 한 줄로 적습니다(예: 12:myloginid). 아무것도 배포하지 않았습니다."
             exit 1
           fi
           # 비밀 값은 명령 줄이 아니라 표준 입력으로 넘긴다. 빈 값은 보내지 않는다(Secret chzzk-secrets 에서 지워짐)
