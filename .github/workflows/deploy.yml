@@ -109,10 +109,13 @@ jobs:
           CHZZK_TURN_URL: ${{ secrets.CHZZK_TURN_URL }}
           CHZZK_TURN_USERNAME: ${{ secrets.CHZZK_TURN_USERNAME }}
           CHZZK_TURN_CREDENTIAL: ${{ secrets.CHZZK_TURN_CREDENTIAL }}
+          # 운영자(회원 번호:로그인 아이디 쌍). 저장소에 적지 않으려고 비밀 값으로 둔다. 없으면 운영자 없이 뜬다.
+          # 형식이 틀리면 앱이 뜨지 않아 롤아웃이 실패하고 deploy.sh 가 이전 리비전으로 되돌린다(README "운영자 설정")
+          CHZZK_ADMINS: ${{ secrets.CHZZK_ADMINS }}
         run: |
           # 비밀 값은 명령 줄이 아니라 표준 입력으로 넘긴다. 빈 값은 보내지 않는다(Secret chzzk-secrets 에서 지워짐)
           secrets() {
-            for key in TOSS_CLIENT_KEY TOSS_SECRET_KEY CHZZK_TURN_URL CHZZK_TURN_USERNAME CHZZK_TURN_CREDENTIAL; do
+            for key in TOSS_CLIENT_KEY TOSS_SECRET_KEY CHZZK_TURN_URL CHZZK_TURN_USERNAME CHZZK_TURN_CREDENTIAL CHZZK_ADMINS; do
               if [ -n "${!key}" ]; then printf '%s=%s\n' "$key" "${!key}"; fi
             done
           }
