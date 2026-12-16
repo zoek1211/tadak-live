@@ -50,6 +50,8 @@ class SecurityConfig {
                         .requestMatchers("/donations/success", "/donations/fail").authenticated()
                         .requestMatchers(HttpMethod.POST, "/broadcasts/*/comments", "/live/*/comments",
                                 "/comments/*/edit", "/comments/*/delete").authenticated()
+                        // 신고: 로그인한 회원만(SPEC-ugc-moderation.md 가정 1). 비로그인이면 로그인 화면으로
+                        .requestMatchers("/reports", "/reports/**").authenticated()
                         .anyRequest().permitAll())
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
