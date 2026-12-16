@@ -4,6 +4,8 @@ import kr.devcourse.chzzk.member.AccountDeletionService;
 import kr.devcourse.chzzk.member.Member;
 import kr.devcourse.chzzk.member.MemberPrincipal;
 import kr.devcourse.chzzk.member.MemberService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -19,10 +21,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
  *
  * <p>비밀번호 확인 없이 탈퇴시키는 유일한 진입점이다({@link AccountDeletionService#execute}). 그래서 두 겹으로 좁힌다:
  * 운영자만 부를 수 있고, <b>정지된 회원만</b> 대상이다(정지되지 않은 회원은 스스로 탈퇴할 수 있다).
- * 요청 메일에는 회원 번호가 아니라 로그인 아이디가 오므로 아이디로 찾는다.
+ * 요청 메일에는 회원 번호가 아니라 로그인 아이디가 오므로 아이디로 찾는다. 처리하면 실행 기록에 운영자와 대상의 회원 번호를 남긴다.
  */
 @Controller
 class AdminMemberController {
+
+    private static final Logger log = LoggerFactory.getLogger(AdminMemberController.class);
 
     private final ModerationProperties moderation;
     private final MemberService members;
@@ -59,6 +63,9 @@ class AdminMemberController {
             throw new InvalidProxyDeletionException("정지된 회원만 대리 탈퇴할 수 있습니다. 정지되지 않은 회원은 계정 화면에서 스스로 탈퇴합니다.");
         }
         accountDeletion.execute(member.getId());
+        // 감사 기록: 비밀번호 확인 없이 계정을 지우는 유일한 길이라, 누가 언제 누구를 처리했는지 남긴다.
+        // 탈퇴하면 회원 행에서 정지 시각까지 지워지므로 이 한 줄이 유일한 흔적이다. 번호만 남긴다: 아이디·닉네임은 탈퇴로 지운 정보다
+        log.info("대리 탈퇴: 운영자 회원 번호={}, 대상 회원 번호={}", me.memberId(), member.getId());
         return "redirect:/admin/reports?memberDeleted";
     }
 

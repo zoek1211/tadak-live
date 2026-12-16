@@ -17,6 +17,8 @@ import kr.devcourse.chzzk.live.LiveBroadcastService;
 import kr.devcourse.chzzk.member.Member;
 import kr.devcourse.chzzk.member.MemberService;
 import org.hibernate.exception.ConstraintViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -74,6 +76,8 @@ public class ReportService {
     /** 대상이 아직 있을 때의 요약과 볼 수 있는 화면(회원이면 link 는 null). */
     private record Existing(String preview, String link) {
     }
+
+    private static final Logger log = LoggerFactory.getLogger(ReportService.class);
 
     private final ReportRepository reports;
     private final MemberService members;
@@ -215,11 +219,12 @@ public class ReportService {
      * 그 회원의 콘텐츠는 지우지 않는다: 지울 것은 콘텐츠 신고에서 따로 처리한다.
      * 운영자 검사는 부르는 쪽(컨트롤러)이 한다.
      *
+     * @param adminId 처리하는 운영자. 누가 정지했는지 실행 기록에 남기는 데만 쓴다
      * @throws ReportNotFoundException          없는 신고이거나 이미 처리함
      * @throws UnsupportedReportActionException 회원 신고가 아니거나, 대상이 운영자
      */
     @Transactional
-    void suspendMember(Long reportId) {
+    void suspendMember(Long reportId, Long adminId) {
         List<Report> sameTarget = lockOpenSameTarget(reportId);
         Report report = sameTarget.get(0);
         if (report.getTargetType() != ReportTargetType.MEMBER) {
@@ -233,8 +238,13 @@ public class ReportService {
             throw new UnsupportedReportActionException("운영자는 정지할 수 없습니다. 운영자에서 빼려면 설정(CHZZK_ADMINS)을 바꿔 주세요.");
         }
         boolean suspended = members.suspend(memberId);
-        // 그 사이 탈퇴한 회원이면 정지할 대상이 없다
+        // 평소에는 늘 정지된다: 회원이 탈퇴하면 탈퇴 리스너가 그 회원의 신고를 먼저 닫으므로, 탈퇴한 회원의 신고는 위 잠금 읽기에서 404 로 끝난다.
+        // TARGET_GONE 쪽은 그 정리가 빠진 데이터를 만났을 때 신고가 영영 열려 있지 않게 하는 안전망이다
         close(sameTarget, suspended ? ReportStatus.MEMBER_SUSPENDED : ReportStatus.TARGET_GONE);
+        if (suspended) {
+            // 감사 기록: 되돌리기 어려운 운영자 처분은 누가 언제 했는지 남긴다. 번호만 남기고 아이디·닉네임은 남기지 않는다(탈퇴 뒤에도 남는 기록이라)
+            log.info("이용 정지: 운영자 회원 번호={}, 대상 회원 번호={}, 신고 번호={}", adminId, memberId, reportId);
+        }
     }
 
     /**

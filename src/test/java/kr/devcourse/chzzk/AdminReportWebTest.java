@@ -17,9 +17,12 @@ import kr.devcourse.chzzk.report.ReportService;
 import kr.devcourse.chzzk.report.ReportService.OpenReport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -38,6 +41,8 @@ import org.springframework.web.context.WebApplicationContext;
         // 1:adminone = 진짜 운영자. 2:notsecond = 번호만 맞는 쌍. 999:ghostone = 아이디만 맞는 쌍
         "chzzk.moderation.admins=1:adminone, 2:notsecond,999:ghostone",
         "chzzk.account.deletion-enabled=true"})
+// 운영자 처분의 감사 기록(실행 기록 한 줄)을 테스트에서 읽으려고 출력을 붙잡는다
+@ExtendWith(OutputCaptureExtension.class)
 class AdminReportWebTest {
 
     static final String PASSWORD = "password1";
@@ -143,6 +148,11 @@ class AdminReportWebTest {
         return (MockHttpSession) mvc.perform(post("/login").param("username", loginId).param("password", PASSWORD))
                 .andExpect(redirectedUrl("/"))
                 .andReturn().getRequest().getSession(false);
+    }
+
+    /** 실행 기록에서 이 말로 시작하는 감사 기록 줄들. 출력은 테스트마다 새로 붙잡으므로 이 테스트가 남긴 줄만 들어 있다. */
+    List<String> auditLines(CapturedOutput output, String marker) {
+        return output.getOut().lines().filter(line -> line.contains(marker)).toList();
     }
 
     boolean isSuspended(String loginId) {
@@ -378,7 +388,8 @@ class AdminReportWebTest {
     // ---------- 이용 정지 ----------
 
     @Test
-    void 회원_신고를_이용_정지로_처리하면_로그인할_수_없고_남은_세션이_끊기며_그_회원의_신고가_함께_닫힌다() throws Exception {
+    void 회원_신고를_이용_정지로_처리하면_로그인할_수_없고_남은_세션이_끊기며_그_회원의_신고가_함께_닫힌다(CapturedOutput output)
+            throws Exception {
         MockHttpSession target = signUp("suspendme1", "정지될이");
         MockHttpSession otherDevice = logIn("suspendme1");
         MockHttpSession app = logIn("suspendme1");
@@ -411,6 +422,45 @@ class AdminReportWebTest {
         assertThat(isOpen(reportB)).isFalse();
         // 정지는 콘텐츠 삭제가 아니다: 그 회원의 방송은 남는다
         mvc.perform(get("/broadcasts/" + recordedId)).andExpect(status().isOk());
+        // 감사 기록: 누가(운영자 번호 1) 누구를 정지했는지 번호로 남고, 아이디·닉네임은 남지 않는다
+        Long targetId = members.findByLoginId("suspendme1").orElseThrow().getId();
+        assertThat(auditLines(output, "이용 정지:")).singleElement().asString()
+                .contains("운영자 회원 번호=1,", "대상 회원 번호=" + targetId + ",", "신고 번호=" + reportA)
+                .doesNotContain("suspendme1", "정지될이");
+    }
+
+    @Test
+    void 신고된_회원이_처리_전에_탈퇴하면_그_신고는_이미_닫혀_정지_요청은_404다() throws Exception {
+        MockHttpSession target = signUp("gonebefore1", "먼저탈퇴한이");
+        MockHttpSession reporter = MemberSessions.signUpAs(mvc, "탈퇴전신고자");
+        Long reportId = report(reporter, "BROADCAST_OWNER", recordedBy(target, "먼저 탈퇴할 방송"), "탈퇴 전 신고");
+
+        mvc.perform(post("/account/delete").session(target).param("password", PASSWORD))
+                .andExpect(status().is3xxRedirection());
+        // 탈퇴 리스너가 그 회원에 대한 신고를 닫았다
+        assertThat(isOpen(reportId)).isFalse();
+
+        // 화면에는 버튼이 없지만 주소를 직접 불러도 처리할 신고가 없다
+        mvc.perform(post("/admin/reports/" + reportId + "/suspend-member").session(admin)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 이미_정지된_회원을_다시_신고해_다시_정지해도_처음_정지한_시각이_그대로다() throws Exception {
+        MockHttpSession target = signUp("suspendme4", "두번정지");
+        MockHttpSession a = MemberSessions.signUpAs(mvc, "첫정지신고자");
+        MockHttpSession b = MemberSessions.signUpAs(mvc, "둘째정지신고자");
+        Long recordedId = recordedBy(target, "두 번 신고될 방송");
+        Long first = report(a, "BROADCAST_OWNER", recordedId, "두 번 정지: 첫 신고");
+        mvc.perform(post("/admin/reports/" + first + "/suspend-member").session(admin)).andExpect(redirectedUrl("/admin/reports"));
+        var firstSuspendedAt = members.findByLoginId("suspendme4").orElseThrow().getSuspendedAt();
+
+        // 정지된 회원의 방송은 남아 있어 다시 신고할 수 있다. 운영자 목록에는 이미 정지된 회원임이 보인다
+        Long second = report(b, "BROADCAST_OWNER", recordedId, "두 번 정지: 둘째 신고");
+        assertThat(open("두 번 정지: 둘째 신고").preview()).contains("이용 정지됨");
+        mvc.perform(post("/admin/reports/" + second + "/suspend-member").session(admin)).andExpect(redirectedUrl("/admin/reports"));
+
+        assertThat(members.findByLoginId("suspendme4").orElseThrow().getSuspendedAt()).isEqualTo(firstSuspendedAt);
+        assertThat(isOpen(second)).isFalse();
     }
 
     @Test
@@ -528,7 +578,17 @@ class AdminReportWebTest {
     }
 
     @Test
-    void 정지된_회원을_대리_탈퇴시키면_본인_탈퇴처럼_익명화되고_방송과_댓글이_지워진다() throws Exception {
+    void 처리되지_않은_대리_탈퇴는_감사_기록을_남기지_않는다(CapturedOutput output) throws Exception {
+        signUp("proxykeep4", "기록없는이");
+
+        mvc.perform(post("/admin/members/delete").session(admin).param("loginId", "proxykeep4").param("confirm", "true"))
+                .andExpect(status().isBadRequest());
+
+        assertThat(auditLines(output, "대리 탈퇴:")).isEmpty();
+    }
+
+    @Test
+    void 정지된_회원을_대리_탈퇴시키면_본인_탈퇴처럼_익명화되고_방송과_댓글이_지워진다(CapturedOutput output) throws Exception {
         MockHttpSession target = signUp("proxygone1", "대리탈퇴될이");
         MockHttpSession owner = MemberSessions.signUpAs(mvc, "남의방송자");
         Long ownRecordedId = recordedBy(target, "대리 탈퇴로 지워질 방송");
@@ -551,5 +611,9 @@ class AdminReportWebTest {
         assertThat(commentBodies(othersRecordedId)).doesNotContain("대리 탈퇴로 지워질 댓글");
         assertThat(mvc.perform(get("/admin/reports").session(admin).param("memberDeleted", ""))
                 .andReturn().getResponse().getContentAsString()).contains("대리 탈퇴를 처리했습니다");
+        // 감사 기록: 비밀번호 없이 계정을 지운 흔적이 번호로 남는다. 탈퇴로 지운 아이디·닉네임은 남기지 않는다
+        assertThat(auditLines(output, "대리 탈퇴:")).singleElement().asString()
+                .contains("운영자 회원 번호=1,", "대상 회원 번호=" + memberId)
+                .doesNotContain("proxygone1", "대리탈퇴될이");
     }
 }

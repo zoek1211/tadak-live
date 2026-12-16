@@ -48,7 +48,7 @@ class AdminReportController {
     @PostMapping("/admin/reports/{id}/suspend-member")
     String suspendMember(@PathVariable Long id, @AuthenticationPrincipal MemberPrincipal me) {
         moderation.requireAdmin(me);
-        reports.suspendMember(id);
+        reports.suspendMember(id, me.memberId());
         return "redirect:/admin/reports";
     }
 
