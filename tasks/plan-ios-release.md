@@ -31,7 +31,7 @@ Source spec: `SPEC-ios-release.md`(2026-12-11 승인) · 모듈 지도: `CAPABIL
 모든 작업 라벨은 `ready-for-human`(App Store Connect·Xcode 작업은 사용자가 직접, 에이전트는 절차 안내·문서·코드 리뷰).
 
 ### 1. App Store Connect 앱 등록과 이름 확보
-- Certificates, Identifiers & Profiles에 App ID `im.zoek.tadak` 등록 → App Store Connect에서 새 앱(번들 ID, 이름 "타닥 라이브", 기본 언어 한국어, SKU). 이름이 이미 쓰이면 대체 이름.
+- Certificates, Identifiers & Profiles에 App ID `im.zoek.tadaklive` 등록(2026-12-18에 `im.zoek.tadak`에서 바꿈) → App Store Connect에서 새 앱(번들 ID, 이름 "타닥 라이브", 기본 언어 한국어, SKU). 이름이 이미 쓰이면 대체 이름.
 - 결과를 `docs/release/ios.md`에 기록(이름, 앱 ID, 날짜).
 
 ### 2. 내부 TestFlight 첫 업로드

@@ -1,6 +1,6 @@
 name: tadak-live-desktop
 options:
-  bundleIdPrefix: im.zoek.tadak
+  bundleIdPrefix: im.zoek.tadaklive
   deploymentTarget:
     iOS: 15.0
 fileGroups: [../../src]
@@ -11,7 +11,7 @@ settingGroups:
   app:
     base:
       PRODUCT_NAME: Tadak Live
-      PRODUCT_BUNDLE_IDENTIFIER: im.zoek.tadak
+      PRODUCT_BUNDLE_IDENTIFIER: im.zoek.tadaklive
 targetTemplates:
   app:
     type: application

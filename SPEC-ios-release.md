@@ -31,7 +31,7 @@ Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md`(iOS �
    | 항목 | 값 |
    |---|---|
    | 이름 | 타닥 라이브(이미 쓰이면 "타닥 라이브 - 불가 방송" 등) |
-   | 번들 ID | `im.zoek.tadak` |
+   | 번들 ID | `im.zoek.tadaklive`(`im.zoek.tadak`은 무료 개인 팀에 잡혀 있어 바꿈, `SPEC-mobile-app.md` 결정 3) |
    | 기본 언어 | 한국어 |
    | 카테고리 | 엔터테인먼트(보조: 소셜 네트워킹) |
    | 가격·판매 국가 | 무료, 대한민국 |
@@ -114,7 +114,7 @@ README.md
 
 ## Success Criteria
 
-1. App Store Connect에 `im.zoek.tadak` 앱이 등록돼 있다.
+1. App Store Connect에 `im.zoek.tadaklive` 앱이 등록돼 있다.
 2. 내부 TestFlight 빌드가 iPhone 실기기에 설치되고 `mobile-app` 확인 항목을 통과한다.
 3. 외부 베타 심사를 통과하고 **TestFlight 공개 링크**로 누구나 설치할 수 있다(12/20 목표, 12/31 필수).
 4. App Store 정식 심사가 제출돼 있다. 통과하면 App Store 링크가 생긴다.
