@@ -149,4 +149,4 @@ README.md
 
 ## Open Questions
 
-1. 앱 이름 "타닥 라이브"를 App Store에서 쓸 수 있는지 — 12/13 등록 때 확인.
+1. ~~앱 이름 "타닥 라이브"를 App Store에서 쓸 수 있는지 — 12/13 등록 때 확인.~~ **해결(2026-12-18):** 쓸 수 있었다. 대체 이름 없이 "타닥 라이브"로 등록했다([#86](https://github.com/zoek1211/tadak-live/issues/86), `docs/release/ios.md` 1절). 등록이 12/13에서 12/18로 늦어졌다.

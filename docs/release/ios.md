@@ -6,15 +6,17 @@
 
 ## 진행 상황
 
-| 단계 | 이슈 | 상태 |
-| --- | --- | --- |
-| 1. App ID·App Store Connect 앱 등록 | [#86](https://github.com/zoek1211/tadak-live/issues/86) | 완료(2026-12-18) |
-| 2. 내부 TestFlight 첫 업로드 | [#87](https://github.com/zoek1211/tadak-live/issues/87) | |
-| 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 | [#88](https://github.com/zoek1211/tadak-live/issues/88) | |
-| 4. 다운로드 페이지 iPhone 링크 | [#89](https://github.com/zoek1211/tadak-live/issues/89) | |
-| 5. 외부 베타 심사 제출 | [#90](https://github.com/zoek1211/tadak-live/issues/90) | |
-| 6. 공개 링크·App Store 정식 심사 제출 | [#91](https://github.com/zoek1211/tadak-live/issues/91) | |
-| 7. 반려 대응과 마무리 | [#92](https://github.com/zoek1211/tadak-live/issues/92) | |
+목표일은 계획 당시(2026-12-11) 값입니다. 12월 안의 최소 성공 기준은 **12/31까지 TestFlight 공개 링크**입니다(스펙 Success Criteria 3).
+
+| 단계 | 이슈 | 목표일 | 상태 |
+| --- | --- | --- | --- |
+| 1. App ID·App Store Connect 앱 등록 | [#86](https://github.com/zoek1211/tadak-live/issues/86) | 12/13 | 완료(12/18, 5일 늦음: [번들 ID 문제](#겪은-문제-번들-id가-무료-개인-팀에-잡혀-있음)) |
+| 2. 내부 TestFlight 첫 업로드 | [#87](https://github.com/zoek1211/tadak-live/issues/87) | 12/14 | |
+| 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 | [#88](https://github.com/zoek1211/tadak-live/issues/88) | 12/17 | |
+| 4. 다운로드 페이지 iPhone 링크 | [#89](https://github.com/zoek1211/tadak-live/issues/89) | 12/18 | |
+| 5. 외부 베타 심사 제출 | [#90](https://github.com/zoek1211/tadak-live/issues/90) | 12/18 | |
+| 6. 공개 링크·App Store 정식 심사 제출 | [#91](https://github.com/zoek1211/tadak-live/issues/91) | 12/20 | |
+| 7. 반려 대응과 마무리 | [#92](https://github.com/zoek1211/tadak-live/issues/92) | 12/28 | |
 
 ## 1. 앱 등록 (#86, 2026-12-18)
 
@@ -51,7 +53,7 @@
 
 ## 2. 내부 TestFlight 첫 업로드 (#87)
 
-<!-- #87에서 채운다: 버전·빌드 번호, Info.plist 수출 규정 값, 빌드·업로드 명령, Apple 경고 메일과 대응, 첫 빌드 뒤 팀 ID가 적힌 파일 -->
+<!-- #87에서 채운다: 빌드 전 확인(APPLE_DEVELOPMENT_TEAM 이 유료 팀 ID 인지, Xcode Signing & Capabilities 의 Team 이 유료 팀인지 — 1절 교훈), 버전·빌드 번호, Info.plist 수출 규정 값, 빌드·업로드 명령, Apple 경고 메일과 대응, 첫 빌드 뒤 팀 ID가 적힌 파일 -->
 
 ## 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 (#88)
 
