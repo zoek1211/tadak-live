@@ -6,15 +6,17 @@
 
 ## 진행 상황
 
-목표일은 계획 당시(2026-12-11) 값입니다. 12월 안의 최소 성공 기준은 **12/31까지 TestFlight 공개 링크**입니다(스펙 Success Criteria 3).
+목표일은 계획 당시(2026-12-11) 값이고, 지우지 않고 계획 대비 기록으로 둡니다. 12월 안의 최소 성공 기준은 **12/31까지 TestFlight 공개 링크**입니다(스펙 Success Criteria 3).
+
+**일정 (12/18 기준):** 1단계가 5일 늦게 끝나 2~5단계의 목표일이 이미 지났거나 오늘입니다. 새 목표일은 #87을 시작할 때 다시 잡아 표에 `새 목표일` 열을 더해 적습니다. 베타 심사 소요 시간을 모르므로(보통 하루 안팎으로 알려짐) 12/31까지의 여유를 그 기준으로 판단합니다.
 
 | 단계 | 이슈 | 목표일 | 상태 |
 | --- | --- | --- | --- |
 | 1. App ID·App Store Connect 앱 등록 | [#86](https://github.com/zoek1211/tadak-live/issues/86) | 12/13 | 완료(12/18, 5일 늦음: [번들 ID 문제](#겪은-문제-번들-id가-무료-개인-팀에-잡혀-있음)) |
-| 2. 내부 TestFlight 첫 업로드 | [#87](https://github.com/zoek1211/tadak-live/issues/87) | 12/14 | |
-| 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 | [#88](https://github.com/zoek1211/tadak-live/issues/88) | 12/17 | |
-| 4. 다운로드 페이지 iPhone 링크 | [#89](https://github.com/zoek1211/tadak-live/issues/89) | 12/18 | |
-| 5. 외부 베타 심사 제출 | [#90](https://github.com/zoek1211/tadak-live/issues/90) | 12/18 | |
+| 2. 내부 TestFlight 첫 업로드 | [#87](https://github.com/zoek1211/tadak-live/issues/87) | 12/14 | 목표일 지남 |
+| 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 | [#88](https://github.com/zoek1211/tadak-live/issues/88) | 12/17 | 목표일 지남 |
+| 4. 다운로드 페이지 iPhone 링크 | [#89](https://github.com/zoek1211/tadak-live/issues/89) | 12/18 | 오늘이 목표일 |
+| 5. 외부 베타 심사 제출 | [#90](https://github.com/zoek1211/tadak-live/issues/90) | 12/18 | 오늘이 목표일 |
 | 6. 공개 링크·App Store 정식 심사 제출 | [#91](https://github.com/zoek1211/tadak-live/issues/91) | 12/20 | |
 | 7. 반려 대응과 마무리 | [#92](https://github.com/zoek1211/tadak-live/issues/92) | 12/28 | |
 
@@ -25,7 +27,7 @@
 | 항목 | 값 | 바꿀 수 있나 |
 | --- | --- | --- |
 | 앱 이름 | 타닥 라이브 | 새 버전을 심사에 낼 때만 |
-| 번들 ID | `im.zoek.tadaklive` | 아니요 |
+| 번들 ID | `im.zoek.tadaklive` | **첫 빌드를 올리기 전까지만** 앱 정보 화면에서 다른 등록된 번들 ID로 바꿀 수 있고, 빌드가 한 번 올라가면 고정됩니다(#87 첫 업로드 뒤 이 칸을 "아니요"로 바꿉니다) |
 | SKU | `tadak-live-ios` | 아니요 |
 | 기본 언어 | 한국어 | |
 | 플랫폼 | iOS | |
@@ -34,7 +36,7 @@
 ### 절차
 
 1. **App ID 등록.** [developer.apple.com/account](https://developer.apple.com/account) → Certificates, IDs & Profiles → Identifiers → **+** → App IDs → App.
-   - Description: `Tadak Live`(영문·숫자만)
+   - Description: `Tadak Live`(영문·숫자·공백만, `@ & * ' "` 같은 특수문자는 안 됨)
    - Bundle ID: Explicit, `im.zoek.tadaklive`
    - Capabilities: 체크하지 않음(푸시·로그인 연동을 쓰지 않음)
    - Continue → Register
@@ -59,10 +61,18 @@
 
 <!-- #88에서 채운다: 등록 정보 원문, 개인정보 라벨 답, 연령 등급 설문 답, 스크린샷 목록, 심사 메모 원문(비밀번호 제외, 차단 한계·이용 정지 계정 단위 포함) -->
 
-## 4. 제출 전 점검표 (#90)
+## 4. 다운로드 페이지 iPhone 링크 (#89)
 
-<!-- #90에서 채운다: 스펙 Boundaries의 점검표와 각 항목 결과 -->
+<!-- #89에서 채운다: 설정 chzzk.mobile.ios-url 을 넣는 곳과 값을 바꾸는 방법(TestFlight → App Store) -->
 
-## 5. 심사 기록 (#90~#92)
+## 5. 제출 전 점검표와 외부 베타 심사 제출 (#90)
 
-<!-- 제출일, 결과, 반려 사유와 대응을 시간순으로 -->
+<!-- #90에서 채운다: 스펙 Boundaries의 점검표와 각 항목 결과, 외부 그룹 "공개 베타", 베타 심사 정보, 제출일 -->
+
+## 6. 공개 링크와 App Store 정식 심사 제출 (#91)
+
+<!-- #91에서 채운다: 베타 심사 결과, 공개 링크를 켠 날, 다른 기기 설치 확인, 정식 심사 제출일 -->
+
+## 7. 심사 결과와 반려 대응 (#92)
+
+<!-- #92에서 채운다: 심사 결과(통과 또는 반려 사유와 대응)를 시간순으로 -->
