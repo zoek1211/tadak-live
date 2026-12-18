@@ -1,6 +1,6 @@
 # Spec: ugc-moderation — V1
 
-Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("심사 요건: 신고·차단") · 목표: 12/17 공개 서버 배포 · 함께 쓰는 것: `account-deletion` #69의 세션 끊기 필터
+Status: implemented(2026-12-16 공개 서버 배포, #78~#84. 신고·차단·금지어는 12/16에 테스트 계정으로, 운영자 설정과 신고 처리는 12/18에 사용자가 공개 서버에서 확인. 웹으로 확인했고 앱에서의 확인은 `ios-release`에서) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("심사 요건: 신고·차단") · 목표: 12/17 공개 서버 배포 · 함께 쓰는 것: `account-deletion` #69의 세션 끊기 필터
 
 ## Objective
 
