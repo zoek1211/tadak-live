@@ -15,7 +15,7 @@ Status: implemented(2026-12-13, iOS: 완료 기준 실기기 확인 [#59](https:
 
 1. **같은 코드베이스, 같은 폴더.** `desktop/`에 모바일 대상을 더한다(지도 공통 결정 1). `pnpm tauri android init`·`pnpm tauri ios init`이 만드는 `src-tauri/gen/android`·`src-tauri/gen/apple`은 **커밋한다.** Tauri가 권장하는 방식이고, 권한 문구·아이콘 같은 네이티브 설정이 이 안에 들어가기 때문이다.
 2. **모바일 설정은 플랫폼별 파일로 덮어쓴다.** `tauri.conf.json`은 그대로 두고 `tauri.ios.conf.json`·`tauri.android.conf.json`에 모바일 값만 적는다. Tauri가 빌드 대상에 맞춰 이 파일을 기본 설정 위에 합친다.
-3. **모바일 식별자는 `im.zoek.tadak`.** 소유한 도메인 `zoek.im`을 거꾸로 쓴 형태다. 데스크톱 식별자 `live.tadak.desktop`은 바꾸지 않는다(지도 공통 결정 2). **스토어에 한 번 올리면 바꿀 수 없다.** 2026-12-11 확정.
+3. **모바일 식별자는 `im.zoek.tadaklive`.** 소유한 도메인 `zoek.im`을 거꾸로 쓴 형태다. 처음 정한 `im.zoek.tadak`은 개발 빌드를 무료 개인 팀으로 서명할 때 Xcode 자동 서명이 그 팀에 등록해 버려, 유료 팀에서 App ID로 쓸 수 없었다(2026-12-18, #86). 무료 개인 팀의 등록은 지울 화면이 없어 새 값으로 바꿨다. 데스크톱 식별자 `live.tadak.desktop`은 바꾸지 않는다(지도 공통 결정 2). **스토어에 한 번 올리면 바꿀 수 없다.** 2026-12-11 확정.
 4. **웹 화면은 같은 창 안에서 이동한다.** 모바일에는 `WebviewWindow`(새 창)가 없다. 그래서 `web.ts`가 플랫폼을 보고, 모바일이면 앱의 메인 웹뷰를 웹 주소로 이동시킨다. 데스크톱은 지금처럼 새 창을 연다. 로그인 쿠키는 메인 웹뷰 하나에 남으니, 한 번 로그인하면 이후 시청·댓글 화면도 로그인된 상태다.
 5. **원격 웹 화면에는 앱 권한이 없다.** 메인 웹뷰가 `https://tadak.zoek.im`으로 이동해도 capabilities에 원격 출처(`remote`)를 넣지 않으므로 그 페이지는 Tauri 명령을 부를 수 없다. 데스크톱의 보안 결정과 같다.
 6. **앱으로 돌아오는 길은 두 가지.** Android는 시스템 뒤로 가기 버튼이 웹뷰 기록을 되돌린다. iOS는 시스템 뒤로 가기가 없으므로, 앱에서 연 웹 화면 위에 서버가 **"앱 목록으로" 막대**를 보여 준다(아래 9번의 앱 표시를 보고). 막대는 앱의 로컬 주소로 돌아간다. **[탐색(#55, 2026-12-12)](https://github.com/zoek1211/tadak-live/issues/55#issuecomment-7649628611)에서 확인:** iOS 시뮬레이터의 `tauri://localhost` 빌드에서 `https://tadak.zoek.im` 페이지에서 `tauri://localhost/`로 바로 이동해 앱 첫 화면이 다시 그려진다. `location.href` 대입과, 서버 막대와 같은 **`<a href="tauri://localhost/">` 링크 클릭**(스크립트의 `click()`) 둘 다 확인했다. `history.back()`은 필요 없다. 사람이 손가락으로 누르는 경우는 2026-12-13 iPhone 실기기에서 서버 막대로 확인했다(#58).
@@ -128,7 +128,7 @@ export async function openInApp(url: string, title: string, api: WindowApi = tau
 ## Success Criteria
 
 1. `pnpm test`·`pnpm typecheck` 통과. 데스크톱 `pnpm tauri build`가 여전히 성공하고 데스크톱 동작(웹 화면 새 창)이 그대로다.
-2. `src-tauri/gen/android`·`gen/apple`이 커밋돼 있고, 모바일 식별자가 `im.zoek.tadak`이다.
+2. `src-tauri/gen/android`·`gen/apple`이 커밋돼 있고, 모바일 식별자가 `im.zoek.tadaklive`이다(2026-12-18 변경, 결정 3).
 3. iOS 시뮬레이터와 Android 에뮬레이터에서 앱이 열리고 공개 서버의 방송 목록이 "지금 타는 중"·"다시 보기"로 보인다. 폰 너비에서 가로 스크롤이 없고, iPhone 노치·홈 바에 내용이 가려지지 않는다.
 4. 녹화방송을 누르면 앱 안에서 재생되고 탐색이 된다.
 5. "로그인"을 누르면 같은 창에서 로그인 화면으로 이동하고, 로그인한 뒤 라이브 시청 화면에서 댓글을 쓸 수 있다(쿠키 유지).
@@ -167,7 +167,7 @@ export async function openInApp(url: string, title: string, api: WindowApi = tau
 
 ## Decisions (2026-12-11 승인)
 
-1. **모바일 식별자 `im.zoek.tadak`** — 한 번 정하면 못 바꾼다.
+1. **모바일 식별자 `im.zoek.tadaklive`** — 스토어에 한 번 올리면 못 바꾼다(`im.zoek.tadak`에서 바꾼 이유는 결정 3).
 2. **`tauri-plugin-os` 추가** — 플랫폼 판단용.
 3. **백엔드 템플릿 변경 포함** — 앱 표시(User-Agent)를 보고 후원 영역 숨김, iOS "앱 목록으로" 막대. 보안 판단에는 쓰지 않는다.
 4. **웹 화면은 같은 창 이동** — 2026-12-12 탐색(#55, 시뮬레이터)에서 원격 페이지 → 앱 화면 직접 이동이 확인돼 유지한다. 실기기에서도 확인했다(#55 ⑤ 같은 창 시청, #58 막대로 복귀).
