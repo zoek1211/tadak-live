@@ -31,7 +31,7 @@ Source spec: `SPEC-mobile-app.md`(2026-12-11 승인) · 모듈 지도: `CAPABILI
 
 ### 1. 모바일 대상 생성과 시뮬레이터 첫 실행
 
-- Acceptance: `gen/android`·`gen/apple`이 생기고, 모바일 식별자 `im.zoek.tadak`, 아이콘 적용, capabilities가 데스크톱·모바일로 나뉜다. iOS 시뮬레이터와 Android 에뮬레이터에서 방송 목록이 보인다. 카메라·마이크 권한 선언이 없다.
+- Acceptance: `gen/android`·`gen/apple`이 생기고, 모바일 식별자 `im.zoek.tadak`(2026-12-18에 `im.zoek.tadaklive`로 바뀜, `SPEC-mobile-app.md` 결정 3), 아이콘 적용, capabilities가 데스크톱·모바일로 나뉜다. iOS 시뮬레이터와 Android 에뮬레이터에서 방송 목록이 보인다. 카메라·마이크 권한 선언이 없다.
 - Verify: `pnpm tauri ios dev`, `pnpm tauri android dev`, `pnpm tauri build`(데스크톱 회귀), `Info.plist`·`AndroidManifest.xml` 확인
 - Files: `src-tauri/tauri.ios.conf.json`, `src-tauri/tauri.android.conf.json`, `src-tauri/capabilities/*.json`, `src-tauri/gen/**`(생성물)
 - 사용자 몫: Xcode·Android Studio·SDK·NDK 설치, Rust 모바일 대상 추가

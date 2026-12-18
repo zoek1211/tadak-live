@@ -527,8 +527,8 @@ APPLE_DEVELOPMENT_TEAM=<팀 ID> pnpm tauri ios run "<iPhone 이름>"   # USB로 
 ```
 
 - **이 저장소의 번들 ID(`im.zoek.tadaklive`)는 유료 팀에 등록돼 있어, 서명은 유료 팀 ID로만 됩니다.** 무료 개인 팀으로 서명하면 Xcode가 번들 ID를 그 팀에 등록하려다 실패합니다. 다른 번들 ID로 시험하다가 개인 팀에 잡히면 유료 팀에서 그 ID를 다시 쓸 수 없으니 주의하세요(처음 정한 `im.zoek.tadak`이 그렇게 됐습니다).
-- 빌드하면 Tauri가 팀 ID를 `gen/apple/…/project.pbxproj`의 `DEVELOPMENT_TEAM`에 적을 수 있습니다. 팀 ID는 환경변수로만 넣기로 했으니 그 줄은 커밋하지 마세요.
-- 무료 개인 팀으로 서명한 앱은 **7일 뒤** 프로비저닝 프로파일이 만료되어 iPhone에서 열리지 않습니다. 앱이 깨진 것이 아니니 같은 `ios run`으로 다시 설치하세요.
+- 빌드하면 Tauri가 팀 ID를 `gen/apple/…/project.pbxproj`의 `DEVELOPMENT_TEAM`에 적을 수 있습니다. 팀 ID는 환경변수로만 넣기로 했으니 그 줄은 커밋하지 마세요. 실수로 커밋하면 `pnpm test`(`test/mobile-identifier.test.ts`)가 실패합니다.
+- 유료 팀으로 서명한 개발 빌드는 무료 개인 팀(7일)과 달리 프로비저닝 프로파일이 1년 동안 유효합니다. 만료되면 같은 `ios run`으로 다시 설치하세요.
 - iPhone 설치는 **터미널에서** 하세요. Xcode의 ▶︎(Run)는 빌드 스크립트에 쓰는 PATH에 Homebrew·`~/.cargo/bin`이 빠져 `pnpm: command not found`로 실패합니다.
 - 앱 화면은 지금 체크아웃한 `desktop/src`를 빌드해 넣습니다. 최신 화면을 보려면 최신 `main`에서 빌드하세요.
 - 앱 안 웹 화면을 살펴보려면 iPhone 설정 → 앱 → Safari → 고급 → **웹 속성**을 켜고, Mac Safari의 개발자용 메뉴에서 기기와 페이지를 고릅니다(디버그 빌드만 보입니다).
