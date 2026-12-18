@@ -1,6 +1,6 @@
 # Spec: ugc-moderation — V1
 
-Status: approved(2026-12-11) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("심사 요건: 신고·차단") · 목표: 12/17 공개 서버 배포 · 함께 쓰는 것: `account-deletion` #69의 세션 끊기 필터
+Status: implemented(2026-12-16 공개 서버 배포, #78~#84. 신고·차단·금지어는 12/16에 테스트 계정으로, 운영자 설정과 신고 처리는 12/18에 사용자가 공개 서버에서 확인. 웹으로 확인했다. 남은 것: 완료 기준 8번(앱 웹 화면에서 신고·차단)과 심사 메모의 차단 한계는 [#88](https://github.com/zoek1211/tadak-live/issues/88)) · 모듈 지도: `CAPABILITY-MAP-mobile.md` · 의도: `docs/intent/mobile-release.md`("심사 요건: 신고·차단") · 목표: 12/17 공개 서버 배포 · 함께 쓰는 것: `account-deletion` #69의 세션 끊기 필터
 
 ## Objective
 
@@ -149,7 +149,7 @@ public class BlockService {
 5. 운영자가 `/admin/reports`에서 신고를 보고 콘텐츠 삭제·이용 정지·문제 없음으로 처리할 수 있고, 비로그인은 로그인 화면으로 302, 운영자가 아니면 403.
 6. 정지된 회원은 로그인할 수 없고 남은 세션이 끊기며, 방송 중이던 라이브는 종료된다.
 7. 처리방침에 신고·차단·정지 항목이 있다.
-8. 앱에서 연 웹 화면으로도 신고·차단이 된다.
+8. 앱에서 연 웹 화면으로도 신고·차단이 된다. **(아직 확인하지 않음: 웹 브라우저로만 확인했다. 앱 확인은 [#88](https://github.com/zoek1211/tadak-live/issues/88)에서 한다.)**
 9. `./gradlew test` 통과, GLOSSARY 갱신.
 
 ## Out of Scope (Deferred)
