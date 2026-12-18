@@ -1,0 +1,66 @@
+# iOS 출시 기록
+
+타닥 라이브 iOS 앱을 TestFlight와 App Store에 올린 절차와 결과를 적는 문서입니다. 다음에 같은 일을 할 사람이 순서대로 따라 할 수 있도록 화면 위치와 명령을 씁니다. 결정과 완료 기준은 [SPEC-ios-release.md](../../SPEC-ios-release.md), 작업 순서는 [tasks/plan-ios-release.md](../../tasks/plan-ios-release.md)에 있습니다.
+
+**비밀 값은 적지 않습니다.** App Store Connect API 키, 심사용 계정 비밀번호가 여기에 해당합니다. 팀 ID는 비밀은 아니지만 저장소에 두지 않고 `APPLE_DEVELOPMENT_TEAM` 환경변수로만 넣습니다(스펙 가정 2).
+
+## 진행 상황
+
+| 단계 | 이슈 | 상태 |
+| --- | --- | --- |
+| 1. App ID·App Store Connect 앱 등록 | [#86](https://github.com/zoek1211/tadak-live/issues/86) | 완료(2026-12-18) |
+| 2. 내부 TestFlight 첫 업로드 | [#87](https://github.com/zoek1211/tadak-live/issues/87) | |
+| 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 | [#88](https://github.com/zoek1211/tadak-live/issues/88) | |
+| 4. 다운로드 페이지 iPhone 링크 | [#89](https://github.com/zoek1211/tadak-live/issues/89) | |
+| 5. 외부 베타 심사 제출 | [#90](https://github.com/zoek1211/tadak-live/issues/90) | |
+| 6. 공개 링크·App Store 정식 심사 제출 | [#91](https://github.com/zoek1211/tadak-live/issues/91) | |
+| 7. 반려 대응과 마무리 | [#92](https://github.com/zoek1211/tadak-live/issues/92) | |
+
+## 1. 앱 등록 (#86, 2026-12-18)
+
+### 결과
+
+| 항목 | 값 | 바꿀 수 있나 |
+| --- | --- | --- |
+| 앱 이름 | 타닥 라이브 | 새 버전을 심사에 낼 때만 |
+| 번들 ID | `im.zoek.tadaklive` | 아니요 |
+| SKU | `tadak-live-ios` | 아니요 |
+| 기본 언어 | 한국어 | |
+| 플랫폼 | iOS | |
+| 서명 팀 | 유료 Apple Developer Program 팀(팀 ID는 환경변수로) | |
+
+### 절차
+
+1. **App ID 등록.** [developer.apple.com/account](https://developer.apple.com/account) → Certificates, IDs & Profiles → Identifiers → **+** → App IDs → App.
+   - Description: `Tadak Live`(영문·숫자만)
+   - Bundle ID: Explicit, `im.zoek.tadaklive`
+   - Capabilities: 체크하지 않음(푸시·로그인 연동을 쓰지 않음)
+   - Continue → Register
+2. **App Store Connect 앱 만들기.** [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → 앱 → **+** → 신규 앱.
+   - 플랫폼 iOS, 이름 `타닥 라이브`, 기본 언어 한국어, 번들 ID `im.zoek.tadaklive`, SKU `tadak-live-ios`, 사용자 액세스 전체
+   - 개발자 사이트에서 방금 등록한 번들 ID가 목록에 없으면 몇 분 뒤 새로 고친다
+
+### 겪은 문제: 번들 ID가 무료 개인 팀에 잡혀 있음
+
+처음 정한 `im.zoek.tadak`을 유료 팀에서 등록하자 "An App ID with Identifier 'im.zoek.tadak' is not available"로 거절됐습니다.
+
+- **원인:** 개발 빌드를 iPhone에 설치할 때 무료 개인 팀(Personal Team)으로 서명했고, Xcode 자동 서명이 그 번들 ID를 개인 팀에 등록해 두었습니다. 같은 Apple 계정이어도 팀이 다르면 다른 소유자이고, 번들 ID는 전 세계에서 한 팀만 가질 수 있습니다.
+- **지울 수 없음:** 무료 개인 팀은 개발자 사이트에 관리 화면이 없어 그 등록을 지울 수 없습니다.
+- **대응:** 새 번들 ID `im.zoek.tadaklive`를 유료 팀에 등록하고 저장소를 맞췄습니다([#138](https://github.com/zoek1211/tadak-live/pull/138)). `desktop/test/mobile-identifier.test.ts`가 번들 ID가 네 파일에서 같은지, Xcode 프로젝트에 팀 ID가 커밋되지 않았는지 봅니다.
+- **교훈:** 스토어에 올릴 번들 ID로는 처음부터 유료 팀으로만 서명합니다. 다른 번들 ID로 시험하다가 개인 팀에 잡히면 그 ID도 같은 일을 겪습니다.
+
+## 2. 내부 TestFlight 첫 업로드 (#87)
+
+<!-- #87에서 채운다: 버전·빌드 번호, Info.plist 수출 규정 값, 빌드·업로드 명령, Apple 경고 메일과 대응, 첫 빌드 뒤 팀 ID가 적힌 파일 -->
+
+## 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 (#88)
+
+<!-- #88에서 채운다: 등록 정보 원문, 개인정보 라벨 답, 연령 등급 설문 답, 스크린샷 목록, 심사 메모 원문(비밀번호 제외, 차단 한계·이용 정지 계정 단위 포함) -->
+
+## 4. 제출 전 점검표 (#90)
+
+<!-- #90에서 채운다: 스펙 Boundaries의 점검표와 각 항목 결과 -->
+
+## 5. 심사 기록 (#90~#92)
+
+<!-- 제출일, 결과, 반려 사유와 대응을 시간순으로 -->

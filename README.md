@@ -147,7 +147,7 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
  데스크톱 앱 ── /api/broadcasts·영상 ──▶ 같은 주소          /download 의 받기 버튼 ──▶ GitHub Release 파일
 ```
 
-설계와 완료 기준: [CAPABILITY-MAP.md](CAPABILITY-MAP.md)(모듈 지도) · [SPEC-vm-host.md](SPEC-vm-host.md) · [SPEC-backend-deploy.md](SPEC-backend-deploy.md) · [SPEC-broadcast-api.md](SPEC-broadcast-api.md) · [SPEC-desktop-app.md](SPEC-desktop-app.md) · [SPEC-download-page.md](SPEC-download-page.md) · [SPEC-mobile-app.md](SPEC-mobile-app.md) · [CAPABILITY-MAP-mobile.md](CAPABILITY-MAP-mobile.md). 작업 기록은 GitHub 이슈에 있습니다.
+설계와 완료 기준: [CAPABILITY-MAP.md](CAPABILITY-MAP.md)(모듈 지도) · [SPEC-vm-host.md](SPEC-vm-host.md) · [SPEC-backend-deploy.md](SPEC-backend-deploy.md) · [SPEC-broadcast-api.md](SPEC-broadcast-api.md) · [SPEC-desktop-app.md](SPEC-desktop-app.md) · [SPEC-download-page.md](SPEC-download-page.md) · [SPEC-mobile-app.md](SPEC-mobile-app.md) · [CAPABILITY-MAP-mobile.md](CAPABILITY-MAP-mobile.md) · [SPEC-ios-release.md](SPEC-ios-release.md). 작업 기록은 GitHub 이슈에, iOS 출시 절차와 결과는 [docs/release/ios.md](docs/release/ios.md)에 있습니다.
 
 ### 서버 배포 설정
 
@@ -508,7 +508,7 @@ pnpm tauri build --target universal-apple-darwin --bundles dmg   # macOS 설치 
 
 ## 모바일 앱(개발 중)
 
-데스크톱 앱과 같은 코드(`desktop/`)로 만드는 iOS·Android 앱입니다. 아직 스토어에 올리지 않았고, iOS는 개발 빌드로 iPhone에서 확인하고 있습니다. Android는 대상 생성부터 남아 있습니다([#99](https://github.com/zoek1211/tadak-live/issues/99)). 계약: [SPEC-mobile-app.md](SPEC-mobile-app.md)
+데스크톱 앱과 같은 코드(`desktop/`)로 만드는 iOS·Android 앱입니다. 아직 스토어에 올리지 않았고, iOS는 개발 빌드로 iPhone에서 확인하고 있습니다. Android는 대상 생성부터 남아 있습니다([#99](https://github.com/zoek1211/tadak-live/issues/99)). 계약: [SPEC-mobile-app.md](SPEC-mobile-app.md) · 출시 기록: [docs/release/ios.md](docs/release/ios.md)
 
 데스크톱 앱과 다른 점:
 
