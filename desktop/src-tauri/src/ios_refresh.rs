@@ -86,7 +86,7 @@ unsafe extern "C" {
 /// 개발 빌드에서 한 줄을 iOS 시스템 로그(unified log)에 남긴다. iOS 앱의 표준 오류(`eprintln!`)는
 /// Mac 터미널로 오지 않지만 NSLog 는 Mac 의 콘솔 앱(기기 선택 후 "ios_refresh" 검색)에서 보인다.
 #[cfg(debug_assertions)]
-fn debug_log(message: &str) {
+pub(crate) fn debug_log(message: &str) {
     let format = objc2_foundation::NSString::from_str("%@");
     let text = objc2_foundation::NSString::from_str(&format!("[ios_refresh] {message}"));
     // SAFETY: 형식 "%@" 에 맞춰 Objective-C 객체(NSString) 하나만 넘긴다. 사용자가 보낸 글자를 형식 자리에

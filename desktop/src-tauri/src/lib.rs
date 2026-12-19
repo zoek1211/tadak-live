@@ -164,16 +164,21 @@ mod mobile {
         extern "C-unwind" fn prefers_status_bar_hidden(this: &AnyObject, _cmd: Sel) -> Bool {
             // UIUserInterfaceSizeClass 값: 0 = 모름, 1 = compact, 2 = regular
             const COMPACT: isize = 1;
+            // UIKit 이 부르는 함수라 여기서 panic 하면 앱이 죽는다. nil 이면(Retained 로 받으면 panic) 숨기지 않는 쪽으로 답한다
             // SAFETY: traitCollection·verticalSizeClass 는 UIViewController·UITraitCollection 공개 API(iOS 8+)다
-            let size_class: isize = unsafe {
-                let traits: Retained<AnyObject> = objc2::msg_send![this, traitCollection];
-                objc2::msg_send![&traits, verticalSizeClass]
+            let traits: Option<Retained<AnyObject>> =
+                unsafe { objc2::msg_send![this, traitCollection] };
+            let Some(traits) = traits else {
+                return Bool::NO;
             };
+            let size_class: isize = unsafe { objc2::msg_send![&traits, verticalSizeClass] };
             Bool::new(size_class == COMPACT)
         }
 
         /// `traitCollectionDidChange:` 에 덧붙이는 구현: UIViewController 원래 일을 하고, 상태 표시줄 값을 다시 묻게 한다.
-        /// 회전하면 크기 등급이 바뀌고 이 메서드가 불린다
+        /// 회전하면 크기 등급이 바뀌고 이 메서드가 불린다.
+        /// 주의: iOS 17 부터 deprecated 인 메서드다(대체는 registerForTraitChanges). 아직 불리지만, 새 iOS 에서 회전해도
+        /// 상태 표시줄이 안 바뀌면 여기부터 본다
         extern "C-unwind" fn trait_collection_did_change(
             this: &AnyObject,
             _cmd: Sel,
@@ -186,6 +191,19 @@ mod mobile {
                         objc2::msg_send![super(this, base), traitCollectionDidChange: previous];
                 }
                 let _: () = objc2::msg_send![this, setNeedsStatusBarAppearanceUpdate];
+                fix_landscape_safe_area(this);
+            }
+        }
+
+        /// `viewDidLayoutSubviews` 에 덧붙이는 구현: UIViewController 원래 일을 하고, safe area 보정을 다시 계산한다.
+        /// traitCollectionDidChange: 는 회전이 시작될 때 불려서, 창의 safe area 가 그 뒤에(회전이 끝난 뒤, 백그라운드에서
+        /// 돌아올 때) 바뀌면 낡은 보정이 남는다. 배치가 끝날 때마다 다시 계산하면 어느 경우든 맞는다
+        extern "C-unwind" fn view_did_layout_subviews(this: &AnyObject, _cmd: Sel) {
+            // SAFETY: TaoUIViewController 의 바로 위 클래스가 UIViewController 라 [super viewDidLayoutSubviews] 와 같다
+            unsafe {
+                if let Some(base) = AnyClass::get(c"UIViewController") {
+                    let _: () = objc2::msg_send![super(this, base), viewDidLayoutSubviews];
+                }
                 fix_landscape_safe_area(this);
             }
         }
@@ -217,13 +235,36 @@ mod mobile {
                 extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject),
                 Imp,
             >(trait_collection_did_change);
-            // class_addMethod 는 이 클래스가 이미 같은 메서드를 가지면 바꾸지 않는다(tao 가 나중에 만들면 그쪽을 살린다)
-            class_addMethod(
+            // class_addMethod 는 이 클래스가 이미 같은 메서드를 가지면 바꾸지 않고 NO 를 돌려준다(tao 가 나중에 만들면
+            // 그쪽을 살린다). 그때는 우리 기능이 반쯤 꺼지므로(가로로 켜면 되는데 돌리면 안 됨) 개발 빌드 로그에 남긴다
+            let trait_added = class_addMethod(
                 class_ptr,
                 objc2::sel!(traitCollectionDidChange:),
                 trait_imp,
                 c"v@:@".as_ptr(),
             );
+            let layout_imp = std::mem::transmute::<extern "C-unwind" fn(&AnyObject, Sel), Imp>(
+                view_did_layout_subviews,
+            );
+            let layout_added = class_addMethod(
+                class_ptr,
+                objc2::sel!(viewDidLayoutSubviews),
+                layout_imp,
+                c"v@:".as_ptr(),
+            );
+            #[cfg(debug_assertions)]
+            for (added, name) in [
+                (trait_added, "traitCollectionDidChange:"),
+                (layout_added, "viewDidLayoutSubviews"),
+            ] {
+                if !added.as_bool() {
+                    crate::ios_refresh::debug_log(&format!(
+                        "TaoUIViewController 가 이미 {name} 를 가지고 있어 가로 모드 훅을 붙이지 못했습니다(#120)"
+                    ));
+                }
+            }
+            #[cfg(not(debug_assertions))]
+            let _ = (trait_added, layout_added); // 릴리스 빌드에는 로그 통로(NSLog)를 넣지 않는다
             // 이미 화면에 떠 있으므로(가로로 든 채 앱을 켠 경우) 새 값을 바로 다시 묻게 한다
             let _: () = objc2::msg_send![view_controller, setNeedsStatusBarAppearanceUpdate];
             fix_landscape_safe_area(view_controller);
@@ -233,7 +274,7 @@ mod mobile {
     /// UIEdgeInsets(위·왼쪽·아래·오른쪽, pt). objc2 로 구조체를 주고받으려면 Objective-C 형식(Encoding)이 필요하다.
     #[cfg(target_os = "ios")]
     #[repr(C)]
-    #[derive(Clone, Copy)]
+    #[derive(Clone, Copy, PartialEq)]
     struct EdgeInsets {
         top: f64,
         left: f64,
@@ -264,6 +305,7 @@ mod mobile {
     ///
     /// `additionalSafeAreaInsets` 는 창 값에 더해지는 보정값이라(음수면 줄어든다) "원하는 값 - 창 값"을 넣는다.
     /// 창 값이 낡은 세로 값일 때(가로인데 위쪽만 있고 옆이 0)만 고치고, 그 밖에는 보정을 0 으로 되돌린다.
+    /// 회전이 시작될 때(traitCollectionDidChange:)와 배치가 끝날 때마다(viewDidLayoutSubviews) 다시 계산한다.
     /// iOS 나 tao 가 고쳐져 창이 바른 가로 값을 주면 저절로 아무것도 하지 않는다.
     ///
     /// # Safety
@@ -284,20 +326,28 @@ mod mobile {
         };
         // SAFETY: 모두 UIViewController·UIView·UITraitCollection 공개 API(iOS 11+)다
         unsafe {
-            let traits: Retained<AnyObject> = objc2::msg_send![view_controller, traitCollection];
+            // UIKit 콜백 안에서도 불리므로 nil 이면 panic 하지 않고 아무것도 하지 않는다
+            let traits: Option<Retained<AnyObject>> =
+                objc2::msg_send![view_controller, traitCollection];
+            let view: Option<Retained<AnyObject>> = objc2::msg_send![view_controller, view];
+            let (Some(traits), Some(view)) = (traits, view) else {
+                return;
+            };
             let size_class: isize = objc2::msg_send![&traits, verticalSizeClass];
-            let view: Retained<AnyObject> = objc2::msg_send![view_controller, view];
             let window: Option<Retained<AnyObject>> = objc2::msg_send![&view, window];
             // 창 값은 보정값의 영향을 받지 않으므로(뷰 값은 받는다) 여러 번 불러도 같은 결과가 나온다
             let correction = match window {
                 Some(window) if size_class == COMPACT => {
                     let stale: EdgeInsets = objc2::msg_send![&window, safeAreaInsets];
                     if stale.top > 0.0 && stale.left == 0.0 && stale.right == 0.0 {
+                        // 세로의 위쪽 값을 옆에 넣는 것은 노치·다이내믹 아일랜드 기기(아래에 홈 바가 있다)만이다.
+                        // 홈 버튼 기기(iPhone SE)는 세로 값이 {위 20, 아래 0} 이고 가로에서 옆을 가리는 것이 없다
+                        let side = if stale.bottom > 0.0 { stale.top } else { 0.0 };
                         EdgeInsets {
                             top: -stale.top,
-                            left: stale.top,
+                            left: side,
                             bottom: stale.bottom.min(LANDSCAPE_HOME_BAR) - stale.bottom,
-                            right: stale.top,
+                            right: side,
                         }
                     } else {
                         NONE
@@ -305,7 +355,12 @@ mod mobile {
                 }
                 _ => NONE,
             };
-            let _: () = objc2::msg_send![view_controller, setAdditionalSafeAreaInsets: correction];
+            // viewDidLayoutSubviews 에서도 불리므로, 값이 같을 때는 다시 넣지 않아 배치가 되풀이되지 않게 한다
+            let current: EdgeInsets = objc2::msg_send![view_controller, additionalSafeAreaInsets];
+            if current != correction {
+                let _: () =
+                    objc2::msg_send![view_controller, setAdditionalSafeAreaInsets: correction];
+            }
         }
     }
 
