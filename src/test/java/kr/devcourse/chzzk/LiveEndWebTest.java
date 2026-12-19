@@ -103,24 +103,17 @@ class LiveEndWebTest {
     }
 
     @Test
-    void 방송_목록은_방송_중을_먼저_종료를_뒤에_각각_최신순으로_보여주고_종료에는_종료_배지가_붙는다() throws Exception {
-        Live endedOld = start("정렬-종료-오래됨");
-        Live onAirOld = start("정렬-방송중-오래됨");
-        Live endedNew = start("정렬-종료-최신");
-        Live onAirNew = start("정렬-방송중-최신");
-        end(endedOld);
-        end(endedNew);
+    void 방송_목록은_방송_중인_라이브만_최신순으로_보여주고_끝난_라이브는_보이지_않는다() throws Exception {
+        start("정렬-방송중-오래됨");
+        Live ended = start("목록-끝난-라이브");
+        start("정렬-방송중-최신");
+        end(ended);
 
         String html = page("/broadcasts");
 
-        int onNew = html.indexOf("정렬-방송중-최신");
-        int onOld = html.indexOf("정렬-방송중-오래됨");
-        int endNew = html.indexOf("정렬-종료-최신");
-        int endOld = html.indexOf("정렬-종료-오래됨");
-        assertThat(onNew).isPositive().isLessThan(onOld);
-        assertThat(onOld).isLessThan(endNew);
-        assertThat(endNew).isLessThan(endOld);
-        assertThat(html).contains("badge-ended");
+        // 끝난 라이브는 다시 볼 수 없어서(GLOSSARY "라이브 방송") 웹 목록에 링크를 두지 않는다(#136). 목록 API는 그대로 넣는다.
+        assertThat(html.indexOf("정렬-방송중-최신")).isPositive().isLessThan(html.indexOf("정렬-방송중-오래됨"));
+        assertThat(html).doesNotContain("목록-끝난-라이브", "꺼진 불", "badge-ended");
         assertThat(html).contains("badge-live");
     }
 

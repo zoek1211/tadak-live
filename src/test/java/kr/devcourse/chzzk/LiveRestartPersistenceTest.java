@@ -48,7 +48,10 @@ class LiveRestartPersistenceTest {
             assertThat(watchHtmlAfter).contains("재시작 후에도 남을 라이브");
             assertThat(startedAtOf(watchHtmlAfter)).isEqualTo(startedAtOf(watchHtmlBefore));
 
-            String list = mvc.perform(get("/broadcasts")).andReturn().getResponse().getContentAsString();
+            // 재시작하면 방송 중이던 라이브는 종료되고, 웹 목록(/broadcasts)은 끝난 라이브를 숨긴다(#136).
+            // 끝난 라이브도 넣는 목록 API로 목록에서 여전히 조회되는지 본다(SPEC-broadcast-api.md).
+            String list = mvc.perform(get("/api/broadcasts")).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
             assertThat(list).contains("재시작 후에도 남을 라이브");
         }
     }
