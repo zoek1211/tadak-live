@@ -6,8 +6,8 @@
          th:with="commentList=${@commentService.list(kind, broadcastId, currentMember?.memberId())}"
          th:attr="data-kind=${kind.name()},data-broadcast-id=${broadcastId}">
     <div class="panel-head">
-        <h2>불가의 이야기 <span class="meta comment-count" th:text="${#lists.size(commentList)}">0</span></h2>
-        <span class="meta" th:if="${kind.name() == 'LIVE'}">5초마다 새로 옴</span>
+        <h2>불가의 이야기 <span class="comment-count" th:text="${#lists.size(commentList)}">0</span></h2>
+        <span class="meta" th:if="${kind.name() == 'LIVE'}">5초마다 새로 와요</span>
     </div>
     <ul class="comment-list">
         <li th:each="c : ${commentList}" class="comment" th:classappend="${c.mine} ? 'comment-mine'" th:attr="data-comment-id=${c.id}">
@@ -36,7 +36,7 @@
             </div>
         </li>
     </ul>
-    <p class="empty comment-empty" th:hidden="${!#lists.isEmpty(commentList)}">아직 이야기가 없습니다. 첫마디를 건네 보세요.</p>
+    <p class="empty comment-empty" th:hidden="${!#lists.isEmpty(commentList)}">아직 이야기가 없어요. 첫마디를 건네 보세요.</p>
     <form th:if="${currentMember != null}" method="post" class="form comment-form"
           th:action="${kind.name() == 'LIVE'} ? @{/live/{id}/comments(id=${broadcastId})} : @{/broadcasts/{id}/comments(id=${broadcastId})}">
         <label>
@@ -46,7 +46,7 @@
         <button type="submit" class="button">보내기</button>
     </form>
     <p class="meta" th:if="${currentMember == null}">
-        <a th:href="@{/login}">로그인하면 이야기를 보탤 수 있습니다</a>
+        <a th:href="@{/login}">로그인하면 이야기를 보탤 수 있어요</a>
     </p>
     <!-- 라이브 시청 화면: 5초마다 JSON 목록을 읽어 제자리에서 다시 그린다. 사용자 글은 textContent로만 넣는다. 방송이 끝나도 계속 동작한다. -->
     <script th:if="${kind.name() == 'LIVE'}" th:inline="none">

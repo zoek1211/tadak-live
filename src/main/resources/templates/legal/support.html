@@ -40,6 +40,8 @@
 
     <p><a th:href="@{/privacy}" href="/privacy">개인정보처리방침</a></p>
 </main>
+<!--/* 긴 글이 끝나는 자리에 숲을 세워 바닥글이 숲 가장자리에 놓이게 한다(글 뒤에는 깔지 않는다) */-->
+<div th:replace="~{fragments/camp :: edge}"></div>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

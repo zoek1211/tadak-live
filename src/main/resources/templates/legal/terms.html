@@ -74,6 +74,8 @@
         <p>문의: <a th:href="|mailto:${legal.contactEmail()}|" th:text="${legal.contactEmail()}" href="#">연락 이메일</a></p>
     </section>
 </main>
+<!--/* 긴 글이 끝나는 자리에 숲을 세워 바닥글이 숲 가장자리에 놓이게 한다(글 뒤에는 깔지 않는다) */-->
+<div th:replace="~{fragments/camp :: edge}"></div>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>
