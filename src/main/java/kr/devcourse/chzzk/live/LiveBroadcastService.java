@@ -49,9 +49,17 @@ public class LiveBroadcastService {
         return new StartedLive(saved.getId());
     }
 
-    /** 방송 중이 먼저, 그다음 종료. 각 그룹은 최신순. */
+    /** 방송 중이 먼저, 그다음 종료. 각 그룹은 최신순. 목록 API가 쓴다(명세상 종료도 넣는다, SPEC-broadcast-api.md). */
     public List<LiveBroadcast> list() {
         return broadcasts.findAllInListOrder();
+    }
+
+    /**
+     * 방송 중인 라이브만 최신순으로. 웹 목록(/broadcasts)이 쓴다.
+     * 끝난 라이브는 다시 볼 수 없어 웹 목록에 두지 않으므로(#136), 쌓이기만 하는 종료 행을 DB에서 읽지 않는다.
+     */
+    public List<LiveBroadcast> onAirList() {
+        return broadcasts.findAllByStatusOrderByStartedAtDescIdDesc(LiveStatus.ON_AIR);
     }
 
     /**

@@ -19,6 +19,9 @@ public interface LiveBroadcastRepository extends JpaRepository<LiveBroadcast, Lo
 
     List<LiveBroadcast> findAllByStatus(LiveStatus status);
 
+    /** 이 상태의 라이브를 목록 순서(최신순, 같은 시각이면 나중에 만든 것 먼저)로. 웹 목록이 방송 중만 읽을 때 쓴다. */
+    List<LiveBroadcast> findAllByStatusOrderByStartedAtDescIdDesc(LiveStatus status);
+
     boolean existsByOwnerIdAndStatus(Long ownerId, LiveStatus status);
 
     /** 이 회원이 소유한 라이브 방송(방송 중·종료 모두, 회원 탈퇴 정리용). */

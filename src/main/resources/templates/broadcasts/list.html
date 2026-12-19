@@ -3,9 +3,8 @@
 <head th:replace="~{fragments/layout :: head('불 켜면 모인다')}"></head>
 <body>
 <header th:replace="~{fragments/layout :: header}"></header>
-<main class="container home"
-      th:with="burning=${liveBroadcasts.?[onAir]}">
-    <!--/* 끝난 라이브는 다시 볼 수 없어 목록에 두지 않는다(#136). 데스크톱·iOS 앱도 숨긴다 */-->
+<main class="container home">
+    <!--/* onAirLives 는 방송 중인 라이브만 담긴다. 끝난 라이브는 다시 볼 수 없어 컨트롤러가 넣지 않는다(#136) */-->
     <!--/* 탈퇴를 마치면 여기로 온다(AccountController, SPEC-account-deletion.md 가정 5). 이미 로그아웃된 뒤라 머리글은 비로그인 모양이다 */-->
     <p class="page-notice" role="status" th:if="${param.deleted != null}">탈퇴했습니다. 그동안 타닥 라이브를 이용해 주셔서 감사합니다.</p>
     <section class="hero">
@@ -16,15 +15,15 @@
     <section class="shelf" aria-labelledby="live-heading">
         <div class="shelf-head">
             <h2 id="live-heading">지금 타는 중</h2>
-            <span class="meta" th:text="${#lists.size(burning)} + '곳'">0곳</span>
+            <span class="meta" th:text="${#lists.size(onAirLives)} + '곳'">0곳</span>
         </div>
 
-        <p class="empty" th:if="${#lists.isEmpty(burning)}">
+        <p class="empty" th:if="${#lists.isEmpty(onAirLives)}">
             아직 타는 불이 없습니다. <a th:href="@{/live/new}">먼저 불을 피워 보세요.</a>
         </p>
 
-        <ul class="broadcast-grid" th:unless="${#lists.isEmpty(burning)}">
-            <li th:each="live : ${burning}">
+        <ul class="broadcast-grid" th:unless="${#lists.isEmpty(onAirLives)}">
+            <li th:each="live : ${onAirLives}">
                 <a class="card" th:href="@{/live/{id}(id=${live.id})}">
                     <div class="thumb thumb-live">
                         <span class="thumb-label" aria-hidden="true">방송 화면</span>

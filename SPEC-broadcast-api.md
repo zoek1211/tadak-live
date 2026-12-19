@@ -13,7 +13,7 @@ Status: implemented (2026-11-22) · 모듈 지도: `CAPABILITY-MAP.md` · 의도
 ## 가정
 
 1. **경로는 `GET /api/broadcasts` 하나.** 의도 문서의 예시 그대로, 버전 접두사(`/api/v1`)는 붙이지 않는다. 계약을 깨는 변경이 필요해지면 그때 새 경로를 만든다.
-2. **웹 목록과 같은 범위·같은 순서.** 라이브는 방송 중이 먼저, 그다음 종료(각각 최신순), 녹화방송은 최신순. 기존 `LiveBroadcastService.list()`, `RecordedBroadcastService.list()` 를 그대로 쓴다. 페이지 나누기는 하지 않는다(방송 수가 적음).
+2. **웹 목록과 같은 순서.** 범위는 처음엔 웹 목록과 같았지만, 웹 목록이 끝난 라이브를 숨기면서(#136) API만 종료된 라이브를 넣는다. 라이브는 방송 중이 먼저, 그다음 종료(각각 최신순), 녹화방송은 최신순. 기존 `LiveBroadcastService.list()`, `RecordedBroadcastService.list()` 를 그대로 쓴다. 페이지 나누기는 하지 않는다(방송 수가 적음).
 3. **비로그인 공개, 읽기 전용.** 웹 목록에서 누구나 보는 정보와 같다. 회원 DB id는 넣지 않는다(CODING_STANDARDS). 방송 id는 웹 주소에 이미 드러나 있으므로 넣는다.
 4. **주소는 절대 주소.** 앱은 서버 밖에서 돌기 때문에 `playbackUrl`·`watchUrl` 을 `https://<host>/...` 로 준다. 요청 기준으로 만들고(`ServletUriComponentsBuilder`), 이미 켜져 있는 `forward-headers-strategy=framework` 덕분에 Caddy 뒤에서 `https` 공개 주소가 된다. 외부 영상(`EXTERNAL`)은 등록된 주소 그대로.
 5. **시각은 ISO-8601 UTC 문자열**(예: `2026-11-22T09:44:00Z`). 기존 댓글 JSON(`CommentView` 의 `Instant`)과 같은 직렬화다. 화면 표시 형식(`yyyy-MM-dd HH:mm`, Asia/Seoul)은 클라이언트가 바꾼다.
@@ -139,7 +139,7 @@ class BroadcastListApiController {
 ## Success Criteria
 
 1. `GET /api/broadcasts` 가 비로그인으로 `200`, 위 계약의 JSON을 낸다. 빈 목록은 `[]`.
-2. 순서가 웹 목록(`/broadcasts`)과 같다.
+2. 순서가 웹 목록(`/broadcasts`)과 같다(웹 목록은 #136 이후 방송 중인 라이브만 보여 준다).
 3. 배포 주소에서 `playbackUrl`·`watchUrl` 이 `https://129-221-138-89.sslip.io/...` 로 나온다(http 아님).
 4. `playbackUrl` 로 받은 업로드 영상이 재생되고 `Range` 요청에 `206` 으로 답한다.
 5. 방송 중 라이브의 `viewerCount` 가 실제 붙은 시청자 수와 같다.
@@ -160,7 +160,7 @@ class BroadcastListApiController {
 
 ## Decisions (2026-11-22, 기본값으로 승인)
 
-1. **종료된 라이브도 넣는다.** 웹 목록과 같은 범위·순서. 클라이언트가 `status` 로 거른다.
+1. **종료된 라이브도 넣는다.** 클라이언트가 `status` 로 거른다. 웹 목록은 #136 에서 종료된 라이브를 숨기기로 했지만 API는 바꾸지 않았다.
 2. **시청자 수를 넣는다.** 방송 중 라이브에 `viewerCount`·`viewerCapacity`.
 3. **CORS는 `/api/**` 에 모든 출처(`*`) GET, 자격 증명 없음.**
 
