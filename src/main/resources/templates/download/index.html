@@ -1,63 +1,134 @@
 <!DOCTYPE html>
-<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<!--/* pageCss: 이 화면만 쓰는 스타일시트. 공용 head 조각이 이 값이 있을 때만 <link> 를 붙인다(fragments/layout.html) */-->
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" th:with="pageCss=@{/css/download/download.css}">
 <head th:replace="~{fragments/layout :: head('앱 받기')}"></head>
 <body>
 <header th:replace="~{fragments/layout :: header}"></header>
-<main class="container download">
-    <section class="hero">
-        <h1>불가를 데스크톱에서도.</h1>
-        <p>타닥 라이브 앱은 지금 타는 방송과 다시 보기를 한눈에 보여 주고, 녹화방송은 앱 안에서 바로 재생합니다.
-            라이브 시청·로그인·댓글·장작 넣기는 앱 안 창에서 이 사이트 화면을 열어 씁니다.</p>
+<main class="download">
+
+    <!--/* 첫 화면: 왼쪽은 제목과 OS 별 받기(이 페이지가 하는 일), 오른쪽은 실제 앱 목록 화면 위에 앉은 불꽃 마스코트 */-->
+    <section class="dl-hero" aria-labelledby="dl-title">
+        <!--/* 첫 화면 아래쪽에 지평선 숲: 장작 위 타닥이가 홈처럼 숲 앞에서 탄다 */-->
+        <div th:replace="~{fragments/camp :: backdrop}"></div>
+        <div class="wrap dl-hero__grid">
+            <div class="dl-hero__text">
+                <h1 id="dl-title">불가를 데스크톱에서도.</h1>
+                <p class="lead">타닥 라이브 앱은 지금 타는 방송과 다시 보기를 한눈에 보여 주고, 녹화방송은 앱 안에서 바로 재생해요.</p>
+
+                <section class="download-grid" aria-label="설치 파일">
+                    <article class="download-card" data-os="windows">
+                        <div class="download-card__head">
+                            <h2>Windows</h2>
+                            <span class="recommend" hidden>이 컴퓨터용</span>
+                        </div>
+                        <!--/* 지원 대상·파일 형식·크기는 한 줄씩: 점으로 잇지 않는다 */-->
+                        <ul class="os-facts">
+                            <li>Windows 10·11 (x64)</li>
+                            <li>설치 파일 .exe</li>
+                            <li>약 4MB</li>
+                        </ul>
+                        <a class="dl-btn" th:href="${downloads.windowsUrl()}" href="#">Windows용 받기</a>
+                    </article>
+                    <article class="download-card" data-os="mac">
+                        <div class="download-card__head">
+                            <h2>macOS</h2>
+                            <span class="recommend" hidden>이 컴퓨터용</span>
+                        </div>
+                        <ul class="os-facts">
+                            <li>macOS 11 이상</li>
+                            <li>Apple Silicon·Intel 겸용</li>
+                            <li>디스크 이미지 .dmg</li>
+                            <li>약 9MB</li>
+                        </ul>
+                        <a class="dl-btn" th:href="${downloads.macosUrl()}" href="#">macOS용 받기</a>
+                    </article>
+                </section>
+                <p class="dl-latest">받기 버튼은 늘 최신 버전을 내려받아요. <a th:href="${downloads.releasesPage()}" href="#">모든 버전·변경 내역</a></p>
+            </div>
+
+            <figure class="dl-screen">
+                <!--/* 실제 앱(데스크톱 프런트엔드를 공개 서버에 붙여 1100x760 창 크기로 찍은 화면). data-slot: 새 화면으로 바꾸기 쉬운 자리 */-->
+                <div class="dl-screen__frame" data-slot="app-list" data-kind="product" data-alt="타닥 라이브 데스크톱 앱의 목록 화면">
+                    <img th:src="@{/images/download/app-list.png}" src="/images/download/app-list.png" width="1680" height="1040"
+                         alt="타닥 라이브 데스크톱 앱 목록 화면. 불 켜면 모인다 제목과 지금 타는 중 라이브 화면이 보인다." fetchpriority="high">
+                </div>
+                <!--/* 홈(broadcasts/list.html)처럼 앱 화면 아래 장작 위에서 타닥이가 탄다: 홈의 캠프장 조각과 클래스를 그대로 쓴다.
+                       표정은 와!(wow): "불가를 데스크톱에서도."라는 반가운 소식이라.
+                       창 아랫변에 걸쳐 놓아 화면 속 글자를 가리지 않는다. 장식이라 읽지 않는다 */-->
+                <div class="dl-fire" aria-hidden="true">
+                    <div class="campfire__fire">
+                        <span class="campfire__spark"></span><span class="campfire__spark"></span><span class="campfire__spark"></span>
+                        <svg th:replace="~{fragments/layout :: mascotFace('campfire__mascot', 'wow')}"></svg>
+                        <svg th:replace="~{fragments/camp :: logs}"></svg>
+                    </div>
+                </div>
+                <figcaption>라이브 시청·로그인·댓글·장작 넣기는 앱 안 창에서 이 사이트 화면을 열어 써요.</figcaption>
+            </figure>
+        </div>
     </section>
 
-    <section class="download-grid" aria-label="설치 파일">
-        <article class="download-card" data-os="windows">
-            <span class="recommend" hidden>이 컴퓨터용</span>
-            <h2>Windows</h2>
-            <p class="meta">Windows 10·11 (x64) · 설치 파일 .exe · 약 4MB</p>
-            <a class="button button-large" th:href="${downloads.windowsUrl()}" href="#">Windows용 받기</a>
-        </article>
-        <article class="download-card" data-os="mac">
-            <span class="recommend" hidden>이 컴퓨터용</span>
-            <h2>macOS</h2>
-            <p class="meta">macOS 11 이상 · Apple Silicon·Intel 겸용 · 디스크 이미지 .dmg · 약 9MB</p>
-            <a class="button button-large" th:href="${downloads.macosUrl()}" href="#">macOS용 받기</a>
-        </article>
-    </section>
-    <p class="meta">받기 버튼은 항상 최신 버전을 내려받습니다. <a th:href="${downloads.releasesPage()}" href="#">모든 버전·변경 내역</a></p>
+    <!--/* 처음 열기: OS 별 단계를 탭으로. 스크립트가 없으면 탭 없이 두 단계가 차례로 다 보인다. 옆에는 경고가 뜨는 이유 */-->
+    <section class="dl-install">
+        <div class="wrap dl-install__grid">
+            <div class="dl-install__steps" data-switch>
+                <div class="dl-tabs" role="tablist" aria-label="운영체제" hidden>
+                    <button type="button" role="tab" id="tab-mac" aria-controls="panel-mac">macOS</button>
+                    <button type="button" role="tab" id="tab-windows" aria-controls="panel-windows">Windows</button>
+                </div>
 
-    <section class="install-steps" aria-labelledby="mac-steps">
-        <h2 id="mac-steps">macOS에서 처음 열기</h2>
-        <ol>
-            <li>받은 <code>.dmg</code> 를 열고 <strong>Tadak Live</strong> 를 <strong>응용 프로그램(Applications)</strong> 폴더로 끌어 넣습니다.</li>
-            <li>앱을 열면 "Apple은 'Tadak Live'에 악성 코드가 없음을 확인할 수 없습니다"(Apple could not verify…) 경고가 뜹니다. <strong>완료</strong>를 누릅니다. 휴지통으로 옮기지 마세요.</li>
-            <li><strong>시스템 설정 → 개인정보 보호 및 보안</strong>을 열고 아래쪽의 <strong>그래도 열기</strong>를 누릅니다.</li>
-            <li>다시 뜨는 창에서 <strong>그래도 열기</strong>를 누르고 Mac 암호(또는 Touch ID)로 확인합니다. 다음부터는 그냥 열립니다.</li>
-        </ol>
-        <p class="meta">macOS 15부터는 Control-클릭 → 열기로는 넘어가지 않습니다. <strong>그래도 열기</strong> 버튼이 보이지 않으면 터미널에서 아래 명령을 실행한 뒤 다시 여세요.</p>
-        <pre><code>xattr -dr com.apple.quarantine "/Applications/Tadak Live.app"</code></pre>
+                <section class="install-steps" id="panel-mac" aria-labelledby="mac-steps">
+                    <h2 id="mac-steps">macOS에서 처음 열기</h2>
+                    <ol class="steps">
+                        <li>받은 <code>.dmg</code> 를 열고 <strong>Tadak Live</strong> 를 <strong>응용 프로그램(Applications)</strong> 폴더로 끌어 넣어요.</li>
+                        <li>앱을 열면 “Apple은 ‘Tadak Live’에 악성 코드가 없음을 확인할 수 없습니다”(Apple could not verify…) 경고가 떠요. <strong>완료</strong>를 눌러요. 휴지통으로 옮기지는 마세요.</li>
+                        <li><strong>시스템 설정 → 개인정보 보호 및 보안</strong>을 열고 아래쪽의 <strong>그래도 열기</strong>를 눌러요.</li>
+                        <li>다시 뜨는 창에서 <strong>그래도 열기</strong>를 누르고 Mac 암호(또는 Touch ID)로 확인해요. 다음부터는 그냥 열려요.</li>
+                    </ol>
+                    <p class="install-note">macOS 15부터는 Control-클릭 → 열기로는 넘어가지 않아요. <strong>그래도 열기</strong> 버튼이 보이지 않으면 터미널에서 아래 명령을 실행한 뒤 다시 열어 봐요.</p>
+                    <pre class="terminal"><code>xattr -dr com.apple.quarantine "/Applications/Tadak Live.app"</code></pre>
+                </section>
+
+                <section class="install-steps" id="panel-windows" aria-labelledby="windows-steps">
+                    <h2 id="windows-steps">Windows에서 처음 실행</h2>
+                    <ol class="steps">
+                        <li>받은 <code>Tadak-Live-windows-x64-setup.exe</code> 를 실행해요.</li>
+                        <li>“Windows의 PC 보호” 창이 뜨면 <strong>추가 정보</strong>를 누른 뒤 <strong>실행</strong>을 눌러요.</li>
+                        <li>설치 마법사를 따라 설치해요. 화면을 그리는 Microsoft Edge WebView2가 없으면 설치 중에 알아서 받아요.</li>
+                    </ol>
+                </section>
+            </div>
+
+            <aside class="dl-why" aria-labelledby="why-warning">
+                <!--/* 경고가 뜨는 건 우리가 서명 인증서를 안 써서라, 타닥이가 미안한 얼굴로 상자 윗변에 앉는다.
+                       첫 화면의 타닥이가 이미 움직이므로 이 타닥이는 움직이지 않는다(한 화면에 움직이는 마스코트는 하나). 장식이라 aria-hidden */-->
+                <svg th:replace="~{fragments/layout :: mascotFace('dl-why__mascot', 'sorry')}"></svg>
+                <h2 id="why-warning">왜 경고가 뜨나요?</h2>
+                <p>타닥 라이브는 개인 프로젝트라 유료 코드 서명 인증서를 쓰지 않았어요. 그래서 운영체제가 만든 사람을 확인하지 못해 경고를 띄워요.
+                    설치 파일은 공개된 소스 코드로 이 저장소의 GitHub Actions가 직접 빌드해 Release에 올린 거예요.
+                    <a th:href="${downloads.releasesPage()}" href="#">Release 목록</a>에서 버전마다 어떤 커밋으로 만들었는지 볼 수 있어요.</p>
+            </aside>
+        </div>
     </section>
 
-    <section class="install-steps" aria-labelledby="windows-steps">
-        <h2 id="windows-steps">Windows에서 처음 실행</h2>
-        <ol>
-            <li>받은 <code>Tadak-Live-windows-x64-setup.exe</code> 를 실행합니다.</li>
-            <li>"Windows의 PC 보호" 창이 뜨면 <strong>추가 정보</strong>를 누른 뒤 <strong>실행</strong>을 누릅니다.</li>
-            <li>설치 마법사를 따라 설치합니다. 화면을 그리는 Microsoft Edge WebView2가 없으면 설치 중에 자동으로 받습니다.</li>
-        </ol>
-    </section>
-
-    <section class="install-steps" aria-labelledby="why-warning">
-        <h2 id="why-warning">왜 경고가 뜨나요?</h2>
-        <p>타닥 라이브는 개인 프로젝트라 유료 코드 서명 인증서를 쓰지 않았습니다. 그래서 운영체제가 만든 사람을 확인하지 못해 경고를 띄웁니다.
-            설치 파일은 공개된 소스 코드로 이 저장소의 GitHub Actions가 직접 빌드해 Release에 올린 것입니다.
-            <a th:href="${downloads.releasesPage()}" href="#">Release 목록</a>에서 버전마다 어떤 커밋으로 만들었는지 볼 수 있습니다.</p>
-    </section>
-
-    <section class="install-steps" aria-labelledby="phone">
-        <h2 id="phone">휴대폰에서는</h2>
-        <p>iPhone·Android 앱은 따로 없습니다. 휴대폰 브라우저(Safari, Chrome)로 이 사이트를 그대로 쓰면 됩니다.
-            라이브 송출(불 피우기)도 휴대폰 브라우저에서 합니다.</p>
+    <!--/* 휴대폰: iPhone 앱은 준비 중(SPEC-ios-release.md), 그때까지와 Android 는 휴대폰 브라우저로 이 사이트를 쓴다.
+           받는 링크는 아직 없어 적지 않는다. 링크가 생기면 #89(설정 chzzk.mobile.ios-url)가 이 칸에 넣는다.
+           옆에는 공개 사이트를 휴대폰 폭(390px)으로 찍은 화면 */-->
+    <section class="dl-phone" aria-labelledby="phone">
+        <div class="wrap dl-phone__grid">
+            <div class="dl-phone__text">
+                <h2 id="phone">휴대폰에서는</h2>
+                <p>iPhone 앱을 준비하고 있어요. 베타가 열리면 여기서 받을 수 있게 할게요.</p>
+                <p>그때까지, 그리고 Android에서는 휴대폰 브라우저(Safari, Chrome)로 이 사이트를 그대로 쓰면 돼요.
+                    불 피우기(라이브 송출)는 앱이 나와도 휴대폰 브라우저에서 해요.</p>
+            </div>
+            <!--/* 휴대폰 캡처 아래쪽에 이미 장작 위 타닥이가 보이므로 따로 마스코트를 얹지 않는다 */-->
+            <div class="dl-phone__stage">
+                <figure class="dl-phone__shot" data-slot="phone-web" data-kind="product" data-alt="휴대폰 브라우저로 연 타닥 라이브 목록 화면">
+                    <img th:src="@{/images/download/phone-web.png}" src="/images/download/phone-web.png" width="780" height="1688"
+                         alt="휴대폰 브라우저로 연 타닥 라이브. 불 켜면 모인다, 지금 타는 중, 다시 보기가 보인다." loading="lazy">
+                </figure>
+            </div>
+        </div>
     </section>
 </main>
 <script th:inline="none">
@@ -73,6 +144,49 @@
         if (!card) return;
         card.classList.add("recommended");
         card.querySelector(".recommend").hidden = false;
+    })();
+
+    // 처음 열기 단계를 OS 탭으로 묶는다. 스크립트가 없으면 탭 줄은 숨은 채로 두 단계가 다 보인다(점진적 향상).
+    // 첫 탭은 위에서 "이 컴퓨터용"이 붙은 카드를 따라간다: 판별을 다시 하지 않고 그 결과(.recommended)만 읽는다.
+    (function () {
+        var root = document.querySelector("[data-switch]");
+        if (!root) return;
+        var tablist = root.querySelector('[role="tablist"]');
+        var tabs = Array.prototype.slice.call(tablist.querySelectorAll('[role="tab"]'));
+        var panels = tabs.map(function (tab) { return document.getElementById(tab.getAttribute("aria-controls")); });
+
+        function select(index, moveFocus) {
+            tabs.forEach(function (tab, i) {
+                var on = i === index;
+                tab.setAttribute("aria-selected", on ? "true" : "false");
+                tab.tabIndex = on ? 0 : -1; // 방향키로 옮겨 다니는 탭 목록: 고른 탭 하나만 Tab 순서에 남긴다
+                panels[i].hidden = !on;
+            });
+            if (moveFocus) tabs[index].focus();
+        }
+
+        panels.forEach(function (panel, i) {
+            panel.setAttribute("role", "tabpanel");
+            panel.setAttribute("aria-labelledby", tabs[i].id);
+            panel.tabIndex = 0;
+        });
+        tabs.forEach(function (tab, i) {
+            tab.addEventListener("click", function () { select(i, false); });
+            tab.addEventListener("keydown", function (event) {
+                var next = event.key === "ArrowRight" ? i + 1
+                    : event.key === "ArrowLeft" ? i - 1
+                    : event.key === "Home" ? 0
+                    : event.key === "End" ? tabs.length - 1
+                    : null;
+                if (next === null) return;
+                event.preventDefault();
+                select((next + tabs.length) % tabs.length, true);
+            });
+        });
+
+        var mine = document.querySelector(".download-card.recommended");
+        tablist.hidden = false;
+        select(mine && mine.getAttribute("data-os") === "windows" ? 1 : 0, false);
     })();
 </script>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
