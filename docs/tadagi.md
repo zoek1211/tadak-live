@@ -7,7 +7,7 @@
 | 자리 | 파일 | 다른 점 |
 | --- | --- | --- |
 | 웹 머리글 로고 | `src/main/resources/templates/fragments/layout.html` (`brand-mark`) | 색이 `currentColor`, 눈 바탕이 `var(--bg)` |
-| 데스크톱 앱 머리글 로고 | `desktop/index.html` (`brand-mark`) | 위와 같음 |
+| 데스크톱 앱 머리글 로고 | `desktop/index.html` (`brand-mark`) | 색이 `currentColor`, 눈 바탕은 `#16120f`로 고정(바탕색을 바꾸면 이것도 직접 고친다) |
 | 앱 아이콘 원본 | `desktop/app-icon.svg` | 밤색 바탕 타일 위에 그림 |
 | 파비콘 | `src/main/resources/static/favicon.svg` | 투명 바탕 |
 
