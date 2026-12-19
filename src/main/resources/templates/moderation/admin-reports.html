@@ -18,12 +18,13 @@
     </form>
     <ul class="report-list">
         <li th:each="r : ${reports}" class="report">
-            <p class="meta">
+            <!--/* 대상, 사유, 시각, 신고한 회원을 점으로 잇지 않고 간격으로 나눈다 */-->
+            <p class="meta meta-row">
                 <strong th:text="${r.targetLabel()}">댓글</strong>
-                · <span th:text="${r.reason()}">스팸·광고</span>
-                · <time th:text="${#temporals.format(r.createdAt(), 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01 00:00</time>
-                · 신고한 회원 <span th:text="${r.reporterNickname()}">닉네임</span>
-                <th:block th:if="${r.sameTargetCount() > 1}">· <strong th:text="'같은 대상 신고 ' + ${r.sameTargetCount()} + '건'">같은 대상 신고 2건</strong></th:block>
+                <span th:text="${r.reason()}">스팸·광고</span>
+                <time th:text="${#temporals.format(r.createdAt(), 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01 00:00</time>
+                <span>신고한 회원 <span th:text="${r.reporterNickname()}">닉네임</span></span>
+                <strong th:if="${r.sameTargetCount() > 1}" th:text="'같은 대상 신고 ' + ${r.sameTargetCount()} + '건'">같은 대상 신고 2건</strong>
             </p>
             <!--/* 대상 요약과 신고 설명은 사용자가 쓴 글이라 th:text 로만 넣는다(CODING_STANDARDS "화면") */-->
             <!--/* report-preview 는 줄바꿈을 그대로 보이는(pre-wrap) 클래스라 글자를 담은 요소에만 붙인다: 감싸는 p 에 붙이면 템플릿의 들여쓰기가 화면에 나온다 */-->
@@ -68,6 +69,8 @@
         </form>
     </section>
 </main>
+<!--/* 바닥글 바로 위에 숲을 세워 화면이 숲 가장자리에서 끝나게 한다(본문 뒤에는 깔지 않는다) */-->
+<div th:replace="~{fragments/camp :: edge}"></div>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

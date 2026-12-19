@@ -6,6 +6,8 @@
 <!--/* 회원 탈퇴(SPEC-account-deletion.md 가정 2·3). 지워지는 것과 남는 것을 쉬운 말로 먼저 보여 주고, 비밀번호를 다시 받는다.
        되돌릴 수 없는 일이라 확인 문구 입력 대신 비밀번호로 본인임을 확인한다(세션만 훔친 사람은 탈퇴시킬 수 없다) */-->
 <main class="container narrow">
+    <!--/* 카드 윗변에 마스코트가 걸터앉아 화면의 기분을 알려 준다(장식, aria-hidden) */-->
+    <svg th:replace="~{fragments/layout :: mascotFace('page-mascot', 'sorry')}"></svg>
     <h1>회원 탈퇴</h1>
     <p>탈퇴하면 바로 처리되고 <strong>되돌릴 수 없습니다.</strong></p>
 
@@ -37,6 +39,8 @@
         </div>
     </form>
 </main>
+<!--/* 바닥글 바로 위에 숲을 세워 화면이 숲 가장자리에서 끝나게 한다(본문 뒤에는 깔지 않는다) */-->
+<div th:replace="~{fragments/camp :: edge}"></div>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

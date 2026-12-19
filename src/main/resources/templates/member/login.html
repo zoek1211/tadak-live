@@ -4,11 +4,14 @@
 <body>
 <header th:replace="~{fragments/layout :: header}"></header>
 <main class="container narrow">
-    <h1>로그인</h1>
+    <!--/* 카드 윗변에 마스코트가 걸터앉아 화면의 기분을 알려 준다(장식, aria-hidden) */-->
+    <svg th:replace="~{fragments/layout :: mascotFace('page-mascot', 'base')}"></svg>
+    <h1>어서 와요</h1>
+    <p class="page-lede">로그인하면 불을 피우고 댓글도 남길 수 있어요.</p>
 
-    <p class="error" role="alert" th:if="${failed}">아이디 또는 비밀번호가 올바르지 않습니다.</p>
+    <p class="error" role="alert" th:if="${failed}">아이디나 비밀번호가 맞지 않아요.</p>
     <!--/* 탈퇴 화면에서 비밀번호를 5번 틀리면 세션을 끝내고 여기로 보낸다(SPEC-account-deletion.md 가정 3) */-->
-    <p class="error" role="alert" th:if="${locked}">비밀번호를 여러 번 틀려 로그아웃했습니다. 다시 로그인해 주세요.</p>
+    <p class="error" role="alert" th:if="${locked}">비밀번호를 여러 번 틀려서 로그아웃했어요. 다시 로그인해 주세요.</p>
 
     <form method="post" th:action="@{/login}" class="form">
         <label>
@@ -21,8 +24,10 @@
         </label>
         <button type="submit" class="button">로그인</button>
     </form>
-    <p class="meta">아직 회원이 아니신가요? <a th:href="@{/signup}">회원가입</a></p>
+    <p class="page-aside">아직 회원이 아니에요? <a th:href="@{/signup}">회원가입</a></p>
 </main>
+<!--/* 바닥글 바로 위에 숲을 세워 화면이 숲 가장자리에서 끝나게 한다(본문 뒤에는 깔지 않는다) */-->
+<div th:replace="~{fragments/camp :: edge}"></div>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

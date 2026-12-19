@@ -4,7 +4,10 @@
 <body>
 <header th:replace="~{fragments/layout :: header}"></header>
 <main class="container narrow">
-    <h1>회원가입</h1>
+    <!--/* 카드 윗변에 마스코트가 걸터앉아 화면의 기분을 알려 준다(장식, aria-hidden) */-->
+    <svg th:replace="~{fragments/layout :: mascotFace('page-mascot', 'happy')}"></svg>
+    <h1>반가워요</h1>
+    <p class="page-lede">이름표를 만들고 불가에 같이 앉아요.</p>
 
     <ul class="error" role="alert" th:if="${errors}">
         <li th:each="e : ${errors}" th:text="${e}">오류</li>
@@ -31,9 +34,11 @@
         </label>
         <!--/* 개인정보 처리는 동의 체크 없이 안내만 한다: 서비스 제공에 필요한 최소 정보만 받기 때문(SPEC-legal-pages.md 가정 7) */-->
         <p class="meta">가입하면 <a th:href="@{/privacy}" href="/privacy">개인정보처리방침</a>에 따라 정보를 처리합니다.</p>
-        <button type="submit" class="button">가입</button>
+        <button type="submit" class="button">가입하기</button>
     </form>
 </main>
+<!--/* 바닥글 바로 위에 숲을 세워 화면이 숲 가장자리에서 끝나게 한다(본문 뒤에는 깔지 않는다) */-->
+<div th:replace="~{fragments/camp :: edge}"></div>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>
