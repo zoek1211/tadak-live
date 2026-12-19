@@ -11,15 +11,17 @@
     <script type="module" src="/src/main.ts" defer></script>
   </head>
   <body>
-    <header class="topbar">
+    <!-- 웹 머리글(layout.html .site-header)과 같은 모양: 밤하늘 위에 로고와 메뉴만. 별 그림은 main.ts 가 body 맨 앞에 넣는다 -->
+    <header class="site-header">
       <!-- 로고 = 목록(#116): 목록이면 새로 받고, 다시 보기면 목록으로 돌아간다(main.ts). span 이 아니라 button 이라 Tab·스크린 리더로도 누른다.
            aria-label 은 보이는 글자 "타닥 라이브"로 시작해야 음성 명령으로도 찾는다(WCAG 2.5.3) -->
       <button id="brand" class="brand" type="button" aria-label="타닥 라이브 목록">
-        <!-- 마스코트 타닥이. 같은 SVG 가 여러 파일에 있어 모양을 바꿀 때는 docs/tadagi.md 의 목록을 함께 바꾼다 -->
-        <svg class="brand-mark" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.2-1.6 4.8-1.6 7.6 0 1.4 1 2.4 2.2 2.4 1.4 0 2.2-1.1 2-2.9 2.3 1.7 3.4 4.1 3.4 6.4A6 6 0 0 1 12 21.5a6 6 0 0 1-6-6c0-4.6 4.6-7.2 6-13.5Z" fill="currentColor"/><ellipse cx="10" cy="16" rx="1" ry="1.3" fill="#16120f"/><ellipse cx="14" cy="16" rx="1" ry="1.3" fill="#16120f"/><circle cx="10.35" cy="15.45" r=".38" fill="#fff"/><circle cx="14.35" cy="15.45" r=".38" fill="#fff"/><ellipse cx="8.25" cy="18.25" rx="1.1" ry=".65" fill="#ffc56b"/><ellipse cx="15.75" cy="18.25" rx="1.1" ry=".65" fill="#ffc56b"/></svg>
+        <!-- 마스코트 타닥이(작은 판). 웹 layout.html 의 mascot 조각과 같은 모양·클래스이고 색은 styles.css 의 .brand-mascot__* 가 칠한다.
+             같은 SVG 가 여러 파일에 있어 모양을 바꿀 때는 docs/tadagi.md 의 목록을 함께 바꾼다 -->
+        <svg class="brand-mascot brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="brand-mascot__edge" d="M12 2c1 3.2-1.6 4.8-1.6 7.6 0 1.4 1 2.4 2.2 2.4 1.4 0 2.2-1.1 2-2.9 2.3 1.7 3.4 4.1 3.4 6.4A6 6 0 0 1 12 21.5a6 6 0 0 1-6-6c0-4.6 4.6-7.2 6-13.5Z"/><path class="brand-mascot__flame" transform="translate(12 13) scale(.9) translate(-12 -13)" d="M12 2c1 3.2-1.6 4.8-1.6 7.6 0 1.4 1 2.4 2.2 2.4 1.4 0 2.2-1.1 2-2.9 2.3 1.7 3.4 4.1 3.4 6.4A6 6 0 0 1 12 21.5a6 6 0 0 1-6-6c0-4.6 4.6-7.2 6-13.5Z"/><ellipse class="brand-mascot__eye" cx="10" cy="16" rx="1.15" ry="1.5"/><ellipse class="brand-mascot__eye" cx="14" cy="16" rx="1.15" ry="1.5"/><ellipse class="brand-mascot__cheek" cx="8.1" cy="18.4" rx="1.2" ry=".7"/><ellipse class="brand-mascot__cheek" cx="15.9" cy="18.4" rx="1.2" ry=".7"/></svg>
         타닥 <span>라이브</span>
       </button>
-      <span class="topbar-right"><span class="tagline">불 켜면 모인다.</span><span id="header-actions"></span></span>
+      <nav id="header-actions" class="header-actions" aria-label="주요 메뉴"></nav>
     </header>
     <main id="app"></main>
   </body>

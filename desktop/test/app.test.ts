@@ -72,7 +72,7 @@ describe("앱 화면 기록", () => {
     expect(document.querySelector(".player-view")).not.toBeNull();
 
     const popped = nextPopState();
-    button("← 목록으로").click();
+    button("목록으로").click();
     await popped;
 
     expect(document.querySelector(".player-view")).toBeNull();
@@ -91,7 +91,7 @@ describe("앱 화면 기록", () => {
 
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     // 사용자가 직접 누른 새로 고침이라, 목록이 그대로여도 받았다는 걸 알린다(리뷰 #121)
-    await vi.waitFor(() => expect(notice()).toBe("목록을 새로 받았습니다."));
+    await vi.waitFor(() => expect(notice()).toBe("목록을 새로 받았어요."));
   });
 
   it("로고로 새로 받다 실패하면 보이던 목록은 두고 실패를 알린다", async () => {
@@ -103,7 +103,7 @@ describe("앱 화면 기록", () => {
 
     document.getElementById("brand")!.click();
 
-    await vi.waitFor(() => expect(notice()).toContain("서버에 연결하지 못했습니다"));
+    await vi.waitFor(() => expect(notice()).toContain("서버에 연결하지 못했어요"));
     expect(recordedCard()).not.toBeNull();
   });
 

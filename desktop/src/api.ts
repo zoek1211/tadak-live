@@ -40,7 +40,7 @@ export class ApiError extends Error {
   }
 }
 
-const BAD_SHAPE = "서버 응답 모양이 예상과 다릅니다. 앱을 최신 버전으로 바꿔 주세요.";
+const BAD_SHAPE = "서버 응답이 예상과 달라요. 앱을 최신 버전으로 바꿔 주세요.";
 
 type Json = Record<string, unknown>;
 
@@ -117,10 +117,10 @@ export async function fetchBroadcasts(base: string, fetchImpl: typeof fetch = fe
   try {
     response = await fetchImpl(`${base}/api/broadcasts`, { headers: { Accept: "application/json" } });
   } catch {
-    throw new ApiError("서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.");
+    throw new ApiError("서버에 연결하지 못했어요. 인터넷 연결을 확인한 뒤 다시 해 주세요.");
   }
   if (!response.ok) {
-    throw new ApiError(`방송 목록을 불러오지 못했습니다(${response.status}). 잠시 뒤 다시 시도해 주세요.`);
+    throw new ApiError(`방송 목록을 불러오지 못했어요(${response.status}). 잠시 뒤 다시 해 주세요.`);
   }
   let json: unknown;
   try {

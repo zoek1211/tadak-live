@@ -1,6 +1,7 @@
 /** 앱 진입점: 목록을 불러와 그리고, 30초마다·창이 다시 앞으로 올 때 새로 불러온다. */
 import "./fonts";
 import { ApiError, fetchBroadcasts } from "./api";
+import { stars } from "./art";
 import { API_BASE } from "./config";
 import type { RecordedItem } from "./api";
 import { renderHeaderActions } from "./header";
@@ -46,11 +47,14 @@ function playing(): RecordedItem | null {
 /** 웹 화면을 앱 안에서 연다. 열지 못하면(모바일에서 서버에 닿지 않음 등) 화면 위 안내로 알린다. */
 function openWeb(url: string, title: string): void {
   // 모바일은 이동 전에 서버 연결을 확인한다(최대 5초). 그동안 눌러도 반응이 없어 보이지 않게 먼저 알린다
-  if (currentPlatform() !== "desktop") showNotice("화면을 여는 중입니다…");
+  if (currentPlatform() !== "desktop") showNotice("화면을 여는 중이에요…");
   userAgentReady.then(() => openInApp(url, title)).catch((e: unknown) => {
-    showNotice(e instanceof ServerUnreachableError ? e.message : "화면을 열지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+    showNotice(e instanceof ServerUnreachableError ? e.message : "화면을 열지 못했어요. 잠시 뒤 다시 해 주세요.");
   });
 }
+
+/** 이 앱에서 불 피우기(송출)를 보여도 되는지. 휴대폰 앱 1.0 은 송출하지 않는다(SPEC-mobile-app.md 가정 8) */
+const canGoLive = (): boolean => currentPlatform() === "desktop";
 
 const handlers: ListHandlers = {
   onOpenLive: (item) => openWeb(item.watchUrl, item.title),
@@ -59,6 +63,8 @@ const handlers: ListHandlers = {
     nav.openPlayer(item);
     render();
   },
+  // 불 피우기·다시 보기 올리기 같은 서버 웹 화면. 목록이 주는 경로에 서버 주소를 붙인다
+  onOpenWeb: (path, title) => openWeb(`${API_BASE}${path}`, title),
   onRetry: () => void load(),
 };
 
@@ -78,7 +84,7 @@ function render(): void {
     });
     return;
   }
-  renderList(root(), state, handlers);
+  renderList(root(), state, handlers, canGoLive());
 }
 
 /**
@@ -96,7 +102,7 @@ function onBrand(): void {
   // 로고는 "목록으로"라는 뜻이니 기록도 목록으로 맞춘다. 그래야 받은 뒤 기록의 녹화방송 플레이어가 아니라 목록이 그려진다
   if (nav.current()) nav.clear();
   // 자동 새로 고침과 달리 사용자가 직접 요청했으니, 목록이 그대로여도 받았는지·못 받았는지 알린다
-  void load().then((error) => showNotice(error ?? "목록을 새로 받았습니다."));
+  void load().then((error) => showNotice(error ?? "목록을 새로 받았어요."));
 }
 
 /**
@@ -115,7 +121,7 @@ async function fetchAndRender(): Promise<string | null> {
     state = { kind: "ok", data: await fetchBroadcasts(API_BASE) };
     return null;
   } catch (e) {
-    const message = e instanceof ApiError ? e.message : "방송 목록을 불러오지 못했습니다.";
+    const message = e instanceof ApiError ? e.message : "방송 목록을 불러오지 못했어요.";
     // 이미 목록이 보이면 일시 오류로 화면을 지우지 않는다(실패는 돌려준 문구로만 알린다)
     if (state.kind !== "ok") state = { kind: "error", message };
     return message;
@@ -141,9 +147,10 @@ export function start(): () => void {
   ]);
   // 뒤로·앞으로 이동(버튼의 history.back 포함)마다 기록이 가리키는 화면을 다시 그린다
   nav.onChange(render);
-  renderHeaderActions(document.getElementById("header-actions")!, API_BASE, {
-    openWeb,
-  });
+  // 웹과 같은 밤하늘의 별: body 맨 앞(머리글 뒤)에 깐다. 장식이라 aria-hidden(그림 데이터에 들어 있다)
+  const sky = stars();
+  document.body.prepend(sky);
+  renderHeaderActions(document.getElementById("header-actions")!, API_BASE, { openWeb }, canGoLive());
   const brand = document.getElementById("brand")!;
   brand.addEventListener("click", onBrand);
   render();
@@ -157,6 +164,7 @@ export function start(): () => void {
   document.addEventListener("visibilitychange", onVisible);
   return () => {
     nav.dispose();
+    sky.remove();
     brand.removeEventListener("click", onBrand);
     clearInterval(timer);
     window.removeEventListener("focus", onFocus);

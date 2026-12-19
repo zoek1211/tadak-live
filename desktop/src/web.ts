@@ -27,7 +27,7 @@ const REACHABLE_TIMEOUT_MS = 5000;
 /** 모바일에서 웹 화면으로 이동하기 전 서버에 닿지 않을 때. 화면에 안내할 문구를 담는다. */
 export class ServerUnreachableError extends Error {
   constructor() {
-    super("서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.");
+    super("서버에 연결하지 못했어요. 인터넷 연결을 확인한 뒤 다시 해 주세요.");
     this.name = "ServerUnreachableError";
   }
 }

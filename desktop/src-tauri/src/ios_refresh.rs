@@ -105,9 +105,9 @@ pub unsafe fn enable(wk_webview: *mut AnyObject) {
     // SAFETY: 아래 메시지는 모두 공개 API(UIRefreshControl·UIControl·UIScrollView.refreshControl, iOS 10+)다.
     unsafe {
         let control: Retained<AnyObject> = msg_send![control_class, new];
-        // 기본 스피너는 회색이라 앱의 어두운 바탕(--bg #16120f)에서 흐리게 보인다. 웹 화면의 보조 글자색
-        // (--muted #b8a99a)으로 칠해 앱과 같은 톤으로 또렷하게 한다. 이 색을 바꾸면 src/main/resources/static/css/app.css 와
-        // desktop/src/styles.css 의 --muted 도 함께 맞춘다
+        // 기본 스피너는 회색이라 앱의 어두운 바탕(--color-paper #110905)에서 흐리게 보인다. 웹 화면의 보조 글자색
+        // (--color-muted #b8a99a)으로 칠해 앱과 같은 톤으로 또렷하게 한다. 앱 화면은 웹 tokens.css 를 그대로 쓰므로
+        // 그 파일의 --color-muted 를 바꾸면 여기 값도 함께 맞춘다
         if let Some(color_class) = AnyClass::get(c"UIColor") {
             let tint: Retained<AnyObject> = msg_send![
                 color_class,
