@@ -78,12 +78,6 @@ pub fn decide(url: &Url, allowed: &[Origin]) -> Decision {
 mod tests {
     use super::*;
 
-    /// CI 가 Rust 테스트 실패를 잡는지 확인하려는 일부러 실패하는 테스트(#141). 확인 뒤 되돌린다
-    #[test]
-    fn ci_should_fail_on_this() {
-        assert_eq!(1, 2, "CI 확인용 실패");
-    }
-
     fn allowed() -> Vec<Origin> {
         [
             "https://tadak.zoek.im",
