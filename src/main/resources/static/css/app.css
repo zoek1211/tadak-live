@@ -434,6 +434,14 @@ h2 { font-size: 1.25rem; font-weight: 700; margin: 0; }
 .blocked-list form { margin: 0; }
 .blocked-list strong { overflow-wrap: anywhere; }
 
+/* 내 정보의 내 라이브 기록 입구(#144). 차단·탈퇴 구역과 같은 구분선 */
+.account-lives { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
+.account-lives h2 { margin-bottom: 8px; }
+/* 내 라이브 기록 목록: 줄마다 제목 링크와 시각. 누를 곳이라 줄 높이를 터치 크기(44px) 이상으로 */
+.history-list { display: grid; gap: 8px; margin: 24px 0 0; padding: 0; list-style: none; }
+.history-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-height: 44px; }
+.history-list a { color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
+
 .account-danger { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
 .account-danger h2 { margin-bottom: 8px; }
 /* 탈퇴 안내 표: 지우는 것과 남기는 것을 나란히 읽게 한다 */
