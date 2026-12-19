@@ -1,0 +1,67 @@
+/* 타닥 라이브 디자인 토큰(사이트 전체). app.css 와 화면별 스타일시트가 맨 앞에서 불러온다.
+   색은 브랜드 보드(밤·숯·재·불꽃·장작불·연기)를 OKLCH 로 옮긴 값, 크기·간격·움직임 눈금은 Hallmark 공통 눈금이다.
+   어디서든 색과 글꼴은 이 이름으로만 쓴다(값을 직접 쓰지 않는다). 규칙은 루트의 DESIGN.md */
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.5625rem; --text-2xl: 1.953rem; --text-3xl: 2.441rem;
+  --text-display-s: clamp(2.25rem, 4vw + 0.5rem, 3.75rem); --text-display: clamp(2.75rem, 5vw + 1rem, 5.25rem);
+  --text-section: clamp(2rem, 2.5vw + 1rem, 3.5rem); --text-section-s: clamp(2rem, 1.5vw + 1.25rem, 2.75rem); /* 첫 화면 h1(60px) 아래의 구역 제목: 1.4배 작고 h3 단계(25px)보다 1.7배 크다 */
+  --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem); --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-error: oklch(52% 0.19 27); --color-success: oklch(50% 0.12 150);
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+
+  /* 밤(바탕) → 숯(카드) → 한 단 밝은 숯: 다크 화면에서는 밝기 한 단이 곧 높이다 */
+  --color-paper: oklch(15% 0.018 55);        /* 숯빛 밤: 캠프장 시안(숯불만)의 바탕 */
+  --color-paper-2: oklch(21% 0.022 52);      /* 숯: 카드, 방송 화면 자리 */
+  --color-paper-3: oklch(25% 0.024 52);      /* 숯 위: 마우스를 올린 칸 */
+  --color-deep: oklch(15.3% 0.007 56.2);     /* 깊은 밤 #0e0b09: 터미널 명령 칸 */
+  --color-ink: oklch(95% 0.015 70.9);        /* 연기 #f5ede4: 본문 글자 */
+  --color-ink-2: oklch(85% 0.024 65.4);      /* 옅은 연기 #d9cbbe */
+  --color-muted: oklch(74.3% 0.027 67.4);    /* 재 #b8a99a: 보조 글자 */
+  --color-rule: oklch(31.8% 0.019 57);       /* 테두리 #3a3029 */
+  --color-rule-strong: oklch(37.1% 0.025 59.5);
+  --color-accent: oklch(80% 0.15 65);        /* 불꽃(호박색): 버튼, 마스코트 몸 */
+  --color-accent-hover: oklch(86% 0.13 72);  /* 불꽃 한 단 밝게: 눌러도 되는 곳에 마우스가 올라갔을 때 */
+  --color-accent-ink: oklch(18.1% 0.023 53.7); /* 불꽃 위 글자 #1a0f08 */
+  --color-ember: oklch(85.8% 0.126 76.7);    /* 장작불 #ffc56b: 단계 번호·이 컴퓨터용 표시 */
+  --color-ember-ink: oklch(18.1% 0.023 53.7);
+  --color-ember-tint: oklch(29.8% 0.042 73.8); /* 장작불 그늘 #3a2a14: 경고 이유 칸 */
+  --color-link: oklch(82.7% 0.115 57.2);     /* #ffb37a */
+  --color-link-hover: oklch(89.4% 0.07 60.4);
+  --color-focus: oklch(76% 0.19 46);         /* 불꽃 색상각, 채도 0.19: 어두운 바탕에서 3:1 이상 */
+  --color-spark: oklch(98.5% 0.006 70);      /* 마스코트 눈의 반짝임(브랜드 마크의 흰 점, 순백 대신 연기 쪽으로) */
+  --color-shadow: oklch(8% 0.01 56 / 0.55);  /* 아래로 떨어지는 부드러운 그림자 */
+  --color-scrim: oklch(18.6% 0.009 59.1 / 0.85); /* 영상·썸네일 위에 얹는 칩의 반투명 밤색 */
+  --color-faint: oklch(60.9% 0.028 65.3);    /* 재보다 한 단 흐린 글자: 영상 자리 안내처럼 거의 배경인 글 */
+  --color-danger: oklch(75.8% 0.145 29);     /* 오류 글자 #ff8a7a */
+
+  /* 캠프장 장면(홈의 밤하늘, 숲, 장작)과 다듬은 마스코트의 색 */
+  --color-night-top: oklch(13% 0.02 280);    /* 하늘 맨 위만 아주 살짝 밤색: 아래로 갈수록 숯빛 밤(--color-paper)으로 */
+  --color-star: oklch(94% 0.04 85);
+  --color-pine-back: oklch(19% 0.02 60);     /* 뒷줄 소나무: 밤보다 한 단 밝아 멀리 있어 보인다 */
+  --color-pine-front: oklch(12% 0.012 55);   /* 앞줄 소나무: 밤보다 어둡게 */
+  --color-glow: oklch(55% 0.15 50 / 0.4);    /* 모닥불이 땅에 번지는 빛 */
+  --color-log: oklch(40% 0.06 50);           /* 장작, 통나무 벤치 */
+  --color-log-2: oklch(34% 0.055 45);
+  --color-log-line: oklch(30% 0.045 45);     /* 장작 결 */
+  --color-ring: oklch(72% 0.07 70);          /* 장작 단면의 나이테 */
+  --color-flame-edge: oklch(70% 0.16 50);    /* 마스코트 테두리: 몸(--color-accent)보다 진한 불색 */
+  --color-flame-core: oklch(91% 0.11 88);    /* 마스코트 속불 */
+  --color-cheek: oklch(74% 0.13 22);         /* 마스코트 볼 */
+
+  /* Gowun Batang: 불가에서 읽어 주는 동화책 같은 바탕체(제목, 굵기 700만 받는다). Pretendard: 또렷한 본문 글꼴(가변 굵기).
+     버튼, 배지, 칩처럼 작은 조작 요소는 바탕체 대신 굵은 Pretendard. 대체 글꼴은 같은 명조 계열 */
+  --font-display: "Gowun Batang", "AppleMyungjo", "Nanum Myeongjo", ui-serif, serif;
+  --font-body: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; /* 터미널 명령·파일 이름에만 */
+  --font-outlier: var(--font-mono);
+  --display-weight: 700; /* 제목은 Gowun Batang 700. head 에서 700 만 받으므로 다른 굵기를 쓰면 가짜 굵기가 된다 */
+
+  /* 모닥불처럼 둥글게: 큰 판은 28px, 안쪽 칸은 20px, 버튼·표시는 알약 */
+  --radius-frame: 28px; --radius-card: 20px; --radius-inner: 12px; --radius-pill: 999px; --rule-hair: 1px;
+  --shadow-card: 0 12px 28px -12px var(--color-shadow);
+  --tracking-display: -0.01em; /* 큰 바탕체 제목은 살짝 좁혀야 낱자가 흩어져 보이지 않는다 */
+}
