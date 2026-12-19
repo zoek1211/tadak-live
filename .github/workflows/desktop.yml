@@ -1,6 +1,6 @@
 name: Desktop
 
-# 데스크톱 앱(desktop/). PR: 테스트·타입 검사·화면 빌드(vite). Windows·macOS 앱 빌드는
+# 데스크톱 앱(desktop/). PR: 테스트·타입 검사·화면 빌드(vite). Windows·macOS 앱 빌드와 Rust 테스트(macOS)는
 #   앱 껍데기(src-tauri, 의존성, 이 워크플로)가 바뀐 PR에서만 돈다(릴리스 없음).
 # main 푸시(desktop/** 변경): 같은 빌드 후 GitHub Release desktop-v0.1.<실행 번호>(latest)에 고정 이름 파일을 올린다.
 # 다운로드 고정 주소: https://github.com/<저장소>/releases/latest/download/<파일 이름>
@@ -126,6 +126,14 @@ jobs:
         env:
           VITE_TADAK_API_BASE: https://${{ vars.TADAK_HOST }}
         run: pnpm tauri build --target "${{ matrix.target }}" --bundles "${{ matrix.bundles }}" --ci
+      - name: Rust 테스트(macOS)
+        # src-tauri 의 단위 테스트(nav_policy·user_agent·landscape_insets, #141). 실패하면 PR 이 빨간불이 된다.
+        # macOS 작업에만 붙인다: 이미 Rust 를 빌드하고 있어 추가 설치가 없다(ubuntu 는 Tauri 빌드에 webkit2gtk 등이 필요).
+        # 이 작업은 앱 껍데기가 바뀐 PR 에서만 돌므로, 화면만 바뀐 PR 은 Rust 테스트도 건너뛴다(Rust 를 깨뜨릴 수 없다).
+        # 빌드 뒤에 두는 이유: tauri::generate_context! 가 컴파일할 때 frontendDist(../dist)를 읽는데, 그 폴더는
+        # 위 빌드의 beforeBuildCommand(pnpm build)가 만든다
+        if: matrix.os == 'macos-latest'
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
       - name: 고정 이름으로 모으기
         shell: bash
         run: |
