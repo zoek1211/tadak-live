@@ -567,7 +567,7 @@ APPLE_DEVELOPMENT_TEAM=<팀 ID> pnpm tauri ios run "<iPhone 이름>"   # USB로 
 | 영역 | 사용 기술 |
 | --- | --- |
 | 백엔드 | Java 25, Spring Boot 4.1(Spring MVC, Security, Data JPA, WebSocket, Validation, Actuator) |
-| 화면 | Thymeleaf 서버 렌더링, 순수 CSS·JavaScript(Noto Sans KR) |
+| 화면 | Thymeleaf 서버 렌더링, 순수 CSS·JavaScript(글꼴 Gowun Batang·Pretendard) |
 | 실시간 방송 | WebRTC P2P 영상, WebSocket 시그널링, STUN·TURN |
 | 결제 | 토스페이먼츠 테스트 결제(서버가 승인 다시 확인) |
 | 데이터 | PostgreSQL 17·Redis 7·영상 볼륨(공개 서버 = 클러스터 모드), 파일 기반 H2 + 로컬 디스크(로컬 단독 모드) |
