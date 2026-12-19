@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('내 라이브 기록')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<!--/* 내 라이브 기록(#144, LiveHistoryController). 끝난 라이브만 담긴다. 지우기는 각 시청 화면의 삭제 버튼으로 한다.
+       제목은 사용자가 정한 글이라 th:text 로만 넣는다(CODING_STANDARDS 화면) */-->
+<main class="container narrow">
+    <p class="meta"><a th:href="@{/account}" href="/account">← 내 정보</a></p>
+    <h1>내 라이브 기록</h1>
+    <!--/* 시청 화면에서 지우면 여기로 온다(LiveBroadcastController.delete) */-->
+    <p class="page-notice" role="status" th:if="${param.deleted != null}">라이브를 지웠습니다.</p>
+    <p class="meta">끝난 라이브는 다시 볼 수 없어 방송 목록에 보이지 않습니다. 라이브를 눌러 들어가면 지울 수 있습니다.</p>
+
+    <p class="empty" th:if="${#lists.isEmpty(endedLives)}">끝난 라이브가 없습니다.</p>
+
+    <ul class="history-list" th:unless="${#lists.isEmpty(endedLives)}">
+        <li th:each="live : ${endedLives}">
+            <a th:href="@{/live/{id}(id=${live.id()})}" th:text="${live.title()}">제목</a>
+            <!--/* 다른 화면과 같은 형식(yyyy-MM-dd HH:mm, 한국 시간). 자정을 넘긴 방송도 있어 종료에도 날짜를 쓴다 */-->
+            <span class="meta">
+                <time th:text="${#temporals.format(live.startedAt(), 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01 20:00</time>
+                ~
+                <time th:text="${#temporals.format(live.endedAt(), 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01 21:00</time>
+            </span>
+        </li>
+    </ul>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

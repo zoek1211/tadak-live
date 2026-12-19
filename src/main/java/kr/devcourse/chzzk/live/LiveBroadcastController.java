@@ -61,10 +61,14 @@ public class LiveBroadcastController {
         live.end(id, requireLogin(me).memberId());
     }
 
+    /**
+     * 소유자가 끝난 라이브를 지운다(방송 중이면 409). 지운 뒤에는 내 라이브 기록으로 돌려보낸다:
+     * 웹 목록이 끝난 라이브를 숨겨서(#136) 소유자는 내 라이브 기록에서 들어와 지우기 때문이다(#144).
+     */
     @PostMapping("/live/{id}/delete")
     public String delete(@PathVariable Long id, @AuthenticationPrincipal MemberPrincipal me) {
         live.delete(id, requireLogin(me).memberId());
-        return "redirect:/broadcasts";
+        return "redirect:/account/lives?deleted";
     }
 
     private static MemberPrincipal requireLogin(MemberPrincipal me) {

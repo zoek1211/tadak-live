@@ -63,6 +63,14 @@ public class LiveBroadcastService {
     }
 
     /**
+     * 이 회원이 한 끝난 라이브를 최신순으로. 내 라이브 기록 화면(/account/lives)이 쓴다(#144).
+     * 웹 목록이 끝난 라이브를 숨기므로, 방송자가 자기 라이브의 시청 화면(삭제 버튼이 있는 곳)으로 가는 길은 여기뿐이다.
+     */
+    public List<LiveBroadcast> endedListOf(Long memberId) {
+        return broadcasts.findAllByOwnerIdAndStatusOrderByStartedAtDescIdDesc(memberId, LiveStatus.ENDED);
+    }
+
+    /**
      * 소유자가 라이브 방송을 종료한다. 이미 종료면 아무것도 바꾸지 않고 성공한다.
      *
      * @throws LiveNotFoundException 없는 라이브 방송
