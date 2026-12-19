@@ -469,7 +469,7 @@ curl -s https://tadak.zoek.im/api/broadcasts | jq
 
 | 필드 | 설명 |
 | --- | --- |
-| `live[]` | 라이브 방송. 방송 중(`status: ON_AIR`)이 먼저, 그다음 종료(`ENDED`), 각각 최신순(웹 목록과 같음) |
+| `live[]` | 라이브 방송. 방송 중(`status: ON_AIR`)이 먼저, 그다음 종료(`ENDED`), 각각 최신순. 웹 목록(`/broadcasts`)은 종료된 라이브를 보여 주지 않습니다 |
 | `recorded[]` | 녹화방송, 최신순 |
 | `id`, `title` | 방송 번호와 제목 |
 | `ownerNickname` | 방송한 회원의 닉네임. 소유자 없는 옛 방송은 `null` |

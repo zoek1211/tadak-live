@@ -39,7 +39,8 @@ public class BroadcastListController {
     public String list(@AuthenticationPrincipal MemberPrincipal me, Model model) {
         // 비로그인이면 빈 집합이라 아무것도 거르지 않는다
         Set<Long> hiddenOwners = blocks.blockedBy(me == null ? null : me.memberId());
-        model.addAttribute("liveBroadcasts", liveBroadcasts.list().stream()
+        // 웹 목록은 방송 중인 라이브만 보여 준다(#136). 끝난 라이브까지 넣는 목록 API와 달리 onAirList()를 쓴다
+        model.addAttribute("onAirLives", liveBroadcasts.onAirList().stream()
                 .filter(live -> !isBy(live.getOwner(), hiddenOwners)).toList());
         model.addAttribute("broadcasts", recordedBroadcasts.list().stream()
                 .filter(recorded -> !isBy(recorded.getOwner(), hiddenOwners)).toList());

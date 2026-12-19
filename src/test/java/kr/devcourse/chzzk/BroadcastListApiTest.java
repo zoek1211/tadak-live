@@ -27,7 +27,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * 데스크톱 앱 등 클라이언트용 방송 목록 API(GET /api/broadcasts). 비로그인 공개, 웹 목록과 같은 범위·순서,
+ * 데스크톱 앱 등 클라이언트용 방송 목록 API(GET /api/broadcasts). 비로그인 공개, 웹 목록과 순서는 같지만
+ * 범위는 다르다(웹 목록은 끝난 라이브를 숨기고(#136) API는 넣는다, SPEC-broadcast-api.md).
  * 앱이 서버 밖에서 쓰도록 재생·시청 주소는 요청(프록시 헤더) 기준 절대 주소. 회원 DB id·로그인 아이디는 넣지 않는다.
  * 테스트끼리 한 서버·DB를 쓰므로 각 테스트는 자기가 만든 방송(고유 제목)만 골라 확인한다. 빈 목록은 {@link BroadcastListApiEmptyTest},
  * 시청자 수는 {@link BroadcastListApiViewerTest}(실제 WebSocket·HTTP만 쓰는 클래스: MockMvc의 csrf()가 같은 컨텍스트의 CSRF 저장소를 바꿔 실제 POST가 403이 되므로 섞지 않는다).
@@ -120,9 +121,13 @@ class BroadcastListApiTest {
     }
 
     @Test
-    void 라이브는_방송_중이_먼저이고_시청_주소와_상태_시각을_준다() throws Exception {
+    void 라이브는_방송_중이_먼저_그다음_종료이고_각각_최신순이며_시청_주소와_상태_시각을_준다() throws Exception {
+        MockHttpSession oldest = MemberSessions.signUpAs(mvc, "맨처음켠사람");
         MockHttpSession first = MemberSessions.signUpAs(mvc, "먼저켠사람");
         MockHttpSession second = MemberSessions.signUpAs(mvc, "나중켠사람");
+        // 끝난 라이브를 둘 만들어 종료끼리의 최신순도 본다(웹 목록은 끝난 라이브를 숨겨서 이 순서는 API에서만 확인된다)
+        Long olderEndedId = startLive(oldest, "라이브순서 먼저 끝난 라이브");
+        mvc.perform(post("/live/" + olderEndedId + "/end").session(oldest));
         Long endedId = startLive(first, "라이브순서 끝난 라이브");
         mvc.perform(post("/live/" + endedId + "/end").session(first));
         Long onAirId = startLive(second, "라이브순서 타는 중인 라이브");
@@ -130,7 +135,8 @@ class BroadcastListApiTest {
         String body = getApi().body();
 
         List<Map<String, Object>> live = mine(body, "live", "라이브순서 ");
-        assertThat(live).extracting(item -> item.get("id")).containsExactly(onAirId.intValue(), endedId.intValue());
+        assertThat(live).extracting(item -> item.get("id"))
+                .containsExactly(onAirId.intValue(), endedId.intValue(), olderEndedId.intValue());
 
         Map<String, Object> onAir = live.get(0);
         assertThat(onAir.get("title")).isEqualTo("라이브순서 타는 중인 라이브");
