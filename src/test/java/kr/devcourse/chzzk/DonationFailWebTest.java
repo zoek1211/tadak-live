@@ -104,7 +104,7 @@ class DonationFailWebTest {
                 .andExpect(status().isOk());
         mvc.perform(get("/donations/fail").session(donor).param("code", "PAY_PROCESS_CANCELED").param("orderId", orderId))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("후원이 완료되었습니다")));
+                .andExpect(content().string(containsString("후원을 보냈어요")));
         assertThat(page()).contains("5,000");
     }
 

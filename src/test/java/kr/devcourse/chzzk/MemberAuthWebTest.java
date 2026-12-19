@@ -175,7 +175,7 @@ class MemberAuthWebTest {
         assertThat(wrongPassword).isEqualTo("/login?error").isEqualTo(wrongId);
 
         mvc.perform(get("/login").param("error", ""))
-                .andExpect(content().string(containsString("아이디 또는 비밀번호가 올바르지 않습니다")));
+                .andExpect(content().string(containsString("아이디나 비밀번호가 맞지 않아요")));
     }
 
     @Test

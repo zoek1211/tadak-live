@@ -405,7 +405,7 @@ class AccountDeletionWebTest {
             mvc.perform(get("/account").session(me)).andExpect(redirectedUrl("/login"));
             assertThat(member(loginId).getDeletedAt()).isNull();
             mvc.perform(get("/login").param("locked", ""))
-                    .andExpect(content().string(containsString("비밀번호를 여러 번 틀려 로그아웃했습니다")));
+                    .andExpect(content().string(containsString("비밀번호를 여러 번 틀려서 로그아웃했어요")));
         }
 
         @Test
@@ -423,7 +423,7 @@ class AccountDeletionWebTest {
             // 다시 가입한 사람은 새 회원이다(옛 회원 번호를 이어받지 않는다)
             assertThat(member(loginId).getId()).isNotEqualTo(memberId);
             mvc.perform(get("/broadcasts").param("deleted", ""))
-                    .andExpect(content().string(containsString("탈퇴했습니다")));
+                    .andExpect(content().string(containsString("탈퇴했어요")));
         }
 
         @Test
