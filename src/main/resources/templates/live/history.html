@@ -8,6 +8,8 @@
 <main class="container narrow">
     <p class="meta"><a th:href="@{/account}" href="/account">← 내 정보</a></p>
     <h1>내 라이브 기록</h1>
+    <!--/* 시청 화면에서 지우면 여기로 온다(LiveBroadcastController.delete) */-->
+    <p class="page-notice" role="status" th:if="${param.deleted != null}">라이브를 지웠습니다.</p>
     <p class="meta">끝난 라이브는 다시 볼 수 없어 방송 목록에 보이지 않습니다. 라이브를 눌러 들어가면 지울 수 있습니다.</p>
 
     <p class="empty" th:if="${#lists.isEmpty(endedLives)}">끝난 라이브가 없습니다.</p>

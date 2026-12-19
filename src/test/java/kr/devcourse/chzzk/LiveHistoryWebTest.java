@@ -87,6 +87,28 @@ class LiveHistoryWebTest {
     }
 
     @Test
+    void 끝난_라이브를_기록에서_찾아_지울_수_있고_지우면_기록으로_돌아온다() throws Exception {
+        MockHttpSession me = TestLogin.member(mvc);
+        String id = start(me, "기록-지울-라이브");
+        end(me, id);
+
+        // 이 기능의 목적: 기록의 링크로 들어간 시청 화면에 삭제 폼이 있어야 한다(watch.html 의 조건이 바뀌면 여기서 잡힌다)
+        assertThat(history(me)).contains("href=\"/live/" + id + "\"");
+        String watch = mvc.perform(get("/live/" + id).session(me)).andReturn().getResponse().getContentAsString();
+        assertThat(watch).contains("action=\"/live/" + id + "/delete\"");
+
+        // 웹 목록이 끝난 라이브를 숨겨서 삭제는 내 라이브 기록에서 들어와 하므로, 그 화면으로 돌려보낸다
+        mvc.perform(post("/live/" + id + "/delete").session(me))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("/account/lives?deleted"));
+
+        String html = mvc.perform(get("/account/lives?deleted").session(me))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("라이브를 지웠습니다").doesNotContain("기록-지울-라이브");
+        assertThat(history(me)).doesNotContain("라이브를 지웠습니다");
+    }
+
+    @Test
     void 끝난_라이브가_없으면_안내_문구가_보인다() throws Exception {
         MockHttpSession me = TestLogin.member(mvc);
 
