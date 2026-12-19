@@ -1,0 +1,36 @@
+# 타닥이 모양을 바꿀 때
+
+타닥이(마스코트, 뜻은 `GLOSSARY.md`)는 한 파일에서 불러 쓰지 않고 여러 곳에 복사되어 있습니다. 모양을 바꿀 때는 이 문서의 목록을 모두 따라 바꿉니다. 복사본이 늘거나 줄면 이 목록을 고칩니다.
+
+## 1. SVG 원본 네 곳을 같은 모양으로 고친다
+
+| 자리 | 파일 | 다른 점 |
+| --- | --- | --- |
+| 웹 머리글 로고 | `src/main/resources/templates/fragments/layout.html` (`brand-mark`) | 색이 `currentColor`, 눈 바탕이 `var(--bg)` |
+| 데스크톱 앱 머리글 로고 | `desktop/index.html` (`brand-mark`) | 색이 `currentColor`, 눈 바탕은 `#16120f`로 고정(바탕색을 바꾸면 이것도 직접 고친다) |
+| 앱 아이콘 원본 | `desktop/app-icon.svg` | 밤색 바탕 타일 위에 그림 |
+| 파비콘 | `src/main/resources/static/favicon.svg` | 투명 바탕 |
+
+얼굴 없는 **불꽃 아이콘**(목록의 "타는 중" 표시 등)은 타닥이가 아니므로 함께 바꾸지 않아도 됩니다.
+
+## 2. 그림 파일을 다시 만든다
+
+PNG·ICO 같은 그림 파일은 SVG를 고쳐도 저절로 바뀌지 않습니다. 모두 `desktop/app-icon.svg` 하나에서 만듭니다.
+
+```bash
+cd desktop
+# src-tauri/icons/* (데스크톱 아이콘)와 gen/ 안의 iOS·Android 아이콘을 다시 만든다
+pnpm tauri icon app-icon.svg
+
+# 웹 파비콘 그림은 위 결과를 그대로 복사한 것이다(#49에서 같은 파일임을 확인)
+cp src-tauri/icons/icon.ico ../src/main/resources/static/favicon.ico
+cp src-tauri/icons/128x128@2x.png ../src/main/resources/static/apple-touch-icon.png
+```
+
+`pnpm tauri icon`이 저장소에 없던 폴더를 새로 만들면(예: `src-tauri/icons/android`) 커밋하지 않고 지웁니다. #49에서도 그렇게 했습니다.
+
+## 3. 눈으로 확인한다
+
+- 웹: 머리글 로고, 브라우저 탭 파비콘
+- 데스크톱 앱: 머리글 로고, Dock·작업 표시줄 아이콘
+- iPhone: 홈 화면 아이콘(앱을 지웠다 다시 설치해야 바뀌는 경우가 있음)
