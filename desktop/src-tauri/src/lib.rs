@@ -186,6 +186,7 @@ mod mobile {
                         objc2::msg_send![super(this, base), traitCollectionDidChange: previous];
                 }
                 let _: () = objc2::msg_send![this, setNeedsStatusBarAppearanceUpdate];
+                fix_landscape_safe_area(this);
             }
         }
 
@@ -225,6 +226,86 @@ mod mobile {
             );
             // 이미 화면에 떠 있으므로(가로로 든 채 앱을 켠 경우) 새 값을 바로 다시 묻게 한다
             let _: () = objc2::msg_send![view_controller, setNeedsStatusBarAppearanceUpdate];
+            fix_landscape_safe_area(view_controller);
+        }
+    }
+
+    /// UIEdgeInsets(위·왼쪽·아래·오른쪽, pt). objc2 로 구조체를 주고받으려면 Objective-C 형식(Encoding)이 필요하다.
+    #[cfg(target_os = "ios")]
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct EdgeInsets {
+        top: f64,
+        left: f64,
+        bottom: f64,
+        right: f64,
+    }
+
+    // SAFETY: 필드 순서·타입이 UIEdgeInsets(CGFloat 4개, 64비트에서 double)와 같다
+    #[cfg(target_os = "ios")]
+    unsafe impl objc2::Encode for EdgeInsets {
+        const ENCODING: objc2::Encoding = objc2::Encoding::Struct(
+            "UIEdgeInsets",
+            &[
+                <f64 as objc2::Encode>::ENCODING,
+                <f64 as objc2::Encode>::ENCODING,
+                <f64 as objc2::Encode>::ENCODING,
+                <f64 as objc2::Encode>::ENCODING,
+            ],
+        );
+    }
+
+    /// iPhone 가로 모드에서 창이 세로 때의 safe area 를 그대로 줄 때, 뷰 컨트롤러 보정값으로 가로 값에 맞춘다(#120).
+    ///
+    /// 실기기 로그(iPhone 17, 2026-12-19): 가로(874x402)인데 창의 safeAreaInsets 가 세로와 같은
+    /// {위 62, 왼쪽 0, 아래 34, 오른쪽 0} 이고, 회전해도 viewSafeAreaInsetsDidChange 가 오지 않았다.
+    /// 그래서 상태 표시줄을 숨겨도 위쪽 62pt 가 빈 띠로 남고, 다이내믹 아일랜드가 있는 옆쪽은 0 이라 내용이 가려질 수 있었다.
+    /// 가로의 정상 값은 {위 0, 옆 = 세로의 위쪽 값, 아래 21(홈 바)} 이다.
+    ///
+    /// `additionalSafeAreaInsets` 는 창 값에 더해지는 보정값이라(음수면 줄어든다) "원하는 값 - 창 값"을 넣는다.
+    /// 창 값이 낡은 세로 값일 때(가로인데 위쪽만 있고 옆이 0)만 고치고, 그 밖에는 보정을 0 으로 되돌린다.
+    /// iOS 나 tao 가 고쳐져 창이 바른 가로 값을 주면 저절로 아무것도 하지 않는다.
+    ///
+    /// # Safety
+    /// `view_controller` 는 살아 있는 UIViewController 이고, 메인 스레드에서 불러야 한다.
+    #[cfg(target_os = "ios")]
+    unsafe fn fix_landscape_safe_area(view_controller: &objc2::runtime::AnyObject) {
+        use objc2::rc::Retained;
+        use objc2::runtime::AnyObject;
+        /// 가로 모드에서 홈 바가 차지하는 아래쪽 높이(pt). 세로(34)보다 얇다
+        const LANDSCAPE_HOME_BAR: f64 = 21.0;
+        /// UIUserInterfaceSizeClassCompact
+        const COMPACT: isize = 1;
+        const NONE: EdgeInsets = EdgeInsets {
+            top: 0.0,
+            left: 0.0,
+            bottom: 0.0,
+            right: 0.0,
+        };
+        // SAFETY: 모두 UIViewController·UIView·UITraitCollection 공개 API(iOS 11+)다
+        unsafe {
+            let traits: Retained<AnyObject> = objc2::msg_send![view_controller, traitCollection];
+            let size_class: isize = objc2::msg_send![&traits, verticalSizeClass];
+            let view: Retained<AnyObject> = objc2::msg_send![view_controller, view];
+            let window: Option<Retained<AnyObject>> = objc2::msg_send![&view, window];
+            // 창 값은 보정값의 영향을 받지 않으므로(뷰 값은 받는다) 여러 번 불러도 같은 결과가 나온다
+            let correction = match window {
+                Some(window) if size_class == COMPACT => {
+                    let stale: EdgeInsets = objc2::msg_send![&window, safeAreaInsets];
+                    if stale.top > 0.0 && stale.left == 0.0 && stale.right == 0.0 {
+                        EdgeInsets {
+                            top: -stale.top,
+                            left: stale.top,
+                            bottom: stale.bottom.min(LANDSCAPE_HOME_BAR) - stale.bottom,
+                            right: stale.top,
+                        }
+                    } else {
+                        NONE
+                    }
+                }
+                _ => NONE,
+            };
+            let _: () = objc2::msg_send![view_controller, setAdditionalSafeAreaInsets: correction];
         }
     }
 
