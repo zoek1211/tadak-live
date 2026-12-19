@@ -217,15 +217,16 @@ mod mobile {
         // tao 가 클래스 이름을 바꾸면 아무것도 하지 않는다(그때는 가로에서 상태 표시줄이 다시 보인다).
         // 바로 위 클래스도 확인한다: 아래 두 콜백이 [super …] 를 UIViewController 로 보내므로, tao 가 사이에 클래스를
         // 끼우면 그 클래스의 구현을 건너뛰게 된다
-        let parent_is_base = class
-            .superclass()
-            .is_some_and(|parent| parent.name() == c"UIViewController");
+        let parent_name = class.superclass().map(|parent| parent.name());
+        let parent_is_base = parent_name == Some(c"UIViewController");
         if class.name() != c"TaoUIViewController" || !parent_is_base {
-            // 이 회귀를 가장 먼저 알 수 있는 자리라 개발 빌드 로그에 남긴다
+            // 이 회귀를 가장 먼저 알 수 있는 자리라 개발 빌드 로그에 남긴다. 클래스 이름은 맞는데 tao 가 사이에 클래스를
+            // 끼운 경우를 구분하도록 부모 이름도 찍는다(#141). 부모가 없으면(루트 클래스) "없음"
             #[cfg(debug_assertions)]
             crate::ios_refresh::debug_log(&format!(
-                "뷰 컨트롤러가 UIViewController 바로 아래의 TaoUIViewController 가 아니라({:?}) 가로 모드 처리를 붙이지 않았습니다(#120)",
-                class.name()
+                "뷰 컨트롤러가 UIViewController 바로 아래의 TaoUIViewController 가 아니라(클래스 {:?}, 부모 {}) 가로 모드 처리를 붙이지 않았습니다(#120)",
+                class.name(),
+                parent_name.map_or_else(|| "없음".to_owned(), |name| format!("{name:?}"))
             ));
             return;
         }
