@@ -107,7 +107,7 @@ mod mobile {
     /// - 화면 가장자리 스와이프로 웹뷰 기록 되돌리기(WKWebView 기본값은 꺼짐)
     /// - 맨 위에서 당겨서 새로 고침(#109, ios_refresh.rs)
     /// - 페이지 바깥 바탕색과 상태 표시줄 덮개를 앱 배경색으로(#109, cover_status_bar)
-    /// - iPhone 가로 모드에서 상태 표시줄 숨기기(#120, use_system_status_bar_rule)
+    /// - iPhone 가로 모드에서 상태 표시줄 숨기기(#120, hide_status_bar_in_landscape)
     #[cfg(target_os = "ios")]
     fn configure_ios_webview(window: &tauri::WebviewWindow) -> tauri::Result<()> {
         window.with_webview(|webview| {
@@ -134,47 +134,96 @@ mod mobile {
                 }
                 // view_controller() 는 웹뷰를 담은 창의 UIViewController(tao 의 TaoUIViewController) 포인터다
                 let view_controller = webview.view_controller() as *mut objc2::runtime::AnyObject;
-                use_system_status_bar_rule(view_controller);
+                hide_status_bar_in_landscape(view_controller);
             }
         })
     }
 
-    /// 상태 표시줄 표시 여부를 UIKit 기본 규칙으로 되돌린다: 세로는 보이고, iPhone 가로(세로 방향이 compact)는 숨긴다(#120).
+    /// iPhone 가로 모드(세로 방향 크기 등급이 compact)에서 상태 표시줄을 숨기고, 세로에서는 보인다(#120).
     ///
-    /// tao 의 TaoUIViewController 는 `prefersStatusBarHidden` 을 저장된 값(기본 NO)만 돌려주게 덮어써서
-    /// 가로에서도 상태 표시줄이 남았고, 그만큼 safe area 위쪽(62pt)이 빈 띠로 남았다. UIViewController 의 원래 구현은
-    /// "세로 방향이 compact 면 YES" 이고, 회전할 때 UIKit 이 이 값을 다시 묻는다.
-    /// Info.plist(UIStatusBarHidden)로는 방향별로 나눌 수 없어서, TaoUIViewController 의 구현만 원래 것으로 바꾼다.
+    /// 가로에서 상태 표시줄이 남으면 iOS 가 그만큼 safe area 위쪽(62pt)을 줘서 화면 위가 빈 띠가 된다. 고칠 곳이 두 군데다.
+    /// - tao 의 TaoUIViewController 는 `prefersStatusBarHidden` 을 저장된 값(기본 NO)만 돌려주게 덮어쓴다
+    /// - 그 덮어쓰기를 UIViewController 원래 구현으로 되돌려도 iOS 26 에서는 가로에서 숨지 않았다(실기기 확인, 2026-12-19).
+    ///   예전 iOS 는 기본 구현이 "가로면 숨김"이었지만, 지금은 가로에서도 보이는 것이 기본으로 보인다
+    ///
+    /// 그래서 기본값에 기대지 않고, TaoUIViewController 의 `prefersStatusBarHidden` 을 "세로 방향이 compact 면 YES"
+    /// 구현으로 바꾸고, 회전해서 크기 등급이 바뀔 때(`traitCollectionDidChange:`) 이 값을 다시 묻게 한다.
+    /// Info.plist(UIStatusBarHidden)는 방향별로 나눌 수 없어 쓰지 않는다.
     /// 숨기면 safe area 위쪽이 0 이 되어 cover_status_bar 의 판 높이도 저절로 0 이 된다.
     ///
     /// # Safety
     /// `view_controller` 는 살아 있는 UIViewController 이고, 메인 스레드에서 불러야 한다.
     #[cfg(target_os = "ios")]
-    unsafe fn use_system_status_bar_rule(view_controller: *mut objc2::runtime::AnyObject) {
-        use objc2::runtime::AnyClass;
+    unsafe fn hide_status_bar_in_landscape(view_controller: *mut objc2::runtime::AnyObject) {
+        use objc2::ffi::{class_addMethod, class_replaceMethod};
+        use objc2::rc::Retained;
+        use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, Sel};
+
+        /// `prefersStatusBarHidden` 대신 쓰는 구현: 세로 방향 크기 등급이 compact(iPhone 가로)면 숨긴다.
+        /// 방향(가로·세로) 대신 크기 등급을 보는 것은, 화면이 넓은 iPad 가로처럼 세로 공간이 넉넉한 경우는 그대로 두기 위해서다
+        extern "C-unwind" fn prefers_status_bar_hidden(this: &AnyObject, _cmd: Sel) -> Bool {
+            // UIUserInterfaceSizeClass 값: 0 = 모름, 1 = compact, 2 = regular
+            const COMPACT: isize = 1;
+            // SAFETY: traitCollection·verticalSizeClass 는 UIViewController·UITraitCollection 공개 API(iOS 8+)다
+            let size_class: isize = unsafe {
+                let traits: Retained<AnyObject> = objc2::msg_send![this, traitCollection];
+                objc2::msg_send![&traits, verticalSizeClass]
+            };
+            Bool::new(size_class == COMPACT)
+        }
+
+        /// `traitCollectionDidChange:` 에 덧붙이는 구현: UIViewController 원래 일을 하고, 상태 표시줄 값을 다시 묻게 한다.
+        /// 회전하면 크기 등급이 바뀌고 이 메서드가 불린다
+        extern "C-unwind" fn trait_collection_did_change(
+            this: &AnyObject,
+            _cmd: Sel,
+            previous: *mut AnyObject,
+        ) {
+            // SAFETY: TaoUIViewController 의 바로 위 클래스가 UIViewController 라 [super traitCollectionDidChange:] 와 같다
+            unsafe {
+                if let Some(base) = AnyClass::get(c"UIViewController") {
+                    let _: () =
+                        objc2::msg_send![super(this, base), traitCollectionDidChange: previous];
+                }
+                let _: () = objc2::msg_send![this, setNeedsStatusBarAppearanceUpdate];
+            }
+        }
+
         let Some(view_controller) = (unsafe { view_controller.as_ref() }) else {
             return;
         };
-        let Some(base_class) = AnyClass::get(c"UIViewController") else {
-            return;
-        };
-        let sel = objc2::sel!(prefersStatusBarHidden);
-        let (Some(own), Some(base)) = (
-            view_controller.class().instance_method(sel),
-            base_class.instance_method(sel),
-        ) else {
-            return;
-        };
-        // 구현이 같으면 이 컨트롤러는 덮어쓰지 않은 것이다(tao 가 바뀌었거나 이미 되돌림). 이때 own 은
-        // UIViewController 의 Method 자체라서 건드리지 않고 끝낸다. 함수 포인터는 == 로 비교하면 경고가 나므로 주소로 비교한다
-        if own.implementation() as usize == base.implementation() as usize {
+        let class = view_controller.class();
+        // tao 의 하위 클래스만 바꾼다. UIViewController 자체를 바꾸면 앱의 모든 화면(경고창 등)에 퍼진다.
+        // tao 가 클래스 이름을 바꾸면 아무것도 하지 않는다(그때는 가로에서 상태 표시줄이 다시 보인다)
+        if class.name() != c"TaoUIViewController" {
             return;
         }
-        // SAFETY: 같은 셀렉터(BOOL 반환, 인자 없음)의 상위 클래스 구현이라 시그니처가 같고, 하위 클래스 인스턴스에서
-        // 상위 클래스 구현을 부르는 것은 [super prefersStatusBarHidden] 과 같다. 바뀌는 것은 TaoUIViewController 의 메서드뿐이다
+        let class_ptr = class as *const AnyClass as *mut AnyClass;
+        // SAFETY: 두 함수의 인자·반환 타입이 각 셀렉터의 Objective-C 시그니처와 같다(형식 문자열: B=BOOL, v=void,
+        // @=객체, :=셀렉터). Imp 는 인자 없는 함수 포인터 타입이라 런타임에 넘기려면 transmute 해야 한다
         unsafe {
-            own.set_implementation(base.implementation());
-            // 이미 화면에 떠 있으므로(가로로 앱을 켠 경우) 새 값을 바로 다시 묻게 한다
+            let hidden_imp = std::mem::transmute::<
+                extern "C-unwind" fn(&AnyObject, Sel) -> Bool,
+                Imp,
+            >(prefers_status_bar_hidden);
+            class_replaceMethod(
+                class_ptr,
+                objc2::sel!(prefersStatusBarHidden),
+                hidden_imp,
+                c"B@:".as_ptr(),
+            );
+            let trait_imp = std::mem::transmute::<
+                extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject),
+                Imp,
+            >(trait_collection_did_change);
+            // class_addMethod 는 이 클래스가 이미 같은 메서드를 가지면 바꾸지 않는다(tao 가 나중에 만들면 그쪽을 살린다)
+            class_addMethod(
+                class_ptr,
+                objc2::sel!(traitCollectionDidChange:),
+                trait_imp,
+                c"v@:@".as_ptr(),
+            );
+            // 이미 화면에 떠 있으므로(가로로 든 채 앱을 켠 경우) 새 값을 바로 다시 묻게 한다
             let _: () = objc2::msg_send![view_controller, setNeedsStatusBarAppearanceUpdate];
         }
     }
