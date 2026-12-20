@@ -12,8 +12,10 @@ import infoIosPlist from "../src-tauri/Info.ios.plist?raw";
 describe("iOS 출시 설정", () => {
   const conf = JSON.parse(iosConf);
 
-  it("iOS 앱 버전은 1.0.0 이다", () => {
-    expect(conf.version).toBe("1.0.0");
+  it("iOS 앱 버전이 따로 있고 App Store 형식(점으로 나눈 정수 세 개 이하)이다", () => {
+    // 구체적인 값(1.0.0)은 스펙 가정 4가 정한다. 여기서는 빠졌거나(빠지면 데스크톱 버전이 그대로 올라감) 형식이 틀린 것만 막아,
+    // 버전을 올려도 깨지지 않게 한다. 데스크톱 버전과 다르다는 검사는 두지 않는다: 둘이 우연히 같아질 수 있다
+    expect(conf.version).toMatch(/^[0-9]+(\.[0-9]+){0,2}$/);
   });
 
   it("빌드 번호는 1 이상의 정수 문자열이다", () => {
