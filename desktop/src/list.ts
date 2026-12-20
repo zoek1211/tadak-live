@@ -6,7 +6,7 @@
 import type { BroadcastList, LiveItem, RecordedItem } from "./api";
 import { logs, mascot, mascotFace, playIcon, treeline } from "./art";
 import { el } from "./dom";
-import { formatTime } from "./format";
+import { timeElement } from "./format";
 
 export type ListState =
   | { kind: "loading" }
@@ -90,7 +90,7 @@ function otherLiveCard(item: LiveItem, h: ListHandlers): HTMLElement {
         el("strong", { className: "card-title", text: item.title }),
         el("span", { className: "card-meta" }, [
           el("span", { text: owner(item.ownerNickname) }),
-          el("span", {}, [el("time", { text: formatTime(item.startedAt) }), document.createTextNode(" 시작")]),
+          el("span", {}, [timeElement(item.startedAt), document.createTextNode(" 시작")]),
         ]),
       ],
       () => h.onOpenLive(item),
@@ -152,7 +152,7 @@ function recordedCard(item: RecordedItem, h: ListHandlers): HTMLElement {
         el("strong", { className: "card-title", text: item.title }),
         el("span", { className: "card-meta" }, [
           el("span", { text: owner(item.ownerNickname) }),
-          el("time", { text: formatTime(item.registeredAt) }),
+          timeElement(item.registeredAt),
         ]),
       ],
       () => h.onOpenRecorded(item),
@@ -197,10 +197,13 @@ export function renderList(root: HTMLElement, state: ListState, h: ListHandlers,
   }
   root.replaceChildren(
     el("div", { className: "home" }, [
-      // 첫 화면: 웹 홈과 같은 큰 제목 한 줄과 한 문장
+      // 첫 화면: 웹 홈과 같은 큰 제목 한 줄과 한 문장.
+      // 송출하지 않는 휴대폰 앱(canGoLive=false)에서는 "불을 피우고"를 빼야 불 피우기 버튼을 찾게 하지 않는다
       el("section", { className: "home-hero" }, [
         el("h1", { text: "불 켜면 모인다." }),
-        el("p", { text: "휴대폰 하나로 불을 피우고, 불가에 둘러앉아 같이 봐요." }),
+        el("p", {
+          text: canGoLive ? "휴대폰 하나로 불을 피우고, 불가에 둘러앉아 같이 봐요." : "불이 켜지면 불가에 둘러앉아 같이 봐요.",
+        }),
       ]),
       campfire(onAirLives(state.data), h, canGoLive),
       replayShelf(state.data.recorded, h),
