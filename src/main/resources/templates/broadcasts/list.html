@@ -28,7 +28,7 @@
             <a class="campfire__screen" th:href="@{/live/{id}(id=${main.id})}" th:aria-label="${main.title} + ' 보러 가기'">
                 <span class="thumb-label" aria-hidden="true">방송 화면</span>
                 <span class="badge badge-live thumb-badge">
-                    <svg th:replace="~{fragments/layout :: mascot('badge-mark')}"></svg>
+                    <svg th:replace="~{fragments/layout :: mascotFace('badge-mark', 'base')}"></svg>
                     <span th:text="${main.status.label}">타는 중</span>
                 </span>
                 <span class="thumb-chip" th:text="'불가에 ' + ${mainAudience} + '명'">불가에 0명</span>
@@ -60,7 +60,7 @@
                             <div class="thumb thumb-live">
                                 <span class="thumb-label" aria-hidden="true">방송 화면</span>
                                 <span class="badge badge-live thumb-badge">
-                                    <svg th:replace="~{fragments/layout :: mascot('badge-mark')}"></svg>
+                                    <svg th:replace="~{fragments/layout :: mascotFace('badge-mark', 'base')}"></svg>
                                     <span th:text="${live.status.label}">타는 중</span>
                                 </span>
                                 <span class="thumb-chip" th:text="'불가에 ' + ${@liveAudience.count(live.id)} + '명'">불가에 0명</span>

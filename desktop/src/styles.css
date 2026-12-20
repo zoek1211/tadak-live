@@ -217,10 +217,10 @@ main { position: relative; }
 .thumb-label { font-size: var(--text-sm); color: var(--color-faint); }
 .thumb-badge { position: absolute; top: var(--space-sm); left: var(--space-sm); padding: var(--space-2xs) var(--space-sm); }
 .badge-mark { width: 14px; height: 14px; }
-/* 호박색 배지 위에서는 같은 색 몸이 묻히므로 타닥이를 진한 실루엣으로, 눈은 배지 색으로 뚫는다 */
-.badge-live .brand-mascot__edge, .badge-live .brand-mascot__flame { fill: var(--color-accent-ink); }
-.badge-live .brand-mascot__eye { fill: var(--color-accent); }
-.badge-live .brand-mascot__cheek { display: none; }
+/* 호박색 배지 위에서는 같은 불색 몸이 묻히므로 몸(테두리·불꽃)만 어두운 빨강 두 겹으로 칠한다.
+   얼굴(속불, 반짝이는 눈, 미소, 볼)은 원래 색 그대로라 홈 장작 위 타닥이와 같은 얼굴이 어두운 몸 안에 보인다 */
+.badge-live .brand-mascot__flame { fill: var(--color-flame-badge); }
+.badge-live .brand-mascot__edge { fill: var(--color-flame-badge-edge); }
 .thumb-chip { position: absolute; right: var(--space-sm); bottom: var(--space-sm); padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-pill); background: var(--color-scrim); color: var(--color-ink-2); font-size: var(--text-xs); }
 .campfire__screen .thumb-badge { top: var(--space-md); left: var(--space-md); }
 .campfire__screen .thumb-chip { right: var(--space-md); bottom: var(--space-md); }

@@ -4,7 +4,7 @@
  * 클래스 이름도 웹과 같게 두어 styles.css 가 웹 app.css 의 규칙을 그대로 옮겨 쓴다.
  */
 import type { BroadcastList, LiveItem, RecordedItem } from "./api";
-import { logs, mascot, mascotFace, playIcon, treeline } from "./art";
+import { logs, mascotFace, playIcon, treeline } from "./art";
 import { el } from "./dom";
 import { timeElement } from "./format";
 
@@ -40,7 +40,7 @@ function button(className: string, text: string | Node[], onClick: () => void, a
 
 /** "타는 중" 배지: 타닥이 실루엣 + 글자(웹 .badge-live) */
 function liveBadge(): HTMLElement {
-  return el("span", { className: "badge badge-live thumb-badge" }, [mascot("badge-mark"), el("span", { text: "타는 중" })]);
+  return el("span", { className: "badge badge-live thumb-badge" }, [mascotFace("badge-mark", "base"), el("span", { text: "타는 중" })]);
 }
 
 /** 첫 번째 라이브: 숲 앞의 큰 화면과 그 아래 장작 위 타닥이, 제목과 옆에 앉기 */
