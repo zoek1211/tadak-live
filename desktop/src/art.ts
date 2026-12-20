@@ -26,7 +26,7 @@ export const stars = (): SVGElement => build(data.stars);
 export const treeline = (): SVGElement => build(data.treeline);
 /** 엇갈려 쌓은 장작 두 개(타닥이가 이 위에서 탄다) */
 export const logs = (): SVGElement => build(data.logs);
-/** 타닥이 작은 판(로고·배지). 웹 layout.html 의 mascot 조각과 같다 */
+/** 타닥이 작은 판("타는 중" 배지). 웹 layout.html 의 mascot 조각과 같다. 머리글 로고는 큰 판이라 index.html 에 따로 있다 */
 export const mascot = (extraClass: string): SVGElement => build(data.mascot, `brand-mascot ${extraClass}`);
 /** 다시 보기 썸네일 가운데의 재생 표시(웹 list.html 의 replay 썸네일과 같은 모양). 색은 currentColor 를 따른다 */
 export const playIcon = (): SVGElement =>

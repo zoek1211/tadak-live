@@ -4,10 +4,13 @@ name: Desktop
 #   앱 껍데기(src-tauri, 의존성, 이 워크플로)가 바뀐 PR에서만 돈다(릴리스 없음).
 # main 푸시(desktop/** 변경): 같은 빌드 후 GitHub Release desktop-v0.1.<실행 번호>(latest)에 고정 이름 파일을 올린다.
 # 앱 styles.css 가 웹 tokens.css·base.css 를 그대로 불러오므로(색을 한 곳에서만 바꾼다) 두 파일이 바뀌어도 돈다.
+# 앱 그림 데이터(src/art-data.ts)는 웹 fragments/camp.html·layout.html 에서 만들므로, PR 에서는 두 템플릿이 바뀌어도 돈다
+#   (그림이 낡았는지 확인만 한다. main 푸시 목록에는 넣지 않는다: 웹 템플릿만 바뀐 병합마다 앱 릴리스가 새로 나가지 않게).
 # 다운로드 고정 주소: https://github.com/<저장소>/releases/latest/download/<파일 이름>
 on:
   pull_request:
-    paths: ["desktop/**", ".github/workflows/desktop.yml", "src/main/resources/static/css/tokens.css", "src/main/resources/static/css/base.css"]
+    paths: ["desktop/**", ".github/workflows/desktop.yml", "src/main/resources/static/css/tokens.css", "src/main/resources/static/css/base.css",
+            "src/main/resources/templates/fragments/camp.html", "src/main/resources/templates/fragments/layout.html"]
   push:
     branches: [main]
     paths: ["desktop/**", ".github/workflows/desktop.yml", "src/main/resources/static/css/tokens.css", "src/main/resources/static/css/base.css"]
@@ -68,6 +71,12 @@ jobs:
           cache-dependency-path: desktop/pnpm-lock.yaml
       - name: 의존성
         run: pnpm install --frozen-lockfile
+      - name: 그림 데이터가 웹 템플릿과 같은지
+        # art-data.ts 는 커밋된 생성 파일이다. 웹 타닥이·숲을 바꾸고 생성기를 잊으면 낡은 그림끼리 비교한 테스트(brand-logo.test.ts)가
+        # 초록불이 되므로, 여기서 다시 만들어 커밋된 파일과 다르면 실패한다. 고치는 법: desktop/ 에서 node scripts/gen-art.mjs 후 커밋
+        run: |
+          node scripts/gen-art.mjs
+          git diff --exit-code -- src/art-data.ts
       - name: 테스트
         run: pnpm test
       - name: 타입 검사
