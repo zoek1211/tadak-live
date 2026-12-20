@@ -25,14 +25,14 @@ function run(cmd, args) {
 
 // 1. iOS 용 SVG: 둥근 모서리(rx)를 없애고, viewBox 를 타일 자리(64~960)로 잘라 타일이 1024 칸을 꽉 채우게 한다
 const src = readFileSync(join(desktop, "app-icon.svg"), "utf8");
-const iosSvg = src
-  .replace('viewBox="0 0 1024 1024"', 'viewBox="64 64 896 896"')
-  .replaceAll(' rx="200"', "");
-// 원본 모양이 바뀌어 바꿀 곳을 못 찾으면, 투명한 아이콘을 조용히 만드는 대신 여기서 멈춘다
-// 아무 파일도 쓰기 전에 확인해서, 멈춰도 아이콘이 반쯤 바뀐 채로 남지 않게 한다
-if (!iosSvg.includes('viewBox="64 64 896 896"') || iosSvg.includes('rx="200"')) {
-  throw new Error("app-icon.svg 의 viewBox 나 타일 rx 가 예상과 다르다. make-icons.mjs 를 함께 고친다");
+// 바꾸기 "전" 원본에 바꿀 글자가 있는지 본다. 바꾼 뒤만 보면, 원본 rx 가 180 처럼 바뀌었을 때 아무것도 안 바꾸고도
+// 통과해 둥근 타일 아이콘이 나온다. 아무 파일도 쓰기 전에 멈춰서 아이콘이 반쯤 바뀐 채로 남지 않게 한다
+const tileViewBox = 'viewBox="0 0 1024 1024"';
+const tileRadius = / rx="200"/g;
+if (!src.includes(tileViewBox) || (src.match(tileRadius) ?? []).length !== 2) {
+  throw new Error("app-icon.svg 의 viewBox 나 타일 rect 두 개의 rx 가 예상과 다르다. make-icons.mjs 를 함께 고친다");
 }
+const iosSvg = src.replace(tileViewBox, 'viewBox="64 64 896 896"').replace(tileRadius, "");
 
 // 2. 데스크톱(src-tauri/icons)과 gen/ 의 Android·iOS 아이콘. iOS 는 투명한 판으로 덮어써지므로 3에서 다시 바꾼다
 run("pnpm", ["tauri", "icon", "app-icon.svg"]);
