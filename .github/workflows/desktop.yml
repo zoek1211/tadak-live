@@ -1,7 +1,7 @@
 name: Desktop
 
 # 데스크톱 앱(desktop/). PR: 테스트·타입 검사·화면 빌드(vite). Windows·macOS 앱 빌드와 Rust 테스트(macOS)는
-#   앱 껍데기(src-tauri, 의존성, 이 워크플로)가 바뀐 PR에서만 돈다(릴리스 없음).
+#   앱 껍데기(src-tauri, 의존성, 이 워크플로)가 바뀐 PR에서만 돈다(릴리스 없음). iOS·Android 전용 파일만 바뀐 PR은 건너뛴다.
 # main 푸시(desktop/** 변경): 같은 빌드 후 GitHub Release desktop-v0.1.<실행 번호>(latest)에 고정 이름 파일을 올린다.
 # 앱 styles.css 가 웹 tokens.css·base.css 를 그대로 불러오므로(색을 한 곳에서만 바꾼다) 두 파일이 바뀌어도 돈다.
 # 앱 그림 데이터(src/art-data.ts)는 웹 fragments/camp.html·layout.html 에서 만들므로, PR 에서는 두 템플릿이 바뀌어도 돈다
@@ -54,9 +54,18 @@ jobs:
           if [ "$EVENT" != pull_request ]; then
             echo "native=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          changed="$(git diff --name-only HEAD^1 HEAD)"
+          # iOS·Android 전용 파일은 Windows(nsis)·macOS(dmg) 번들에 들어가지도, 읽히지도 않는다:
+          #   gen/apple·gen/android(Xcode·Gradle 프로젝트), Info.ios.plist, tauri.ios/android.conf.json(모바일 빌드에서만 병합).
+          #   그래서 먼저 빼고 판정한다. capabilities/mobile.json 은 빼지 않는다: tauri-build 가 데스크톱 빌드에서도
+          #   capabilities/ 전체를 읽어 검사하므로 깨지면 데스크톱 빌드도 깨진다.
+          # 대가: iOS 전용 변경이 데스크톱 패키징을 깨뜨리는 드문 경우는 main 푸시 빌드에서야 드러난다.
+          # grep -v 는 남는 줄이 없으면 1로 끝나므로(Actions bash 는 -e) || true 로 막는다
+          # --no-renames: 기본은 옮긴 파일의 도착 경로만 나온다. 데스크톱이 읽던 파일을 gen/apple 로 옮기면
+          #   제외 규칙에 걸려 빌드를 건너뛰므로, 삭제+추가로 펼쳐 출발 경로도 판정에 넣는다
+          changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"
           echo "$changed"
-          if grep -qE '^(desktop/src-tauri/|desktop/package\.json$|desktop/pnpm-lock\.yaml$|\.github/workflows/desktop\.yml$)' <<< "$changed"; then
+          desktop_changed="$(grep -vE '^desktop/src-tauri/(gen/(apple|android)/|Info\.ios\.plist$|tauri\.(ios|android)\.conf\.json$)' <<< "$changed" || true)"
+          if grep -qE '^(desktop/src-tauri/|desktop/package\.json$|desktop/pnpm-lock\.yaml$|\.github/workflows/desktop\.yml$)' <<< "$desktop_changed"; then
             echo "native=true" >> "$GITHUB_OUTPUT"
           else
             echo "native=false" >> "$GITHUB_OUTPUT"
