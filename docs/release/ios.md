@@ -63,6 +63,12 @@
 
 App Store Connect는 같은 버전 안에서 빌드 번호가 겹치는 업로드를 거절합니다. **빌드하기 전에** `desktop/src-tauri/tauri.ios.conf.json`의 `bundle.iOS.bundleVersion`을 지난 업로드보다 1 올립니다(첫 업로드는 `1`). 버전(`version`, 지금 `1.0.0`)을 올렸을 때는 빌드 번호를 `1`부터 다시 써도 됩니다.
 
+같은 값을 커밋된 생성 파일 `desktop/src-tauri/gen/apple/tadak-live-desktop_iOS/Info.plist`의 `CFBundleShortVersionString`·`CFBundleVersion`에도 맞춥니다. 빌드가 어차피 덮어쓰지만, 어긋난 채 두면 Xcode에서 바로 Archive할 때 옛 번호가 들어갑니다. `desktop/test/ios-release-settings.test.ts`가 둘이 같은지 봅니다.
+
+순서는 번호 올리는 PR을 먼저 머지하고 → `main`에서 빌드·업로드하고 → 올린 커밋에 `ios-v<버전>-build<번호>` 태그(예: `ios-v1.0.0-build3`)를 붙여 푸시하는 것입니다. 태그가 있으면 스토어의 빌드가 어느 코드인지 바로 찾을 수 있습니다.
+
+태그는 실제로 빌드한 커밋에 붙입니다. 빌드 2는 이 순서를 정하기 전에 PR 브랜치에서 빌드해서, `ios-v1.0.0-build2`는 `main`의 스쿼시 커밋이 아니라 빌드한 브랜치 커밋 `38462d2`에 붙어 있습니다(스쿼시 커밋은 내용이 같아도 SHA가 다릅니다). 빌드 3부터는 위 순서를 따릅니다.
+
 | 값 | 파일 | Info.plist 키 | 첫 업로드 |
 | --- | --- | --- | --- |
 | 버전 | `tauri.ios.conf.json`의 `version` | `CFBundleShortVersionString` | `1.0.0` |
