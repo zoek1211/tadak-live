@@ -13,7 +13,7 @@
     <p class="meta meta-row">
         <span th:text="${broadcast.videoSource.name() == 'UPLOADED'} ? '올린 영상' : '외부 영상'">올린 영상</span>
         <span>소유자 <span th:text="${broadcast.owner != null} ? ${broadcast.owner.nickname} : '소유자 없음'">닉네임</span></span>
-        <time th:text="${#temporals.format(broadcast.registeredAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time>
+        <time th:datetime="${#temporals.formatISO(broadcast.registeredAt)}" th:text="${#temporals.format(broadcast.registeredAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time>
     </p>
     <div class="actions" th:if="${ownedByMe}">
         <a class="button button-secondary" th:href="@{/broadcasts/{id}/edit(id=${broadcast.id})}">수정</a>

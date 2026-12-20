@@ -27,8 +27,8 @@
                 <!--/* 소유자, 피운 시각, 꺼진 시각, 인원을 점으로 잇지 않고 간격으로 나눈다(.meta-row) */-->
                 <p class="meta meta-row">
                     <span th:text="${live.owner != null} ? ${live.owner.nickname} : '소유자 없음'">닉네임</span>
-                    <span><time th:text="${#temporals.format(live.startedAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time>에 불을 피움</span>
-                    <span th:if="${live.endedAt != null}"><time th:text="${#temporals.format(live.endedAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time>에 꺼짐</span>
+                    <span><time th:datetime="${#temporals.formatISO(live.startedAt)}" th:text="${#temporals.format(live.startedAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time>에 불을 피움</span>
+                    <span th:if="${live.endedAt != null}"><time th:datetime="${#temporals.formatISO(live.endedAt)}" th:text="${#temporals.format(live.endedAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time>에 꺼짐</span>
                     <span th:if="${live.onAir}" th:text="'불가에 ' + ${@liveAudience.count(live.id)} + '명'">불가에 0명</span>
                 </p>
             </div>

@@ -22,7 +22,7 @@
             <p class="meta meta-row">
                 <strong th:text="${r.targetLabel()}">댓글</strong>
                 <span th:text="${r.reason()}">스팸·광고</span>
-                <time th:text="${#temporals.format(r.createdAt(), 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01 00:00</time>
+                <time th:datetime="${#temporals.formatISO(r.createdAt())}" th:text="${#temporals.format(r.createdAt(), 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01 00:00</time>
                 <span>신고한 회원 <span th:text="${r.reporterNickname()}">닉네임</span></span>
                 <strong th:if="${r.sameTargetCount() > 1}" th:text="'같은 대상 신고 ' + ${r.sameTargetCount()} + '건'">같은 대상 신고 2건</strong>
             </p>

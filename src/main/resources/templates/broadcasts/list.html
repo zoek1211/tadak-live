@@ -68,7 +68,7 @@
                             <strong class="card-title" th:text="${live.title}">제목</strong>
                             <span class="card-meta">
                                 <span th:text="${live.owner != null} ? ${live.owner.nickname} : '소유자 없음'">닉네임</span>
-                                <span><time th:text="${#temporals.format(live.startedAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time> 시작</span>
+                                <span><time th:datetime="${#temporals.formatISO(live.startedAt)}" th:text="${#temporals.format(live.startedAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time> 시작</span>
                             </span>
                         </a>
                     </li>
@@ -114,7 +114,7 @@
                             <strong class="card-title" th:text="${broadcast.title}">제목</strong>
                             <span class="card-meta">
                                 <span th:text="${broadcast.owner != null} ? ${broadcast.owner.nickname} : '소유자 없음'">닉네임</span>
-                                <time th:text="${#temporals.format(broadcast.registeredAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time>
+                                <time th:datetime="${#temporals.formatISO(broadcast.registeredAt)}" th:text="${#temporals.format(broadcast.registeredAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time>
                             </span>
                         </a>
                     </li>

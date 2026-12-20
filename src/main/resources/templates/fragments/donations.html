@@ -43,7 +43,7 @@
         <li th:each="d : ${donationList}" class="donation">
             <strong th:text="${d.donorNickname}">닉네임</strong>
             <span th:text="${#numbers.formatInteger(d.amount, 1, 'COMMA')} + '원'">1,000원</span>
-            <time class="meta" th:text="${#temporals.format(d.confirmedAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time>
+            <time class="meta" th:datetime="${#temporals.formatISO(d.confirmedAt)}" th:text="${#temporals.format(d.confirmedAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time>
             <p class="donation-message-text" th:if="${d.message != null}" th:text="${d.message}">메시지</p>
         </li>
     </ul>

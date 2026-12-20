@@ -16,7 +16,7 @@
         <dd th:text="${account.nickname}">닉네임</dd>
         <dt>가입일</dt>
         <!--/* 다른 화면처럼 서비스 기준 시간대(한국)로 보인다 */-->
-        <dd><time th:text="${#temporals.format(account.joinedAt, 'yyyy-MM-dd', 'Asia/Seoul')}">2026-01-01</time></dd>
+        <dd><time th:datetime="${#temporals.formatISO(account.joinedAt)}" th:text="${#temporals.format(account.joinedAt, 'yyyy-MM-dd', 'Asia/Seoul')}">2026-01-01</time></dd>
     </dl>
 
     <!--/* 내 라이브 기록(#144)은 live 모듈의 화면이라 링크만 둔다: member 는 live 를 import 하지 않는다(CODING_STANDARDS 모듈 경계) */-->
@@ -37,7 +37,7 @@
                 <!--/* 닉네임과 차단한 날을 점으로 잇지 않고 두 줄로 */-->
                 <span class="blocked-list__who">
                     <strong th:text="${b.nickname()}">닉네임</strong>
-                    <span class="meta"><time th:text="${#temporals.format(b.blockedAt(), 'yyyy-MM-dd', 'Asia/Seoul')}">2026-01-01</time>에 차단</span>
+                    <span class="meta"><time th:datetime="${#temporals.formatISO(b.blockedAt())}" th:text="${#temporals.format(b.blockedAt(), 'yyyy-MM-dd', 'Asia/Seoul')}">2026-01-01</time>에 차단</span>
                 </span>
                 <form method="post" th:action="@{/blocks/{id}/delete(id=${b.blockId()})}">
                     <button type="submit" class="button button-small">해제</button>

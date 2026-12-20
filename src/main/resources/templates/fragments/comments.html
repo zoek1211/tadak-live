@@ -12,7 +12,7 @@
     <ul class="comment-list">
         <li th:each="c : ${commentList}" class="comment" th:classappend="${c.mine} ? 'comment-mine'" th:attr="data-comment-id=${c.id}">
             <strong class="comment-author" th:text="${c.authorNickname}">닉네임</strong>
-            <time class="meta" th:text="${#temporals.format(c.createdAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')} + (${c.updatedAt != null} ? ' (수정됨 · ' + ${#temporals.format(c.updatedAt, 'HH:mm', 'Asia/Seoul')} + ')' : '')">2026-01-01</time>
+            <time class="meta" th:datetime="${#temporals.formatISO(c.createdAt)}" th:text="${#temporals.format(c.createdAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')} + (${c.updatedAt != null} ? ' (수정됨 · ' + ${#temporals.format(c.updatedAt, 'HH:mm', 'Asia/Seoul')} + ')' : '')">2026-01-01</time>
             <p class="comment-body" th:text="${c.body}">본문</p>
             <div class="comment-actions" th:if="${c.mine}">
                 <details class="comment-edit">

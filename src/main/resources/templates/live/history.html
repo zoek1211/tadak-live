@@ -20,9 +20,9 @@
             <a th:href="@{/live/{id}(id=${live.id()})}" th:text="${live.title()}">제목</a>
             <!--/* 다른 화면과 같은 형식(yyyy-MM-dd HH:mm, 한국 시간). 자정을 넘긴 방송도 있어 종료에도 날짜를 쓴다 */-->
             <span class="meta">
-                <time th:text="${#temporals.format(live.startedAt(), 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01 20:00</time>
+                <time th:datetime="${#temporals.formatISO(live.startedAt())}" th:text="${#temporals.format(live.startedAt(), 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01 20:00</time>
                 ~
-                <time th:text="${#temporals.format(live.endedAt(), 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01 21:00</time>
+                <time th:datetime="${#temporals.formatISO(live.endedAt())}" th:text="${#temporals.format(live.endedAt(), 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01 21:00</time>
             </span>
         </li>
     </ul>
