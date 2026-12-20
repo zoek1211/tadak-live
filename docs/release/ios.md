@@ -8,17 +8,17 @@
 
 목표일은 계획 당시(2026-12-11) 값이고, 지우지 않고 계획 대비 기록으로 둡니다. 12월 안의 최소 성공 기준은 **12/31까지 TestFlight 공개 링크**입니다(스펙 Success Criteria 3).
 
-**일정 (12/18 기준):** 1단계가 5일 늦게 끝나 2~5단계의 목표일이 이미 지났거나 오늘입니다. 새 목표일은 #87을 시작할 때 다시 잡아 표에 `새 목표일` 열을 더해 적습니다. 베타 심사 소요 시간을 모르므로(보통 하루 안팎으로 알려짐) 12/31까지의 여유를 그 기준으로 판단합니다.
+**일정 (12/20 기준):** 1단계가 5일, 2단계가 6일 늦게 끝나 3~6단계의 목표일을 `새 목표일`로 다시 잡았습니다. 베타 심사가 하루 안팎 걸린다고 보고, 반려가 한 번 나도 12/31 전에 다시 낼 수 있게 외부 베타 제출(5단계)을 12/23에 둡니다.
 
-| 단계 | 이슈 | 목표일 | 상태 |
-| --- | --- | --- | --- |
-| 1. App ID·App Store Connect 앱 등록 | [#86](https://github.com/zoek1211/tadak-live/issues/86) | 12/13 | 완료(12/18, 5일 늦음: [번들 ID 문제](#겪은-문제-번들-id가-무료-개인-팀에-잡혀-있음)) |
-| 2. 내부 TestFlight 첫 업로드 | [#87](https://github.com/zoek1211/tadak-live/issues/87) | 12/14 | 목표일 지남 |
-| 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 | [#88](https://github.com/zoek1211/tadak-live/issues/88) | 12/17 | 목표일 지남 |
-| 4. 다운로드 페이지 iPhone 링크 | [#89](https://github.com/zoek1211/tadak-live/issues/89) | 12/18 | 오늘이 목표일 |
-| 5. 외부 베타 심사 제출 | [#90](https://github.com/zoek1211/tadak-live/issues/90) | 12/18 | 오늘이 목표일 |
-| 6. 공개 링크·App Store 정식 심사 제출 | [#91](https://github.com/zoek1211/tadak-live/issues/91) | 12/20 | |
-| 7. 반려 대응과 마무리 | [#92](https://github.com/zoek1211/tadak-live/issues/92) | 12/28 | |
+| 단계 | 이슈 | 목표일 | 새 목표일 | 상태 |
+| --- | --- | --- | --- | --- |
+| 1. App ID·App Store Connect 앱 등록 | [#86](https://github.com/zoek1211/tadak-live/issues/86) | 12/13 | | 완료(12/18, 5일 늦음: [번들 ID 문제](#겪은-문제-번들-id가-무료-개인-팀에-잡혀-있음)) |
+| 2. 내부 TestFlight 첫 업로드 | [#87](https://github.com/zoek1211/tadak-live/issues/87) | 12/14 | | 완료(12/20, 6일 늦음: [로그인·아이콘 문제](#겪은-문제)) |
+| 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 | [#88](https://github.com/zoek1211/tadak-live/issues/88) | 12/17 | 12/22 | |
+| 4. 다운로드 페이지 iPhone 링크 | [#89](https://github.com/zoek1211/tadak-live/issues/89) | 12/18 | 12/22 | |
+| 5. 외부 베타 심사 제출 | [#90](https://github.com/zoek1211/tadak-live/issues/90) | 12/18 | 12/23 | |
+| 6. 공개 링크·App Store 정식 심사 제출 | [#91](https://github.com/zoek1211/tadak-live/issues/91) | 12/20 | 12/26 | |
+| 7. 반려 대응과 마무리 | [#92](https://github.com/zoek1211/tadak-live/issues/92) | 12/28 | 12/31 | |
 
 ## 1. 앱 등록 (#86, 2026-12-18)
 
@@ -27,7 +27,7 @@
 | 항목 | 값 | 바꿀 수 있나 |
 | --- | --- | --- |
 | 앱 이름 | 타닥 라이브 | 새 버전을 심사에 낼 때만 |
-| 번들 ID | `im.zoek.tadaklive` | **첫 빌드를 올리기 전까지만** 앱 정보 화면에서 다른 등록된 번들 ID로 바꿀 수 있고, 빌드가 한 번 올라가면 고정됩니다(#87 첫 업로드 뒤 이 칸을 "아니요"로 바꿉니다) |
+| 번들 ID | `im.zoek.tadaklive` | 아니요(첫 빌드를 올리기 전까지만 바꿀 수 있었고, 12/20 첫 업로드로 고정됨) |
 | SKU | `tadak-live-ios` | 아니요 |
 | 기본 언어 | 한국어 | |
 | 플랫폼 | iOS | |
@@ -53,7 +53,11 @@
 - **대응:** 새 번들 ID `im.zoek.tadaklive`를 유료 팀에 등록하고 저장소를 맞췄습니다([#138](https://github.com/zoek1211/tadak-live/pull/138)). `desktop/test/mobile-identifier.test.ts`가 번들 ID가 네 파일에서 같은지, Xcode 프로젝트에 팀 ID가 커밋되지 않았는지 봅니다.
 - **교훈:** 스토어에 올릴 번들 ID로는 처음부터 유료 팀으로만 서명합니다. 다른 번들 ID로 시험하다가 개인 팀에 잡히면 그 ID도 같은 일을 겪습니다.
 
-## 2. 내부 TestFlight 첫 업로드 (#87)
+## 2. 내부 TestFlight 첫 업로드 (#87, 2026-12-20)
+
+### 결과
+
+빌드 `1.0.0 (1)`을 올려 내부 테스트 그룹으로 iPhone에 설치·실행했습니다. 업로드 뒤 Apple 경고 메일(개인정보 매니페스트 ITMS-91053 등)은 오지 않았습니다.
 
 ### 업로드할 때마다: 빌드 번호 올리기
 
@@ -67,7 +71,87 @@ App Store Connect는 같은 버전 안에서 빌드 번호가 겹치는 업로�
 
 세 값은 [#151](https://github.com/zoek1211/tadak-live/pull/151)에서 넣었고 `desktop/test/ios-release-settings.test.ts`가 빠지지 않았는지 봅니다. 빌드하면 Tauri가 `gen/apple/…/Info.plist`에 합쳐 씁니다.
 
-<!-- #87에서 채운다: 빌드 전 확인(APPLE_DEVELOPMENT_TEAM 이 유료 팀 ID 인지, Xcode Signing & Capabilities 의 Team 이 유료 팀인지 — 1절 교훈), 빌드·업로드 명령, Apple 경고 메일과 대응, 첫 빌드 뒤 팀 ID가 적힌 파일 -->
+### 준비: App Store Connect API 키 (한 번만)
+
+빌드의 내보내기 단계와 업로드는 Apple 계정 인증이 필요합니다. Xcode 계정 로그인 대신 **API 키**를 씁니다(로그인이 막혔던 이유는 아래 [겪은 문제](#겪은-문제)).
+
+1. [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → 사용자 및 액세스 → **통합** 탭 → App Store Connect API → **팀 키** → 키 생성. 이름은 아무거나, 액세스는 **관리**. 내보내기가 배포 인증서와 App Store 프로필을 자동으로 만들 때 이 권한으로 성공했습니다. 더 좁은 권한(App Manager에 "인증서, 식별자 및 프로필 접근")으로도 될 수 있지만 시험하지 않았습니다. 이 키는 새면 계정 전체를 쓸 수 있으므로 권한을 줄이려면 줄인 뒤 빌드·업로드가 되는지 먼저 확인합니다.
+2. `.p8` 파일을 받습니다. **한 번만 받을 수 있습니다.** 잃어버리면 그 키를 폐기하고 새로 만듭니다.
+3. 키 파일을 정해진 폴더에 둡니다. `altool`은 이 폴더에서 키를 찾습니다.
+
+   ```sh
+   # altool 이 키를 찾는 기본 위치. 저장소 안에는 절대 두지 않는다
+   mkdir -p ~/.appstoreconnect/private_keys
+   mv ~/Downloads/AuthKey_<키 ID>.p8 ~/.appstoreconnect/private_keys/
+   # 키는 비밀번호와 같다: 나만 읽을 수 있게
+   chmod 600 ~/.appstoreconnect/private_keys/AuthKey_<키 ID>.p8
+   ```
+
+4. 같은 화면의 **Issuer ID**와 키의 **키 ID**를 메모해 둡니다. 둘 다 이슈·PR·이 문서에 적지 않습니다.
+
+### 빌드
+
+빌드 번호를 올린 뒤(위 표) 실행합니다. **이 절의 명령은 모두 `desktop/` 폴더에서 실행합니다.** git 경로도 현재 폴더 기준이라 다른 폴더에서는 경로가 맞지 않습니다.
+
+```sh
+cd desktop
+# 팀 ID 는 저장소에 두지 않고 환경변수로만 넣는다(스펙 가정 2). 반드시 유료 팀 ID(1절 교훈)
+export APPLE_DEVELOPMENT_TEAM=<유료 팀 ID>
+# Tauri 가 내보내기(xcodebuild -exportArchive)에 넘기는 API 키 인증 값
+export APPLE_API_ISSUER=<Issuer ID>
+export APPLE_API_KEY=<키 ID>
+export APPLE_API_KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_<키 ID>.p8
+# App Store 용 서명으로 내보낸다(프로필은 자동으로 만들어짐)
+pnpm tauri ios build --export-method app-store-connect
+```
+
+결과물은 `src-tauri/gen/apple/build/arm64/Tadak Live.ipa`입니다.
+
+**빌드 뒤 `git status`:** Tauri가 `src-tauri/gen/apple/tadak-live-desktop.xcodeproj/project.pbxproj`에 `DEVELOPMENT_TEAM = "<팀 ID>";` 두 줄을 적습니다. 팀 ID가 적히는 곳은 이 파일뿐이고 `project.yml`에는 적히지 않습니다(첫 빌드에서 확인). 이 두 줄은 커밋하지 않고 되돌립니다. 그 밖의 파일이 바뀌었다면 README 모바일 절의 "스킴은 `project.yml`에서만 바꾼다" 규칙이 깨진 것입니다.
+
+```sh
+# 팀 ID 가 적힌 줄만 바뀌었는지 확인한 뒤 되돌린다
+git restore src-tauri/gen/apple/tadak-live-desktop.xcodeproj/project.pbxproj
+```
+
+### 업로드
+
+```sh
+# 키 파일은 ~/.appstoreconnect/private_keys/ 에서 키 ID 로 찾는다
+xcrun altool --upload-app --type ios \
+  --file "src-tauri/gen/apple/build/arm64/Tadak Live.ipa" \
+  --apiKey <키 ID> --apiIssuer <Issuer ID>
+```
+
+- `UPLOAD SUCCEEDED`가 나오면 성공입니다. 그 위에 빨간 `CDUploaderStateInfoResumeFilePath` ERROR가 찍혀도 이어 올리기용 임시 파일 이야기라 무시해도 됩니다.
+- Transporter 앱으로 ipa를 끌어다 올려도 됩니다.
+
+### TestFlight 내부 테스트
+
+1. App Store Connect → 앱 → **TestFlight** 탭. 빌드가 "처리 중"에서 끝날 때까지 기다립니다(처리가 끝나면 메일이 옵니다).
+2. 수출 규정 질문은 나오지 않습니다. `Info.ios.plist`의 `ITSAppUsesNonExemptEncryption=false` 덕분입니다. 이 값이 없으면 업로드마다 물어보고 답할 때까지 테스트를 못 합니다.
+3. 내부 테스트 → **+** 로 그룹을 만들고 내 계정을 테스터로, 빌드를 그룹에 넣습니다.
+4. iPhone에서 TestFlight 앱을 받고 초대를 수락해 설치·실행합니다.
+5. Apple 경고 메일(예: ITMS-91053 개인정보 매니페스트의 API 사용 이유 누락)이 왔는지 봅니다. 오면 `gen/apple`에 `PrivacyInfo.xcprivacy`를 더해 대응합니다.
+
+### 겪은 문제
+
+**내보내기 실패 "No Accounts":** 보관(archive)은 성공했는데 내보내기에서 `No Accounts` / `No profiles for 'im.zoek.tadaklive' were found`로 실패했습니다.
+
+- **원인:** App Store용 서명 프로필은 내보낼 때 Apple 계정으로 만들어 받습니다. Xcode → Settings → Accounts에 로그인된 계정이 없었습니다.
+- **로그인도 막힘:** Xcode 계정 추가가 Continue에서 넘어가지 않았습니다. Xcode를 끄고 `killall akd`(Apple 계정 인증 프로세스)를 실행한 뒤 다시 시도해도 이번에는 풀리지 않았습니다.
+- **대응:** App Store Connect API 키로 인증했습니다(위 [준비](#준비-app-store-connect-api-키-한-번만)). Tauri CLI가 `APPLE_API_*` 환경변수를 내보내기 단계에 넘겨 주므로 Xcode 로그인이 필요 없습니다.
+
+**업로드 거절 90717 "알파 채널이 있는 아이콘":** App Store는 앱 아이콘에 투명도(알파 채널)가 있으면 거절합니다. 아이콘을 알파 없는 꽉 찬 판으로 바꿨고([#153](https://github.com/zoek1211/tadak-live/pull/153)), `desktop/test/ios-app-icon.test.ts`가 다시 생기지 않게 봅니다. 거절된 업로드는 빌드 번호를 쓰지 않으므로 같은 번호로 다시 올렸습니다.
+
+진짜 보증은 테스트입니다. `ios-app-icon.test.ts`는 거절 원인인 1024×1024 App Store 아이콘을 포함해 `AppIcon.appiconset`의 PNG 전부를 봅니다. 1024 아이콘은 ipa 안에서 낱개 파일이 아니라 `Assets.car`에 묶여 들어가므로 ipa에서 직접 볼 수 없습니다. 아래 명령은 같은 원본에서 만든 작은 아이콘으로 하는 **빠른 확인**입니다.
+
+```sh
+# desktop/ 에서. 매번 빈 임시 폴더에 풀어야 예전 ipa 의 파일을 잘못 검사하지 않는다
+d=$(mktemp -d)
+unzip -q "src-tauri/gen/apple/build/arm64/Tadak Live.ipa" -d "$d"
+sips -g hasAlpha "$d"/Payload/*.app/AppIcon60x60@2x.png   # hasAlpha: no 여야 한다
+```
 
 ## 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 (#88)
 
