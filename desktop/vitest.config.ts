@@ -1,8 +1,18 @@
 import { defineConfig } from "vitest/config";
 
+/** 앱 단위 테스트 설정. vite.config.ts 대신 이 파일을 쓴다(둘 다 있으면 Vitest 는 이쪽만 읽는다). */
 export default defineConfig({
+  server: {
+    fs: {
+      // Vite 는 기본으로 desktop/ 밖 파일을 읽지 못하게 막는다. test/native-colors.test.ts 가 웹 tokens.css 를
+      // 글자로 읽어 네이티브 색 사본과 비교하므로 그 폴더 하나만 더 연다(저장소 루트 전체는 열지 않는다)
+      allow: [".", "../src/main/resources/static/css"],
+    },
+  },
   test: {
     environment: "jsdom",
     include: ["test/**/*.test.ts"],
+    // Vitest 는 속도 때문에 CSS 파일을 빈 문자열로 바꿔 불러온다(?raw 여도). tokens.css 만 실제 내용을 읽게 한다
+    css: { include: [/tokens\.css/] },
   },
 });
