@@ -55,7 +55,19 @@
 
 ## 2. 내부 TestFlight 첫 업로드 (#87)
 
-<!-- #87에서 채운다: 빌드 전 확인(APPLE_DEVELOPMENT_TEAM 이 유료 팀 ID 인지, Xcode Signing & Capabilities 의 Team 이 유료 팀인지 — 1절 교훈), 버전·빌드 번호, Info.plist 수출 규정 값, 빌드·업로드 명령, Apple 경고 메일과 대응, 첫 빌드 뒤 팀 ID가 적힌 파일 -->
+### 업로드할 때마다: 빌드 번호 올리기
+
+App Store Connect는 같은 버전 안에서 빌드 번호가 겹치는 업로드를 거절합니다. **빌드하기 전에** `desktop/src-tauri/tauri.ios.conf.json`의 `bundle.iOS.bundleVersion`을 지난 업로드보다 1 올립니다(첫 업로드는 `1`). 버전(`version`, 지금 `1.0.0`)을 올렸을 때는 빌드 번호를 `1`부터 다시 써도 됩니다.
+
+| 값 | 파일 | Info.plist 키 | 첫 업로드 |
+| --- | --- | --- | --- |
+| 버전 | `tauri.ios.conf.json`의 `version` | `CFBundleShortVersionString` | `1.0.0` |
+| 빌드 번호 | `tauri.ios.conf.json`의 `bundle.iOS.bundleVersion` | `CFBundleVersion` | `1` |
+| 수출 규정 | `Info.ios.plist` | `ITSAppUsesNonExemptEncryption` | `false`(표준 HTTPS만 씀) |
+
+세 값은 [#151](https://github.com/zoek1211/tadak-live/pull/151)에서 넣었고 `desktop/test/ios-release-settings.test.ts`가 빠지지 않았는지 봅니다. 빌드하면 Tauri가 `gen/apple/…/Info.plist`에 합쳐 씁니다.
+
+<!-- #87에서 채운다: 빌드 전 확인(APPLE_DEVELOPMENT_TEAM 이 유료 팀 ID 인지, Xcode Signing & Capabilities 의 Team 이 유료 팀인지 — 1절 교훈), 빌드·업로드 명령, Apple 경고 메일과 대응, 첫 빌드 뒤 팀 ID가 적힌 파일 -->
 
 ## 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 (#88)
 

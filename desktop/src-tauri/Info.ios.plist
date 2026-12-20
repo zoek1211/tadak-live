@@ -7,10 +7,18 @@
   UIUserInterfaceStyle=Dark: 앱 화면은 기기 모드와 상관없이 항상 어둡다(웹 화면 color-scheme: dark,
   상태 표시줄 뒤 띠도 앱 배경 #110905, lib.rs). 이 값이 없으면 라이트 모드에서 상태 표시줄 글자(시계·배터리)가
   검은색이 되어 어두운 띠에 묻힌다(#109). 경고창 같은 네이티브 UI 도 함께 어둡게 맞춰진다.
+
+  ITSAppUsesNonExemptEncryption=false: 앱은 운영체제가 주는 표준 HTTPS 말고 다른 암호화를 쓰지 않는다
+  (SPEC-ios-release.md 가정 7). 이 값은 수출 규정에 대한 신고라, 틀려도 테스트나 빌드가 알려 주지 않는다.
+  Rust 쪽에 자체 TLS·암호화 크레이트(rustls, openssl 등)를 더하거나 웹 화면이 아닌 곳에서 데이터를 암호화하게 되면
+  이 값을 다시 검토한다. 값이 없으면 업로드마다 App Store Connect 가 수출 규정을 묻고, 답할 때까지
+  TestFlight 테스터에게 배포되지 않는다.
 -->
 <plist version="1.0">
 <dict>
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>

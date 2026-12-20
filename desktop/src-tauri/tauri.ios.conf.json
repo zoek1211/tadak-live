@@ -1,6 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "identifier": "im.zoek.tadaklive",
+  "version": "1.0.0",
+  "bundle": {
+    "iOS": {
+      "bundleVersion": "1"
+    }
+  },
   "app": {
     "windows": []
   }
