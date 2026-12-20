@@ -29,18 +29,24 @@ function fromDom(el: Element, outer = true): Shape {
   return { tag: el.tagName.toLowerCase(), attrs, children: Array.from(el.children).map((c) => fromDom(c, false)) };
 }
 
-describe("앱 머리글 로고", () => {
-  const doc = new DOMParser().parseFromString(indexHtml, "text/html");
-  const svg = doc.querySelector("#brand svg");
+/**
+ * index.html 의 로고 svg. 없으면 두 테스트 모두 같은 이유로 실패하게 여기서 한 번만 확인한다
+ * (svg! 로 넘기면 "Cannot read properties of null" 이 나서 진짜 이유가 묻힌다)
+ */
+function brandSvg(): Element {
+  const svg = new DOMParser().parseFromString(indexHtml, "text/html").querySelector("#brand svg");
+  if (!svg) throw new Error("index.html 에서 #brand svg 를 찾지 못했어요");
+  return svg;
+}
 
+describe("앱 머리글 로고", () => {
   it("웹 머리글과 같은 큰 판 기본 표정(faceBase)이다", () => {
-    expect(svg, "index.html 에서 #brand svg 를 찾지 못했어요").not.toBeNull();
     // toEqual 은 객체 키 순서를 따지지 않으므로 속성 순서가 달라도 같은 그림이면 통과한다
-    expect(fromDom(svg!)).toEqual(fromArt(faceBase));
+    expect(fromDom(brandSvg())).toEqual(fromArt(faceBase));
   });
 
   it("타닥이 클래스와 로고 크기 클래스를 함께 단다", () => {
     // brand-mascot(색), brand-mascot--face(큰 판), brand-mark(36px·hover 회전)
-    expect(svg!.getAttribute("class")?.split(" ")).toEqual(["brand-mascot", "brand-mascot--face", "brand-mark"]);
+    expect(brandSvg().getAttribute("class")?.split(" ")).toEqual(["brand-mascot", "brand-mascot--face", "brand-mark"]);
   });
 });

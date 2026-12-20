@@ -30,11 +30,18 @@ function parse(src) {
   return top.children;
 }
 function find(nodes, pred) { for (const n of nodes) { if (pred(n)) return n; const r = find(n.children, pred); if (r) return r; } }
-/** th:* 속성을 없애고, th:block 은 고른 경우(mood)만 펼친다 */
+/**
+ * th:* 속성을 없애고, th:block 은 펼친다. th:switch 블록에서는 Thymeleaf 처럼 한 경우만 고른다:
+ * th:case="'<mood>'" 가 있으면 그것, 없으면 th:case="*"(기본 표정).
+ * 표정 목록을 여기 따로 적지 않고 템플릿의 th:case 값에서 읽으므로, layout.html 에 표정이 늘어도 고칠 곳이 없다
+ */
 function clean(n, mood) {
   if (n.tag === "th:block") {
-    const c = n.attrs["th:case"];
-    if (c !== undefined && c !== `'${mood}'` && !(c === "*" && !["happy","wow","sleepy","sorry"].includes(mood))) return [];
+    if ("th:switch" in n.attrs) {
+      const chosen =
+        n.children.find((c) => c.attrs["th:case"] === `'${mood}'`) ?? n.children.find((c) => c.attrs["th:case"] === "*");
+      return chosen ? chosen.children.flatMap((k) => clean(k, mood)) : [];
+    }
     return n.children.flatMap((k) => clean(k, mood));
   }
   const attrs = {};
