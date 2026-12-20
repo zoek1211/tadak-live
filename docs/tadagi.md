@@ -20,15 +20,18 @@ PNG·ICO 같은 그림 파일은 SVG를 고쳐도 저절로 바뀌지 않습니�
 
 ```bash
 cd desktop
-# src-tauri/icons/* (데스크톱 아이콘)와 gen/ 안의 iOS·Android 아이콘을 다시 만든다
-pnpm tauri icon app-icon.svg
+# src-tauri/icons/* (데스크톱 아이콘)와 gen/ 안의 iOS·Android 아이콘을 다시 만든다.
+# iOS 아이콘은 꽉 찬 판(둥근 모서리·투명 여백 없음)으로 바꾸고 알파 채널을 없앤다(scripts/make-icons.mjs).
+# `pnpm tauri icon` 만 돌리면 iOS 아이콘이 투명한 판으로 돌아가 App Store 가 거절한다(오류 90717).
+# 그러면 test/ios-app-icon.test.ts 가 CI 에서 실패한다
+pnpm icons
 
 # 웹 파비콘 그림은 위 결과를 그대로 복사한 것이다(#49에서 같은 파일임을 확인)
 cp src-tauri/icons/icon.ico ../src/main/resources/static/favicon.ico
 cp src-tauri/icons/128x128@2x.png ../src/main/resources/static/apple-touch-icon.png
 ```
 
-`pnpm tauri icon`이 저장소에 없던 폴더를 새로 만들면(예: `src-tauri/icons/android`) 커밋하지 않고 지웁니다. #49에서도 그렇게 했습니다.
+`pnpm icons`가 저장소에 없던 폴더를 새로 만들면(예: `src-tauri/icons/android`) 커밋하지 않고 지웁니다. #49에서도 그렇게 했습니다.
 
 ## 3. 눈으로 확인한다
 
