@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- 타닥 라이브 앱 아이콘: 밤하늘 타일 위, 아래에서 번지는 불빛 속의 타닥이(웹 layout.html 의 mascotFace 기본 표정과 같은 모양).
+       바꿀 때는 docs/tadagi.md 를 따른다. 아이콘 변환기(resvg)는 CSS 변수와 OKLCH 를 못 읽어 tokens.css 색을 16진수로 옮겨 적었다 -->
+    <!-- iOS 용: app-icon.svg 를 그대로 키워 1024 칸을 꽉 채운 판. App Store 는 큰 아이콘에 투명(알파)을 허용하지 않고
+       모서리는 iOS 가 직접 둥글게 깎으므로, 둥근 모서리·바깥 여백을 없앴다. 그림을 바꿀 때는 app-icon.svg 와 함께 고친다 -->
+  <defs>
+    <!-- 밤하늘: 위는 night-top, 아래는 paper -->
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#06060f"/><stop offset="1" stop-color="#110905"/></linearGradient>
+    <!-- 모닥불 불빛(glow) -->
+    <radialGradient id="glow" cx="512" cy="800" r="420" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b45000" stop-opacity=".55"/><stop offset="1" stop-color="#b45000" stop-opacity="0"/></radialGradient>
+  </defs>
+  <!-- 896 칸(64~960)을 1024 칸으로 늘린다 -->
+  <g transform="scale(1.142857) translate(-64 -64)">
+  <rect x="64" y="64" width="896" height="896" fill="url(#sky)"/>
+  <rect x="64" y="64" width="896" height="896" fill="url(#glow)"/>
+  <!-- 별 몇 개(star) -->
+  <g fill="#f8eace"><circle cx="230" cy="220" r="7"/><circle cx="330" cy="150" r="4"/><circle cx="790" cy="200" r="6"/><circle cx="860" cy="330" r="4"/><circle cx="170" cy="380" r="4"/><circle cx="700" cy="130" r="3.5"/></g>
+  <g transform="translate(512 548) scale(30) translate(-12 -12)">
+    <path d="M12 2c1 3.2-1.6 4.8-1.6 7.6 0 1.4 1 2.4 2.2 2.4 1.4 0 2.2-1.1 2-2.9 2.3 1.7 3.4 4.1 3.4 6.4A6 6 0 0 1 12 21.5a6 6 0 0 1-6-6c0-4.6 4.6-7.2 6-13.5Z" fill="#eb7c33"/>
+    <path transform="translate(12 13) scale(.9) translate(-12 -13)" d="M12 2c1 3.2-1.6 4.8-1.6 7.6 0 1.4 1 2.4 2.2 2.4 1.4 0 2.2-1.1 2-2.9 2.3 1.7 3.4 4.1 3.4 6.4A6 6 0 0 1 12 21.5a6 6 0 0 1-6-6c0-4.6 4.6-7.2 6-13.5Z" fill="#ffa746"/>
+    <path d="M12 12.6c1.7 1.2 3.7 2.4 3.7 4.6a3.7 3.5 0 0 1-7.4 0c0-2 1.9-3.3 3.7-4.6Z" fill="#ffde89" fill-opacity=".9"/>
+    <path d="M8.4 12.6c-.8 1-1.1 2-1 3" fill="none" stroke="#fdf9f6" stroke-width=".55" stroke-linecap="round" stroke-opacity=".55"/>
+    <ellipse cx="8.1" cy="18.3" rx="1.15" ry=".65" fill="#f28885"/><ellipse cx="15.9" cy="18.3" rx="1.15" ry=".65" fill="#f28885"/>
+    <ellipse cx="10" cy="16" rx="1.05" ry="1.4" fill="#1a0f08"/><ellipse cx="14" cy="16" rx="1.05" ry="1.4" fill="#1a0f08"/>
+    <circle cx="10.35" cy="15.5" r=".38" fill="#fdf9f6"/><circle cx="14.35" cy="15.5" r=".38" fill="#fdf9f6"/>
+    <path d="M11.2 18.1q.8.7 1.6 0" fill="none" stroke="#1a0f08" stroke-width=".6" stroke-linecap="round"/>
+  </g>
+
+  </g>
+</svg>
