@@ -55,15 +55,14 @@ const out = {
   stars: clean(frag(campNodes, "stars"))[0],
   treeline: clean(frag(campNodes, "treeline"))[0],
   logs: clean(frag(campNodes, "logs"))[0],
-  mascot: clean(frag(layoutNodes, "mascot("))[0],
   faceBase: clean(frag(layoutNodes, "mascotFace("), "base")[0],
   faceSleepy: clean(frag(layoutNodes, "mascotFace("), "sleepy")[0],
 };
 // 바깥 svg 의 class 는 쓰는 쪽이 정하므로 템플릿 값(stars, treeline, logs 는 그대로)만 남긴다
-for (const k of ["mascot", "faceBase", "faceSleepy"]) delete out[k][1].class;
+for (const k of ["faceBase", "faceSleepy"]) delete out[k][1].class;
 let ts = `/**
  * 웹 화면과 같은 장식 그림 데이터(별, 소나무 숲, 장작, 마스코트 타닥이).
- * 자동 생성 파일: 웹 템플릿 src/main/resources/templates/fragments/camp.html 과 layout.html(mascot, mascotFace)에서 옮겼다.
+ * 자동 생성 파일: 웹 템플릿 src/main/resources/templates/fragments/camp.html 과 layout.html(mascotFace)에서 옮겼다.
  * 손으로 고치지 말고 웹 그림을 바꾼 뒤 다시 만든다(docs/tadagi.md 참고).
  * 앱은 innerHTML 을 쓰지 않으므로 [태그, 속성, 자식] 배열로 두고 art.ts 가 createElementNS 로 그린다.
  */

@@ -19,7 +19,7 @@ The locked system. Every Hallmark run reads this first and pages share it. Chang
   --color-accent: oklch(80% 0.15 65);  --color-accent-ink: oklch(18.1% 0.023 53.7);  --color-focus: oklch(76% 0.19 46);
   --color-ember: oklch(85.8% 0.126 76.7);  --color-ember-tint: oklch(29.8% 0.042 73.8);
   --font-display: "Gowun Batang", …;  --display-weight: 700;  --font-body: "Pretendard Variable", …;  --font-mono: ui-monospace, …;
-  /* campsite: --color-star, --color-pine-back/-front, --color-glow, --color-log/-log-2/-log-line/-ring; mascot: --color-flame-edge, --color-flame-core, --color-cheek */
+  /* campsite: --color-star, --color-pine-back/-front, --color-glow, --color-log/-log-2/-log-line/-ring; mascot: --color-flame-edge, --color-flame-core, --color-cheek, --color-flame-badge/-badge-edge (body on the live badge) */
   --radius-frame: 28px;  --radius-card: 20px;  --radius-inner: 12px;  --radius-pill: 999px;  --shadow-card: 0 12px 28px -12px var(--color-shadow);
 }
 ```
@@ -39,7 +39,7 @@ The spacing scale, the type scale, the easings and the durations are the scaffol
 ## Surfaces
 - Night page, charcoal cards (`--color-paper-2`). The header is a bare bar (no pill or box) on the sky.
 - Home is the campsite: `fragments/camp :: stars | treeline | logs`. The tree drawing is 2880 wide (viewBox -720..2160) so windows up to 2880px never scale it up and crop the tops; its lower 40% fades into the ground; a few `camp-trees__near` pines flank the fire on phones only. The first live hangs as a big screen in front of the trees, the mascot burns on the logs below it, the button is 옆에 앉기. With no live, the mascot sleeps on the logs. Ended lives are not listed on home (#136); they live under 내 정보 → 내 라이브 기록 (`.history-list`). Replays sit in a plain sideways rail (a log bench under it was tried and read as a progress bar).
-- The mascot is 타닥이 (GLOSSARY; every copy is listed in `docs/tadagi.md`). It keeps the original silhouette (the hooked flame tip). Small (the 14px live badge and the quiet 32px footer mark): `mascot('<class>')`, two-tone body, eyes, cheeks. Large (the header logo and scenes): `mascotFace('<class>', mood)` adds the inner flame, the shine and a face; moods are base, happy, wow, sleepy, sorry. The header logo is `mascotFace('brand-mark', 'base')`: checked at 3x zoom, the face still reads at 36px (desktop) and 30px (phone), and one face everywhere matters more than the extra detail. Coloured by `.brand-mascot__*`.
+- The mascot is 타닥이 (GLOSSARY; every copy is listed in `docs/tadagi.md`). It keeps the original silhouette (the hooked flame tip). Everywhere it appears (header logo, footer mark, the 16px live badge, scenes) it is one drawing, `mascotFace('<class>', mood)`: a two-tone body with the inner flame, the shine and a face; moods are base, happy, wow, sleepy, sorry. On the amber live badge (16px, the smallest use) only the body turns dark red (`--color-flame-badge`, edge `--color-flame-badge-edge`) so it doesn't melt into the pill, and the sub-pixel details (eye sparkles, shine, cheeks) hide while the smile thickens: checked at real 1x/2x size, not zoomed, only the eyes and smile stay crisp there. One face everywhere matters more than the extra detail. The only simpler copy is the 16px favicon. Coloured by `.brand-mascot__*`.
 - Meta lines never join with "·"; put them on separate lines or space them apart.
 
 ## Motion
