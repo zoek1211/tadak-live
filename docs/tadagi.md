@@ -7,8 +7,8 @@
 | 자리 | 파일 | 다른 점 |
 | --- | --- | --- |
 | 웹의 모든 타닥이(머리글 로고, 바닥글, 카드 화면 윗변, 홈 모닥불, 앱 받기 화면) | `src/main/resources/templates/fragments/layout.html`의 두 조각: `mascot`(바닥글·배지처럼 아주 작게 그리는 곳)과 `mascotFace`(큰 그림, 표정 `base`·`happy`·`wow`·`sleepy`·`sorry`) | 웹 화면은 이 두 조각을 `th:replace`로 불러 쓰므로 복사본이 아니다. 색은 `app.css`의 `.brand-mascot__*` 클래스가 토큰으로 칠한다 |
-| 데스크톱 앱 머리글 로고 | `desktop/index.html` (`brand-mascot brand-mascot--face brand-mark`) | 웹 머리글과 같은 `mascotFace` 기본 표정(큰 판), 같은 `.brand-mascot__*` 클래스. 색은 `desktop/src/styles.css`가 웹 토큰으로 칠한다 |
-| 데스크톱 앱 목록 장면(배지, 장작 위 타닥이, 별·숲·장작) | `desktop/src/art-data.ts` (자동 생성), `desktop/src/art.ts` | 웹 `mascot`·`mascotFace`(base, sleepy)와 `fragments/camp.html`을 옮긴 데이터. 손으로 고치지 않는다: 웹 그림을 바꾼 뒤 `/tmp/tadak-capscript/gen-art.mjs` 같은 변환으로 다시 만든다 |
+| 데스크톱 앱 머리글 로고 | `desktop/index.html` (`brand-mascot brand-mascot--face brand-mark`) | 웹 머리글과 같은 `mascotFace` 기본 표정(큰 판), 같은 `.brand-mascot__*` 클래스. 색은 `desktop/src/styles.css`가 웹 토큰으로 칠한다. `test/brand-logo.test.ts` 가 `art-data.ts` 의 `faceBase` 와 같은지 확인한다(그래서 `gen-art.mjs` 를 먼저 돌린다) |
+| 데스크톱 앱 목록 장면(배지, 장작 위 타닥이, 별·숲·장작) | `desktop/src/art-data.ts` (자동 생성), `desktop/src/art.ts` | 웹 `mascot`·`mascotFace`(base, sleepy)와 `fragments/camp.html`을 옮긴 데이터. 손으로 고치지 않는다: 웹 그림을 바꾼 뒤 `desktop/` 에서 `node scripts/gen-art.mjs` 로 다시 만든다 |
 | 앱 아이콘 원본 | `desktop/app-icon.svg` | 웹 `mascotFace` 기본 표정과 같은 큰 판. 밤하늘 타일, 별, 아래 불빛 위에 그린다. 아이콘 변환기가 CSS 변수와 OKLCH를 못 읽어 `tokens.css` 색을 16진수로 적었다 |
 | 파비콘 | `src/main/resources/static/favicon.svg` | 작은 판, 투명 바탕. 색은 16진수(앱 아이콘과 같은 이유) |
 
