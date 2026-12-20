@@ -86,6 +86,17 @@ describe("renderList", () => {
     expect(root.querySelector(".home-hero p")?.textContent).toBe("불이 켜지면 불가에 둘러앉아 같이 봐요.");
   });
 
+  it("타는 중 배지의 타닥이는 머리글·장작 위와 같은 새 타닥이(mascotFace)이고 배지 크기 클래스를 단다", () => {
+    renderList(root, { kind: "ok", data: parseBroadcastList(sampleResponse) }, handlers());
+    const mark = root.querySelector(".badge-live svg");
+    expect(mark, "타는 중 배지에서 타닥이 svg 를 찾지 못했어요").not.toBeNull();
+    // brand-mascot--face: 새 타닥이(속불과 얼굴), badge-mark: 16px 크기. 빠지면 배지 안에서 크기가 풀린다
+    expect(mark!.classList.contains("brand-mascot--face")).toBe(true);
+    expect(mark!.classList.contains("badge-mark")).toBe(true);
+    // 기본 표정: 미소 선이 있다(배지 CSS 가 남기는 두 디테일 중 하나)
+    expect(mark!.querySelector(".brand-mascot__line")).not.toBeNull();
+  });
+
   it("옆에 앉기를 누르면 첫 라이브로 onOpenLive 를 부른다", () => {
     const h = handlers();
     renderList(root, { kind: "ok", data: parseBroadcastList(sampleResponse) }, h);
