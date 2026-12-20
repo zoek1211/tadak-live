@@ -60,7 +60,9 @@ jobs:
           #   capabilities/ 전체를 읽어 검사하므로 깨지면 데스크톱 빌드도 깨진다.
           # 대가: iOS 전용 변경이 데스크톱 패키징을 깨뜨리는 드문 경우는 main 푸시 빌드에서야 드러난다.
           # grep -v 는 남는 줄이 없으면 1로 끝나므로(Actions bash 는 -e) || true 로 막는다
-          changed="$(git diff --name-only HEAD^1 HEAD)"
+          # --no-renames: 기본은 옮긴 파일의 도착 경로만 나온다. 데스크톱이 읽던 파일을 gen/apple 로 옮기면
+          #   제외 규칙에 걸려 빌드를 건너뛰므로, 삭제+추가로 펼쳐 출발 경로도 판정에 넣는다
+          changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"
           echo "$changed"
           desktop_changed="$(grep -vE '^desktop/src-tauri/(gen/(apple|android)/|Info\.ios\.plist$|tauri\.(ios|android)\.conf\.json$)' <<< "$changed" || true)"
           if grep -qE '^(desktop/src-tauri/|desktop/package\.json$|desktop/pnpm-lock\.yaml$|\.github/workflows/desktop\.yml$)' <<< "$desktop_changed"; then
