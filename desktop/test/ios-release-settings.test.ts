@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 // 실행하지 않고 글자로 읽는다(Vite raw). mobile-identifier.test.ts 와 같은 방식
 import iosConf from "../src-tauri/tauri.ios.conf.json?raw";
 import infoIosPlist from "../src-tauri/Info.ios.plist?raw";
+// tauri ios build 가 만들어 커밋해 둔 Xcode 쪽 Info.plist. Xcode 에서 바로 Archive 하면 이 값이 그대로 들어간다
+import generatedInfoPlist from "../src-tauri/gen/apple/tadak-live-desktop_iOS/Info.plist?raw";
+
+/** plist 글자에서 <key>key</key> 바로 다음 <string> 값을 꺼낸다. 없으면 undefined */
+function plistString(plist: string, key: string): string | undefined {
+  return plist.match(new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`))?.[1];
+}
 
 /**
  * App Store 업로드에 필요한 iOS 설정이 저장소에 들어 있는지 본다(SPEC-ios-release.md 가정 7, #87).
@@ -21,6 +28,13 @@ describe("iOS 출시 설정", () => {
   it("빌드 번호는 1 이상의 정수 문자열이다", () => {
     // App Store Connect 는 같은 버전 안에서 빌드 번호가 겹치는 업로드를 거절한다. 업로드할 때마다 손으로 올린다
     expect(conf.bundle.iOS.bundleVersion).toMatch(/^[1-9][0-9]*$/);
+  });
+
+  it("커밋된 생성 Info.plist 의 버전·빌드 번호가 tauri.ios.conf.json 과 같다", () => {
+    // 빌드는 tauri.ios.conf.json 값으로 생성 파일을 덮어쓴다. 둘이 어긋난 채 커밋되면 로컬 빌드마다 파일이 바뀌고,
+    // Xcode 에서 바로 Archive 했을 때 이미 쓴 번호가 들어가 업로드가 거절된다. 번호를 올릴 때 둘을 함께 바꾼다
+    expect(plistString(generatedInfoPlist, "CFBundleShortVersionString")).toBe(conf.version);
+    expect(plistString(generatedInfoPlist, "CFBundleVersion")).toBe(conf.bundle.iOS.bundleVersion);
   });
 
   it("Info.ios.plist 가 비면제 암호화를 쓰지 않는다고 밝힌다", () => {
