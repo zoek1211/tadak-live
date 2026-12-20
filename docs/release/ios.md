@@ -75,7 +75,7 @@ App Store Connect는 같은 버전 안에서 빌드 번호가 겹치는 업로�
 
 빌드의 내보내기 단계와 업로드는 Apple 계정 인증이 필요합니다. Xcode 계정 로그인 대신 **API 키**를 씁니다(로그인이 막혔던 이유는 아래 [겪은 문제](#겪은-문제)).
 
-1. [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → 사용자 및 액세스 → **통합** 탭 → App Store Connect API → **팀 키** → 키 생성. 이름은 아무거나, 액세스는 **관리**.
+1. [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → 사용자 및 액세스 → **통합** 탭 → App Store Connect API → **팀 키** → 키 생성. 이름은 아무거나, 액세스는 **관리**. 내보내기가 배포 인증서와 App Store 프로필을 자동으로 만들 때 이 권한으로 성공했습니다. 더 좁은 권한(App Manager에 "인증서, 식별자 및 프로필 접근")으로도 될 수 있지만 시험하지 않았습니다. 이 키는 새면 계정 전체를 쓸 수 있으므로 권한을 줄이려면 줄인 뒤 빌드·업로드가 되는지 먼저 확인합니다.
 2. `.p8` 파일을 받습니다. **한 번만 받을 수 있습니다.** 잃어버리면 그 키를 폐기하고 새로 만듭니다.
 3. 키 파일을 정해진 폴더에 둡니다. `altool`은 이 폴더에서 키를 찾습니다.
 
@@ -91,9 +91,10 @@ App Store Connect는 같은 버전 안에서 빌드 번호가 겹치는 업로�
 
 ### 빌드
 
-빌드 번호를 올린 뒤(위 표), `desktop/`에서 실행합니다.
+빌드 번호를 올린 뒤(위 표) 실행합니다. **이 절의 명령은 모두 `desktop/` 폴더에서 실행합니다.** git 경로도 현재 폴더 기준이라 다른 폴더에서는 경로가 맞지 않습니다.
 
 ```sh
+cd desktop
 # 팀 ID 는 저장소에 두지 않고 환경변수로만 넣는다(스펙 가정 2). 반드시 유료 팀 ID(1절 교훈)
 export APPLE_DEVELOPMENT_TEAM=<유료 팀 ID>
 # Tauri 가 내보내기(xcodebuild -exportArchive)에 넘기는 API 키 인증 값
@@ -104,13 +105,13 @@ export APPLE_API_KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_<키 ID>.p8
 pnpm tauri ios build --export-method app-store-connect
 ```
 
-결과물은 `desktop/src-tauri/gen/apple/build/arm64/Tadak Live.ipa`입니다.
+결과물은 `src-tauri/gen/apple/build/arm64/Tadak Live.ipa`입니다.
 
-**빌드 뒤 `git status`:** Tauri가 `gen/apple/tadak-live-desktop.xcodeproj/project.pbxproj`에 `DEVELOPMENT_TEAM = "<팀 ID>";` 두 줄을 적습니다. 팀 ID가 적히는 곳은 이 파일뿐이고 `project.yml`에는 적히지 않습니다(첫 빌드에서 확인). 이 두 줄은 커밋하지 않고 되돌립니다. 그 밖의 파일이 바뀌었다면 README 모바일 절의 "스킴은 `project.yml`에서만 바꾼다" 규칙이 깨진 것입니다.
+**빌드 뒤 `git status`:** Tauri가 `src-tauri/gen/apple/tadak-live-desktop.xcodeproj/project.pbxproj`에 `DEVELOPMENT_TEAM = "<팀 ID>";` 두 줄을 적습니다. 팀 ID가 적히는 곳은 이 파일뿐이고 `project.yml`에는 적히지 않습니다(첫 빌드에서 확인). 이 두 줄은 커밋하지 않고 되돌립니다. 그 밖의 파일이 바뀌었다면 README 모바일 절의 "스킴은 `project.yml`에서만 바꾼다" 규칙이 깨진 것입니다.
 
 ```sh
 # 팀 ID 가 적힌 줄만 바뀌었는지 확인한 뒤 되돌린다
-git restore desktop/src-tauri/gen/apple/tadak-live-desktop.xcodeproj/project.pbxproj
+git restore src-tauri/gen/apple/tadak-live-desktop.xcodeproj/project.pbxproj
 ```
 
 ### 업로드
@@ -143,10 +144,13 @@ xcrun altool --upload-app --type ios \
 
 **업로드 거절 90717 "알파 채널이 있는 아이콘":** App Store는 앱 아이콘에 투명도(알파 채널)가 있으면 거절합니다. 아이콘을 알파 없는 꽉 찬 판으로 바꿨고([#153](https://github.com/zoek1211/tadak-live/pull/153)), `desktop/test/ios-app-icon.test.ts`가 다시 생기지 않게 봅니다. 거절된 업로드는 빌드 번호를 쓰지 않으므로 같은 번호로 다시 올렸습니다.
 
+진짜 보증은 테스트입니다. `ios-app-icon.test.ts`는 거절 원인인 1024×1024 App Store 아이콘을 포함해 `AppIcon.appiconset`의 PNG 전부를 봅니다. 1024 아이콘은 ipa 안에서 낱개 파일이 아니라 `Assets.car`에 묶여 들어가므로 ipa에서 직접 볼 수 없습니다. 아래 명령은 같은 원본에서 만든 작은 아이콘으로 하는 **빠른 확인**입니다.
+
 ```sh
-# 올리기 전에 ipa 안 아이콘에 알파가 없는지 직접 확인하는 방법
-unzip -o -q "src-tauri/gen/apple/build/arm64/Tadak Live.ipa" -d /tmp/ipa-check
-sips -g hasAlpha /tmp/ipa-check/Payload/*.app/AppIcon60x60@2x.png   # hasAlpha: no 여야 한다
+# desktop/ 에서. 매번 빈 임시 폴더에 풀어야 예전 ipa 의 파일을 잘못 검사하지 않는다
+d=$(mktemp -d)
+unzip -q "src-tauri/gen/apple/build/arm64/Tadak Live.ipa" -d "$d"
+sips -g hasAlpha "$d"/Payload/*.app/AppIcon60x60@2x.png   # hasAlpha: no 여야 한다
 ```
 
 ## 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 (#88)
