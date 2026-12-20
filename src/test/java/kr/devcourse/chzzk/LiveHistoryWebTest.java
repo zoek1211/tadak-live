@@ -104,15 +104,15 @@ class LiveHistoryWebTest {
 
         String html = mvc.perform(get("/account/lives?deleted").session(me))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("라이브를 지웠습니다").doesNotContain("기록-지울-라이브");
-        assertThat(history(me)).doesNotContain("라이브를 지웠습니다");
+        assertThat(html).contains("라이브를 지웠어요").doesNotContain("기록-지울-라이브");
+        assertThat(history(me)).doesNotContain("라이브를 지웠어요");
     }
 
     @Test
     void 끝난_라이브가_없으면_안내_문구가_보인다() throws Exception {
         MockHttpSession me = TestLogin.member(mvc);
 
-        assertThat(history(me)).contains("끝난 라이브가 없습니다");
+        assertThat(history(me)).contains("끝난 라이브가 없어요");
     }
 
     @Test

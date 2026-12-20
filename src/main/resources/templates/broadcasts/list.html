@@ -1,77 +1,128 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('불 켜면 모인다')}"></head>
-<body>
+<body class="page-home">
 <header th:replace="~{fragments/layout :: header}"></header>
-<main class="container home">
+<main class="home">
     <!--/* onAirLives 는 방송 중인 라이브만 담긴다. 끝난 라이브는 다시 볼 수 없어 컨트롤러가 넣지 않는다(#136) */-->
     <!--/* 탈퇴를 마치면 여기로 온다(AccountController, SPEC-account-deletion.md 가정 5). 이미 로그아웃된 뒤라 머리글은 비로그인 모양이다 */-->
-    <p class="page-notice" role="status" th:if="${param.deleted != null}">탈퇴했습니다. 그동안 타닥 라이브를 이용해 주셔서 감사합니다.</p>
-    <section class="hero">
+    <p class="page-notice" role="status" th:if="${param.deleted != null}">탈퇴했어요. 그동안 타닥 라이브와 함께해 줘서 고마워요.</p>
+
+    <!--/* 첫 화면: 큰 제목 한 줄과 한 문장. 그 아래 캠프장 장면이 이 화면의 그림이다 */-->
+    <section class="home-hero">
         <h1>불 켜면 모인다.</h1>
-        <p>휴대폰 하나로 불을 피우고, 불가에 둘러앉아 함께 봅니다.</p>
+        <p>휴대폰 하나로 불을 피우고, 불가에 둘러앉아 같이 봐요.</p>
     </section>
 
-    <section class="shelf" aria-labelledby="live-heading">
-        <div class="shelf-head">
+    <!--/* 지금 타는 중 = 캠프장. 숲 앞에 첫 번째 라이브의 화면을 크게 걸고, 그 아래 마스코트가 장작 위에서 탄다.
+           라이브가 여럿이면 나머지는 장면 아래 "다른 불가"에 작은 카드로 모인다 */-->
+    <section class="campfire" aria-labelledby="live-heading">
+        <svg th:replace="~{fragments/camp :: treeline}"></svg>
+        <div class="campfire__head">
             <h2 id="live-heading">지금 타는 중</h2>
-            <span class="meta" th:text="${#lists.size(onAirLives)} + '곳'">0곳</span>
+            <span class="campfire__count" th:text="${#lists.size(onAirLives)} + '곳'">0곳</span>
         </div>
 
-        <p class="empty" th:if="${#lists.isEmpty(onAirLives)}">
-            아직 타는 불이 없습니다. <a th:href="@{/live/new}">먼저 불을 피워 보세요.</a>
-        </p>
+        <!--/* 타는 불이 있을 때: 첫 번째 라이브가 장면의 주인공 */-->
+        <th:block th:unless="${#lists.isEmpty(onAirLives)}" th:with="main=${onAirLives[0]}, mainAudience=${@liveAudience.count(onAirLives[0].id)}">
+            <a class="campfire__screen" th:href="@{/live/{id}(id=${main.id})}" th:aria-label="${main.title} + ' 보러 가기'">
+                <span class="thumb-label" aria-hidden="true">방송 화면</span>
+                <span class="badge badge-live thumb-badge">
+                    <svg th:replace="~{fragments/layout :: mascot('badge-mark')}"></svg>
+                    <span th:text="${main.status.label}">타는 중</span>
+                </span>
+                <span class="thumb-chip" th:text="'불가에 ' + ${mainAudience} + '명'">불가에 0명</span>
+            </a>
+            <div class="campfire__ground">
+                <div class="campfire__fire">
+                    <!--/* 불티 세 개가 위로 날아오른다(장식) */-->
+                    <span class="campfire__spark" aria-hidden="true"></span><span class="campfire__spark" aria-hidden="true"></span><span class="campfire__spark" aria-hidden="true"></span>
+                    <svg th:replace="~{fragments/layout :: mascotFace('campfire__mascot', 'base')}"></svg>
+                    <svg th:replace="~{fragments/camp :: logs}"></svg>
+                </div>
+                <div class="campfire__info">
+                    <h3 class="campfire__title" th:text="${main.title}">제목</h3>
+                    <!--/* 누구의 불가에 몇 명이 앉아 있는지 한 문장으로(점으로 잇지 않는다) */-->
+                    <p class="campfire__line">
+                        <span th:text="${main.owner != null} ? ${main.owner.nickname} : '소유자 없음'">닉네임</span>
+                        님의 불가에 <span th:text="${mainAudience}">0</span>명이 앉아 있어요
+                    </p>
+                    <a class="button button-large" th:href="@{/live/{id}(id=${main.id})}">옆에 앉기</a>
+                </div>
+            </div>
 
-        <ul class="broadcast-grid" th:unless="${#lists.isEmpty(onAirLives)}">
-            <li th:each="live : ${onAirLives}">
-                <a class="card" th:href="@{/live/{id}(id=${live.id})}">
-                    <div class="thumb thumb-live">
-                        <span class="thumb-label" aria-hidden="true">방송 화면</span>
-                        <span class="badge badge-live thumb-badge">
-                            <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.2-1.6 4.8-1.6 7.6 0 1.4 1 2.4 2.2 2.4 1.4 0 2.2-1.1 2-2.9 2.3 1.7 3.4 4.1 3.4 6.4A6 6 0 0 1 12 21.5a6 6 0 0 1-6-6c0-4.6 4.6-7.2 6-13.5Z" fill="currentColor"/></svg>
-                            <span th:text="${live.status.label}">타는 중</span>
-                        </span>
-                        <span class="thumb-chip" th:text="'불가에 ' + ${@liveAudience.count(live.id)} + '명'">불가에 0명</span>
-                    </div>
-                    <strong class="card-title" th:text="${live.title}">제목</strong>
-                    <span class="meta">
-                        <span th:text="${live.owner != null} ? ${live.owner.nickname} : '소유자 없음'">닉네임</span>
-                        ·
-                        <time th:text="${#temporals.format(live.startedAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time> 시작
-                    </span>
-                </a>
-            </li>
-        </ul>
-    </section>
+            <!--/* 두 번째 라이브부터: 작은 카드. 시작 시각은 숨은 정보라 카드에 남긴다 */-->
+            <div class="campfire__others" th:if="${#lists.size(onAirLives) > 1}">
+                <h3>다른 불가</h3>
+                <ul class="broadcast-grid">
+                    <li th:each="live, stat : ${onAirLives}" th:unless="${stat.first}">
+                        <a class="card" th:href="@{/live/{id}(id=${live.id})}">
+                            <div class="thumb thumb-live">
+                                <span class="thumb-label" aria-hidden="true">방송 화면</span>
+                                <span class="badge badge-live thumb-badge">
+                                    <svg th:replace="~{fragments/layout :: mascot('badge-mark')}"></svg>
+                                    <span th:text="${live.status.label}">타는 중</span>
+                                </span>
+                                <span class="thumb-chip" th:text="'불가에 ' + ${@liveAudience.count(live.id)} + '명'">불가에 0명</span>
+                            </div>
+                            <strong class="card-title" th:text="${live.title}">제목</strong>
+                            <span class="card-meta">
+                                <span th:text="${live.owner != null} ? ${live.owner.nickname} : '소유자 없음'">닉네임</span>
+                                <span><time th:datetime="${#temporals.formatISO(live.startedAt)}" th:text="${#temporals.format(live.startedAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time> 시작</span>
+                            </span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </th:block>
 
-    <section class="shelf" aria-labelledby="replay-heading">
-        <div class="shelf-head">
-            <h2 id="replay-heading">다시 보기</h2>
-            <span class="meta">지난 불가의 이야기</span>
+        <!--/* 타는 불이 없을 때: 장작 위에서 마스코트가 졸고 있다. 할 일은 하나, 불 피우기 */-->
+        <div class="campfire__ground campfire__ground--quiet" th:if="${#lists.isEmpty(onAirLives)}">
+            <div class="campfire__fire">
+                <svg th:replace="~{fragments/layout :: mascotFace('campfire__mascot', 'sleepy')}"></svg>
+                <svg th:replace="~{fragments/camp :: logs}"></svg>
+            </div>
+            <div class="campfire__info">
+                <p class="campfire__title">아직 타는 불이 없어요.</p>
+                <p class="campfire__line">먼저 불을 피워 볼까요?</p>
+                <a class="button button-large" th:href="@{/live/new}">불 피우기</a>
+            </div>
         </div>
-
-        <p class="empty" th:if="${#lists.isEmpty(broadcasts)}">
-            아직 다시 보기가 없습니다. <a th:href="@{/broadcasts/new}">첫 영상을 올려 보세요.</a>
-        </p>
-
-        <ul class="broadcast-grid" th:unless="${#lists.isEmpty(broadcasts)}">
-            <li th:each="broadcast : ${broadcasts}">
-                <a class="card" th:href="@{/broadcasts/{id}(id=${broadcast.id})}">
-                    <div class="thumb thumb-replay">
-                        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="11" stroke="currentColor" stroke-width="1.5"/><path d="M10 8.5v7l5.5-3.5L10 8.5Z" fill="var(--text-soft)"/></svg>
-                        <span class="thumb-chip" th:text="${broadcast.videoSource.name() == 'UPLOADED'} ? '올린 영상' : '외부 영상'">올린 영상</span>
-                    </div>
-                    <strong class="card-title" th:text="${broadcast.title}">제목</strong>
-                    <span class="meta">
-                        <span th:text="${broadcast.owner != null} ? ${broadcast.owner.nickname} : '소유자 없음'">닉네임</span>
-                        ·
-                        <time th:text="${#temporals.format(broadcast.registeredAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time>
-                    </span>
-                </a>
-            </li>
-        </ul>
     </section>
 
+    <div class="home-shelves">
+        <!--/* 다시 보기: 카드가 옆으로 나란히(넘치면 옆으로 넘겨 본다). 캠프장 느낌은 위의 모닥불 장작이 맡는다 */-->
+        <section class="shelf" aria-labelledby="replay-heading">
+            <div class="shelf-head">
+                <h2 id="replay-heading">다시 보기</h2>
+                <span class="shelf-note">지난 불가의 이야기</span>
+            </div>
+
+            <div class="empty-state" th:if="${#lists.isEmpty(broadcasts)}">
+                <p>아직 다시 보기가 없어요. 첫 영상을 올려 볼까요?</p>
+                <a class="button button-secondary" th:href="@{/broadcasts/new}">다시 보기 올리기</a>
+            </div>
+
+            <th:block th:unless="${#lists.isEmpty(broadcasts)}">
+                <ul class="replay-rail">
+                    <li th:each="broadcast : ${broadcasts}">
+                        <a class="card" th:href="@{/broadcasts/{id}(id=${broadcast.id})}">
+                            <div class="thumb thumb-replay">
+                                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="11" stroke="currentColor" stroke-width="1.5"/><path d="M10 8.5v7l5.5-3.5L10 8.5Z" fill="currentColor"/></svg>
+                                <span class="thumb-chip" th:text="${broadcast.videoSource.name() == 'UPLOADED'} ? '올린 영상' : '외부 영상'">올린 영상</span>
+                            </div>
+                            <strong class="card-title" th:text="${broadcast.title}">제목</strong>
+                            <span class="card-meta">
+                                <span th:text="${broadcast.owner != null} ? ${broadcast.owner.nickname} : '소유자 없음'">닉네임</span>
+                                <time th:datetime="${#temporals.formatISO(broadcast.registeredAt)}" th:text="${#temporals.format(broadcast.registeredAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time>
+                            </span>
+                        </a>
+                    </li>
+                </ul>
+            </th:block>
+        </section>
+
+    </div>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>

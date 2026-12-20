@@ -58,7 +58,7 @@ class LegalLinksWebTest {
         String html = page("/signup");
         // 문장 속 "개인정보처리방침"이 곧 링크다.
         int notice = html.indexOf("가입하면 <a href=\"/privacy\">개인정보처리방침</a>에 따라 정보를 처리합니다");
-        int button = html.indexOf("<button type=\"submit\" class=\"button\">가입</button>");
+        int button = html.indexOf("<button type=\"submit\" class=\"button\">가입하기</button>");
         assertThat(notice).isPositive();
         assertThat(notice).as("안내 문장은 가입 버튼 위").isLessThan(button);
         // 개인정보 처리는 동의 체크 없이 안내만 한다(SPEC-legal-pages 가정 7). 체크박스는 이용약관 하나뿐이다.
@@ -69,7 +69,7 @@ class LegalLinksWebTest {
     void 회원가입_화면에_이용약관_필수_동의_체크박스가_가입_버튼_위에_있다() throws Exception {
         String html = page("/signup");
         int checkbox = html.indexOf("name=\"agreeTerms\"");
-        int button = html.indexOf("<button type=\"submit\" class=\"button\">가입</button>");
+        int button = html.indexOf("<button type=\"submit\" class=\"button\">가입하기</button>");
         assertThat(checkbox).isPositive().isLessThan(button);
         // 체크박스 태그에 required 가 있어 브라우저에서도 먼저 막는다(서버 확인은 MemberAuthWebTest).
         String tag = html.substring(html.lastIndexOf("<input", checkbox), html.indexOf(">", checkbox));

@@ -134,7 +134,7 @@ class LiveEndWebTest {
 
         String html = page("/live/" + live.id());
 
-        assertThat(html).contains("ws.onclose", "ws.onerror", "연결이 끊어졌습니다", "새로고침");
+        assertThat(html).contains("ws.onclose", "ws.onerror", "연결이 끊어졌어요", "새로고침");
     }
 
     @Test

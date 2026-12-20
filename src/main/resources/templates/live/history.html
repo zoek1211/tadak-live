@@ -6,26 +6,31 @@
 <!--/* 내 라이브 기록(#144, LiveHistoryController). 끝난 라이브만 담긴다. 지우기는 각 시청 화면의 삭제 버튼으로 한다.
        제목은 사용자가 정한 글이라 th:text 로만 넣는다(CODING_STANDARDS 화면) */-->
 <main class="container narrow">
-    <p class="meta"><a th:href="@{/account}" href="/account">← 내 정보</a></p>
+    <!--/* 다른 카드 화면처럼 윗변에 타닥이. 지난 불을 돌아보는 화면이라 졸린 얼굴 */-->
+    <svg th:replace="~{fragments/layout :: mascotFace('page-mascot', 'sleepy')}"></svg>
     <h1>내 라이브 기록</h1>
     <!--/* 시청 화면에서 지우면 여기로 온다(LiveBroadcastController.delete) */-->
-    <p class="page-notice" role="status" th:if="${param.deleted != null}">라이브를 지웠습니다.</p>
-    <p class="meta">끝난 라이브는 다시 볼 수 없어 방송 목록에 보이지 않습니다. 라이브를 눌러 들어가면 지울 수 있습니다.</p>
+    <p class="page-notice" role="status" th:if="${param.deleted != null}">라이브를 지웠어요.</p>
+    <p class="page-lede">끝난 라이브는 다시 볼 수 없어 방송 목록에 보이지 않아요. 라이브를 눌러 들어가면 지울 수 있어요.</p>
 
-    <p class="empty" th:if="${#lists.isEmpty(endedLives)}">끝난 라이브가 없습니다.</p>
+    <p class="empty" th:if="${#lists.isEmpty(endedLives)}">끝난 라이브가 없어요.</p>
 
     <ul class="history-list" th:unless="${#lists.isEmpty(endedLives)}">
         <li th:each="live : ${endedLives}">
             <a th:href="@{/live/{id}(id=${live.id()})}" th:text="${live.title()}">제목</a>
             <!--/* 다른 화면과 같은 형식(yyyy-MM-dd HH:mm, 한국 시간). 자정을 넘긴 방송도 있어 종료에도 날짜를 쓴다 */-->
             <span class="meta">
-                <time th:text="${#temporals.format(live.startedAt(), 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01 20:00</time>
+                <time th:datetime="${#temporals.formatISO(live.startedAt())}" th:text="${#temporals.format(live.startedAt(), 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01 20:00</time>
                 ~
-                <time th:text="${#temporals.format(live.endedAt(), 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01 21:00</time>
+                <time th:datetime="${#temporals.formatISO(live.endedAt())}" th:text="${#temporals.format(live.endedAt(), 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01 21:00</time>
             </span>
         </li>
     </ul>
+    <!--/* 내 정보로 돌아가기. 화살표를 글자에 붙이지 않고 버튼으로 둔다 */-->
+    <p class="actions actions--center"><a class="button button-ghost" th:href="@{/account}" href="/account">내 정보로</a></p>
 </main>
+<!--/* 바닥글 바로 위에 숲을 세워 화면이 숲 가장자리에서 끝나게 한다(본문 뒤에는 깔지 않는다) */-->
+<div th:replace="~{fragments/camp :: edge}"></div>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

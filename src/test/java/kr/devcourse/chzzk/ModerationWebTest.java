@@ -123,7 +123,7 @@ class ModerationWebTest {
                 .andExpect(redirectedUrl("/broadcasts/" + recordedId + "?reported"));
 
         assertThat(reports.openCount()).isEqualTo(before + 5);
-        assertThat(page(reporter, "/broadcasts/" + recordedId + "?reported")).contains("신고를 접수했습니다");
+        assertThat(page(reporter, "/broadcasts/" + recordedId + "?reported")).contains("신고했어요");
     }
 
     @Test

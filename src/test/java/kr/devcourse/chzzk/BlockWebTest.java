@@ -142,7 +142,7 @@ class BlockWebTest {
         String html = mvc.perform(get("/blocks/new").session(a).param("type", "BROADCAST_OWNER").param("id", recordedId.toString()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        assertThat(html).contains("확인당할B", "댓글이 내 화면에 보이지 않습니다", "내 방송에 댓글을 쓸 수 없습니다");
+        assertThat(html).contains("확인당할B", "댓글이 내 화면에 보이지 않아요", "내 방송에 댓글을 쓸 수 없어요");
         assertThat(blocks.blockedBy(memberId("confirma1"))).isEmpty();
     }
 
@@ -166,7 +166,7 @@ class BlockWebTest {
         assertThat(page(null, "/broadcasts/" + recordedId)).contains("B가 쓴 보기 싫은 댓글");
         assertThat(page(b, "/broadcasts/" + recordedId)).contains("B가 쓴 보기 싫은 댓글");
         // 돌아온 화면에 안내가 보인다
-        assertThat(page(a, "/broadcasts/" + recordedId + "?blocked")).contains("차단했습니다");
+        assertThat(page(a, "/broadcasts/" + recordedId + "?blocked")).contains("차단했어요");
     }
 
     @Test
@@ -269,7 +269,7 @@ class BlockWebTest {
         Long recordedOfA = recordedBy(a, "해제 확인: A의 방송");
         recordedBy(b, "해제 확인: B의 방송");
         Long commentId = commentOn(recordedOfA, b, "해제되면 다시 보일 댓글");
-        assertThat(page(a, "/account")).contains("차단한 회원이 없습니다");
+        assertThat(page(a, "/account")).contains("차단한 회원이 없어요");
         mvc.perform(block(a, "COMMENT_AUTHOR", commentId)).andExpect(status().is3xxRedirection());
         assertThat(page(a, "/account")).contains("해제될B");
         assertThat(page(a, "/broadcasts")).doesNotContain("해제 확인: B의 방송");
@@ -277,8 +277,8 @@ class BlockWebTest {
         mvc.perform(post("/blocks/" + blockIdOnAccountPage(a) + "/delete").session(a))
                 .andExpect(redirectedUrl("/account?unblocked"));
 
-        assertThat(page(a, "/account")).doesNotContain("해제될B").contains("차단한 회원이 없습니다");
-        assertThat(page(a, "/account?unblocked")).contains("차단을 해제했습니다");
+        assertThat(page(a, "/account")).doesNotContain("해제될B").contains("차단한 회원이 없어요");
+        assertThat(page(a, "/account?unblocked")).contains("차단을 해제했어요");
         assertThat(page(a, "/broadcasts/" + recordedOfA)).contains("해제되면 다시 보일 댓글");
         assertThat(page(a, "/broadcasts")).contains("해제 확인: B의 방송");
         commentOn(recordedOfA, b, "해제 뒤에 쓴 댓글");
@@ -321,7 +321,7 @@ class BlockWebTest {
 
         assertThat(blocks.blocksOf(leaverId)).isEmpty();
         assertThat(blocks.blockedBy(memberId("leaver03"))).isEmpty();
-        assertThat(page(blocksLeaver, "/account")).contains("차단한 회원이 없습니다");
+        assertThat(page(blocksLeaver, "/account")).contains("차단한 회원이 없어요");
         assertThat(blocks.blockedBy(memberId("leaver04"))).containsExactly(memberId("leaver02"));
     }
 

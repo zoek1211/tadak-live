@@ -12,9 +12,9 @@
         <h2>장작 넣기</h2>
         <p class="donation-total">지금까지 쌓인 장작 <strong th:text="${#numbers.formatInteger(donationTotal, 1, 'COMMA')} + '원'">0원</strong></p>
     </div>
-    <p class="meta" th:if="${donationEnabled}">장작을 넣으면 불이 더 오래 탑니다. 토스 테스트 결제로 진행돼요.</p>
+    <p class="meta" th:if="${donationEnabled}">장작을 넣으면 불이 더 오래 타요. 토스 테스트 결제로 진행돼요.</p>
 
-    <p class="meta donation-disabled" th:unless="${donationEnabled}">결제 키가 설정되지 않아 후원을 받을 수 없습니다.</p>
+    <p class="meta donation-disabled" th:unless="${donationEnabled}">결제 키가 설정되지 않아 지금은 후원을 받을 수 없어요.</p>
 
     <div th:if="${canDonate}" class="donation-form">
         <div class="donation-amounts" role="group" aria-label="장작 금액">
@@ -35,19 +35,19 @@
         <p class="meta donation-error" role="alert" hidden></p>
     </div>
     <p class="meta" th:if="${donationEnabled and currentMember == null}">
-        <a th:href="@{/login}">로그인하면</a> 장작을 넣을 수 있습니다.
+        <a th:href="@{/login}">로그인하면</a> 장작을 넣을 수 있어요.
     </p>
-    <p class="meta" th:if="${donationEnabled and currentMember != null and !canDonate}">이 방송에는 장작을 넣을 수 없습니다.</p>
+    <p class="meta" th:if="${donationEnabled and currentMember != null and !canDonate}">이 방송에는 장작을 넣을 수 없어요.</p>
 
     <ul class="donation-list">
         <li th:each="d : ${donationList}" class="donation">
             <strong th:text="${d.donorNickname}">닉네임</strong>
             <span th:text="${#numbers.formatInteger(d.amount, 1, 'COMMA')} + '원'">1,000원</span>
-            <time class="meta" th:text="${#temporals.format(d.confirmedAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time>
+            <time class="meta" th:datetime="${#temporals.formatISO(d.confirmedAt)}" th:text="${#temporals.format(d.confirmedAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01</time>
             <p class="donation-message-text" th:if="${d.message != null}" th:text="${d.message}">메시지</p>
         </li>
     </ul>
-    <p class="empty" th:if="${#lists.isEmpty(donationList)}">아직 넣은 장작이 없습니다.</p>
+    <p class="empty" th:if="${#lists.isEmpty(donationList)}">아직 넣은 장작이 없어요.</p>
 
     <th:block th:if="${canDonate}">
         <script src="https://js.tosspayments.com/v2/standard"></script>
@@ -98,12 +98,12 @@
                     }).then(function (response) {
                         return response.json().catch(function () { return {}; }).then(function (data) {
                             if (response.status === 401) { throw new Error('로그인한 뒤 후원해 주세요.'); }
-                            if (!response.ok) { throw new Error(data.message || '후원 주문을 만들지 못했습니다.'); }
+                            if (!response.ok) { throw new Error(data.message || '후원 주문을 만들지 못했어요.'); }
                             return data;
                         });
                     }).then(function (order) {
-                        if (!order.clientKey) { throw new Error('결제를 사용할 수 없습니다.'); }
-                        if (typeof TossPayments === 'undefined') { throw new Error('결제창을 불러오지 못했습니다. 새로고침해 주세요.'); }
+                        if (!order.clientKey) { throw new Error('지금은 결제를 쓸 수 없어요.'); }
+                        if (typeof TossPayments === 'undefined') { throw new Error('결제창을 불러오지 못했어요. 새로고침해 주세요.'); }
                         return TossPayments(order.clientKey).payment({customerKey: TossPayments.ANONYMOUS}).requestPayment({
                             method: 'CARD',
                             amount: {currency: 'KRW', value: order.amount},
@@ -113,7 +113,7 @@
                             failUrl: order.failUrl
                         });
                     }).then(function () { submit.disabled = false; })
-                      .catch(function (e) { showError(e.message || '후원을 시작하지 못했습니다.'); });
+                      .catch(function (e) { showError(e.message || '후원을 시작하지 못했어요.'); });
                 });
             })();
         </script>

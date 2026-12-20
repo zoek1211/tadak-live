@@ -10,7 +10,10 @@ describe("renderPlayer", () => {
     const root = document.createElement("div");
     renderPlayer(root, item(0), { onBack: vi.fn(), onOpenWeb: vi.fn(), onOpenInBrowser: vi.fn() });
     expect(root.querySelector("h1")!.textContent).toBe("첫 녹화");
-    expect(root.textContent).toContain("타닥이 · 2026-11-22 10:03");
+    // 방송자와 시각은 점으로 잇지 않고 칸(span, time)을 나눈다
+    const meta = root.querySelector(".card-meta")!;
+    expect(meta.querySelector("span")!.textContent).toBe("타닥이");
+    expect(meta.querySelector("time")!.textContent).toBe("2026-11-22 10:03");
     const video = root.querySelector("video")!;
     expect(video.getAttribute("src")).toBe("https://tadak.example.test/videos/a.mp4");
     expect(video.controls).toBe(true);
@@ -27,7 +30,7 @@ describe("renderPlayer", () => {
     const h = { onBack: vi.fn(), onOpenWeb: vi.fn(), onOpenInBrowser: vi.fn() };
     renderPlayer(root, item(0), h);
     const button = (text: string) => [...root.querySelectorAll("button")].find((b) => b.textContent === text)!;
-    button("← 목록으로").click();
+    button("목록으로").click();
     button("댓글·장작 넣기는 웹에서").click();
     button("브라우저로 열기").click();
     expect(h.onBack).toHaveBeenCalled();
@@ -39,6 +42,6 @@ describe("renderPlayer", () => {
     const root = document.createElement("div");
     renderPlayer(root, item(0), { onBack: vi.fn(), onOpenWeb: vi.fn(), onOpenInBrowser: vi.fn() });
     root.querySelector("video")!.dispatchEvent(new Event("error"));
-    expect(root.textContent).toContain("영상을 재생하지 못했습니다");
+    expect(root.textContent).toContain("영상을 재생하지 못했어요");
   });
 });

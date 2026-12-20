@@ -4,6 +4,8 @@
 <body>
 <header th:replace="~{fragments/layout :: header}"></header>
 <main class="container narrow go-live">
+    <!--/* 다른 카드 화면처럼 윗변에 마스코트. 놀란 얼굴: 이제 막 불을 붙이려는 참 */-->
+    <svg th:replace="~{fragments/layout :: mascotFace('page-mascot', 'wow')}"></svg>
     <h1 class="visually-hidden">불 피우기</h1>
 
     <p class="error" role="alert" id="message" hidden></p>
@@ -26,7 +28,7 @@
             <input type="text" name="title" maxlength="200" required>
         </label>
         <button type="submit" class="button button-large" id="start-button">불 피우기</button>
-        <p class="meta center">영상은 휴대폰에서 시청자에게 바로 갑니다.</p>
+        <p class="meta center">영상은 휴대폰에서 시청자에게 바로 가요.</p>
     </form>
 
     <div id="started" class="go-live-status" hidden>
@@ -34,7 +36,7 @@
         <a id="watch-link" href="#">시청 화면 열기</a>
     </div>
     <button type="button" class="button button-secondary button-large" id="end-button" hidden>불 끄기</button>
-    <p id="ended" class="meta" hidden>불이 꺼졌어요. 불씨만 남았어요. 더 이상 영상을 보내지 않습니다.</p>
+    <p id="ended" class="meta" hidden>불이 꺼졌어요. 불씨만 남았어요. 이제 영상을 보내지 않아요.</p>
 </main>
 <script th:inline="javascript">
 window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
@@ -77,18 +79,18 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
     }
 
     if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        blockStart('카메라와 마이크는 HTTPS(또는 localhost) 주소에서만 사용할 수 있습니다. HTTPS 주소로 다시 열어 주세요.');
+        blockStart('카메라와 마이크는 HTTPS(또는 localhost) 주소에서만 쓸 수 있어요. HTTPS 주소로 다시 열어 주세요.');
     } else {
         navigator.mediaDevices.getUserMedia({ video: videoConstraints(facing), audio: true }).then(function (s) {
             stream = s;
             preview.srcObject = s;
         }).catch(function (e) {
             if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
-                blockStart('카메라와 마이크 권한이 거부되었습니다. 주소창 옆 자물쇠(사이트 설정)에서 카메라와 마이크를 허용한 뒤 새로고침해 주세요.');
+                blockStart('카메라와 마이크 권한이 막혀 있어요. 주소창 옆 자물쇠(사이트 설정)에서 카메라와 마이크를 허용한 뒤 새로고침해 주세요.');
             } else if (e && e.name === 'NotFoundError') {
-                blockStart('카메라 또는 마이크를 찾을 수 없습니다. 기기 연결을 확인한 뒤 새로고침해 주세요.');
+                blockStart('카메라나 마이크를 찾을 수 없어요. 기기 연결을 확인한 뒤 새로고침해 주세요.');
             } else {
-                blockStart('카메라를 시작하지 못했습니다. 다른 앱이 카메라를 쓰고 있지 않은지 확인한 뒤 새로고침해 주세요.');
+                blockStart('카메라를 켜지 못했어요. 다른 앱이 카메라를 쓰고 있지 않은지 확인한 뒤 새로고침해 주세요.');
             }
         });
     }
@@ -125,9 +127,9 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
             facing = next;
             return swapVideoTrack(track);
         }).catch(function () {
-            show('카메라를 전환하지 못했습니다. 이전 카메라로 되돌립니다.');
+            show('카메라를 바꾸지 못했어요. 이전 카메라로 되돌릴게요.');
             return requestCamera(facing).then(swapVideoTrack).catch(function () {
-                show('카메라를 다시 켜지 못했습니다. 새로고침 후 방송을 다시 시작해 주세요.');
+                show('카메라를 다시 켜지 못했어요. 새로고침한 뒤 방송을 다시 시작해 주세요.');
             });
         }).then(function () {
             switchButton.disabled = false;
@@ -176,10 +178,10 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
     function reconnect(id) {
         attempts += 1;
         if (attempts > 20) {
-            show('방송 서버에 다시 연결하지 못했습니다. 방송이 종료되었을 수 있습니다. 새로고침해 주세요.');
+            show('방송 서버에 다시 연결하지 못했어요. 방송이 끝났을 수도 있어요. 새로고침해 주세요.');
             return;
         }
-        show('방송 서버와 연결이 끊어졌습니다. 다시 연결하는 중입니다...');
+        show('방송 서버와 연결이 끊어졌어요. 다시 연결하고 있어요…');
         fetchEnded(id).then(function (ended) {
             if (finished) { return; }
             if (ended) {
@@ -258,7 +260,7 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
         event.preventDefault();
         message.hidden = true;
         if (!stream) {
-            show('카메라와 마이크가 준비되지 않아 방송을 시작할 수 없습니다.');
+            show('카메라와 마이크가 준비되지 않아 아직 불을 피울 수 없어요.');
             return;
         }
         fetch('/live', {
@@ -267,12 +269,12 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
             body: JSON.stringify({ title: form.title.value })
         }).then(function (response) {
             if (response.status === 401) {
-                show('로그인이 필요합니다. 로그인한 뒤 다시 시도해 주세요.');
+                show('로그인이 필요해요. 로그인한 뒤 다시 해 주세요.');
                 return;
             }
             return response.json().then(function (body) {
                 if (!response.ok) {
-                    show(body.error || '방송을 시작하지 못했습니다.');
+                    show(body.error || '불을 피우지 못했어요.');
                     return;
                 }
                 signal(body.id);
@@ -312,17 +314,19 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
         }).then(function (response) {
             if (!response.ok) {
                 endButton.disabled = false;
-                show('방송을 종료하지 못했습니다. 다시 시도해 주세요.');
+                show('불을 끄지 못했어요. 다시 해 주세요.');
                 return;
             }
             showEnded();
         }).catch(function () {
             endButton.disabled = false;
-            show('방송을 종료하지 못했습니다. 다시 시도해 주세요.');
+            show('불을 끄지 못했어요. 다시 해 주세요.');
         });
     });
 })();
 </script>
+<!--/* 바닥글 바로 위에 숲을 세워 화면이 숲 가장자리에서 끝나게 한다(본문 뒤에는 깔지 않는다) */-->
+<div th:replace="~{fragments/camp :: edge}"></div>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

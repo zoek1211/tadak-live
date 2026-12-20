@@ -242,7 +242,7 @@ class AppClientWebTest {
         void 없는_주소는_우리_레이아웃의_오류_화면이다() throws Exception {
             HttpResponse<String> response = notFound(null);
             assertThat(response.statusCode()).isEqualTo(404);
-            assertThat(response.body()).contains("페이지를 찾을 수 없습니다", "class=\"site-header\"")
+            assertThat(response.body()).contains("페이지를 찾을 수 없어요", "class=\"site-header\"")
                     .doesNotContain("Whitelabel").doesNotContain(BACK_BAR);
         }
 
@@ -258,14 +258,14 @@ class AppClientWebTest {
         void 보안_필터의_403도_오류_화면이고_iOS_앱이면_막대와_앱_목록_로고가_있다() throws Exception {
             HttpResponse<String> response = forbidden(IOS_APP);
             assertThat(response.statusCode()).isEqualTo(403);
-            assertThat(response.body()).contains("요청을 처리할 권한이 없습니다", BACK_BAR, LOGO_TO_APP).doesNotContain("Whitelabel");
+            assertThat(response.body()).contains("이건 할 수 없어요", BACK_BAR, LOGO_TO_APP).doesNotContain("Whitelabel");
         }
 
         @Test
         void 보안_필터의_403_도_브라우저에는_막대가_없다() throws Exception {
             HttpResponse<String> response = forbidden(BROWSER);
             assertThat(response.statusCode()).isEqualTo(403);
-            assertThat(response.body()).contains("요청을 처리할 권한이 없습니다", LOGO_TO_WEB).doesNotContain(BACK_BAR);
+            assertThat(response.body()).contains("이건 할 수 없어요", LOGO_TO_WEB).doesNotContain(BACK_BAR);
         }
 
         @Test
@@ -273,7 +273,7 @@ class AppClientWebTest {
             for (String path : List.of("/broadcasts/999999", "/live/999999")) {
                 HttpResponse<String> response = send(path, HttpRequest.BodyPublishers.noBody(), "GET", IOS_APP);
                 assertThat(response.statusCode()).as(path).isEqualTo(404);
-                assertThat(response.body()).as(path).contains("페이지를 찾을 수 없습니다", BACK_BAR);
+                assertThat(response.body()).as(path).contains("페이지를 찾을 수 없어요", BACK_BAR);
             }
         }
 
@@ -292,7 +292,7 @@ class AppClientWebTest {
 
             assertThat(response.statusCode()).isEqualTo(403);
             // CSRF 403 과 같은 화면이라, 남의 것을 바꾸려 한 경우에도 맞는 안내여야 한다(새로 고침만 권하지 않는다)
-            assertThat(response.body()).contains("요청을 처리할 권한이 없습니다", "다른 사람의 방송이나 댓글", BACK_BAR);
+            assertThat(response.body()).contains("이건 할 수 없어요", "다른 사람의 방송이나 댓글", BACK_BAR);
         }
 
         @Test
@@ -308,7 +308,7 @@ class AppClientWebTest {
         void 처리하지_못한_예외는_500_오류_화면이고_예외_메시지는_보이지_않는다() throws Exception {
             HttpResponse<String> response = send(BoomConfig.PATH, HttpRequest.BodyPublishers.noBody(), "GET", IOS_APP);
             assertThat(response.statusCode()).isEqualTo(500);
-            assertThat(response.body()).contains("문제가 생겼습니다", BACK_BAR).doesNotContain(BoomConfig.SECRET);
+            assertThat(response.body()).contains("문제가 생겼어요", BACK_BAR).doesNotContain(BoomConfig.SECRET);
         }
     }
 

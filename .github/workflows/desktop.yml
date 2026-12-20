@@ -3,13 +3,14 @@ name: Desktop
 # 데스크톱 앱(desktop/). PR: 테스트·타입 검사·화면 빌드(vite). Windows·macOS 앱 빌드와 Rust 테스트(macOS)는
 #   앱 껍데기(src-tauri, 의존성, 이 워크플로)가 바뀐 PR에서만 돈다(릴리스 없음).
 # main 푸시(desktop/** 변경): 같은 빌드 후 GitHub Release desktop-v0.1.<실행 번호>(latest)에 고정 이름 파일을 올린다.
+# 앱 styles.css 가 웹 tokens.css·base.css 를 그대로 불러오므로(색을 한 곳에서만 바꾼다) 두 파일이 바뀌어도 돈다.
 # 다운로드 고정 주소: https://github.com/<저장소>/releases/latest/download/<파일 이름>
 on:
   pull_request:
-    paths: ["desktop/**", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", ".github/workflows/desktop.yml", "src/main/resources/static/css/tokens.css", "src/main/resources/static/css/base.css"]
   push:
     branches: [main]
-    paths: ["desktop/**", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", ".github/workflows/desktop.yml", "src/main/resources/static/css/tokens.css", "src/main/resources/static/css/base.css"]
   workflow_dispatch:
 
 permissions:
@@ -72,7 +73,8 @@ jobs:
       - name: 타입 검사
         run: pnpm typecheck
       - name: 화면 빌드
-        # 앱 빌드를 건너뛰는 PR에서도 화면 번들(tsc + vite build)이 만들어지는지는 여기서 확인한다
+        # 앱 빌드를 건너뛰는 PR에서도 화면 번들(tsc + vite build)이 만들어지는지는 여기서 확인한다.
+        # pnpm build 끝에 scripts/check-css-compat.mjs 가 돌아, 결과 CSS 에 옛 WebKit 이 못 읽는 oklch( 가 남으면 실패한다
         run: pnpm build
 
   build:

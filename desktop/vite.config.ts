@@ -27,4 +27,10 @@ export default defineConfig(() => ({
       ignored: ["**/src-tauri/**"],
     },
   },
+  build: {
+    // 앱은 웹 tokens.css 의 oklch() 색을 그대로 불러온다(styles.css). oklch 는 Safari/WebKit 15.4 부터라
+    // 최소 지원 버전(iOS 15.0, macOS 11 의 WKWebView)에서는 색이 통째로 빠진다. CSS 목표를 safari14 로 두면
+    // 빌드가 oklch 를 16진수/rgb 로 바꿔 쓴다(Vite 의 CSS 압축기 Lightning CSS 가 한다). 웹 사이트는 이 변환을 거치지 않는다
+    cssTarget: ["safari14"],
+  },
 }));

@@ -4,10 +4,14 @@
 <body>
 <header th:replace="~{fragments/layout :: header}"></header>
 <main class="container narrow">
-    <h1>댓글을 등록하지 못했습니다</h1>
+    <!--/* 카드 윗변에 마스코트가 걸터앉아 화면의 기분을 알려 준다(장식, aria-hidden) */-->
+    <svg th:replace="~{fragments/layout :: mascotFace('page-mascot', 'sorry')}"></svg>
+    <h1>댓글을 올리지 못했어요</h1>
     <p class="error" role="alert" th:text="${error}">오류</p>
-    <p><a href="javascript:history.back()">← 돌아가기</a></p>
+    <div class="actions actions--center"><a class="button button-secondary" href="javascript:history.back()">돌아가기</a></div>
 </main>
+<!--/* 바닥글 바로 위에 숲을 세워 화면이 숲 가장자리에서 끝나게 한다(본문 뒤에는 깔지 않는다) */-->
+<div th:replace="~{fragments/camp :: edge}"></div>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

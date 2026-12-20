@@ -39,8 +39,8 @@ mod mobile {
     const DEFAULT_API_BASE: &str = "https://tadak.zoek.im";
 
     /// 앱 배경색(RGB). 웹뷰 바탕과 페이지 바깥(상태 표시줄·홈 바 쪽 띠, 당겼을 때 드러나는 곳)을 이 색으로 칠한다.
-    /// 웹 화면의 `--bg`(#16120f)와 같게 유지한다: src/main/resources/static/css/app.css, desktop/src/styles.css
-    const APP_BACKGROUND_RGB: (u8, u8, u8) = (0x16, 0x12, 0x0f);
+    /// 웹 화면의 바탕색(tokens.css `--color-paper`, 16진수로 #110905)과 같게 유지한다. 앱 화면(desktop/src/styles.css)은 이 토큰 파일을 그대로 불러온다
+    const APP_BACKGROUND_RGB: (u8, u8, u8) = (0x11, 0x09, 0x05);
 
     /// 앱 로컬 화면의 출처. iOS 는 tauri://localhost, Android 는 http(s)://tauri.localhost.
     const LOCAL_ORIGINS: [&str; 3] = [

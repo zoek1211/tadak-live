@@ -15,7 +15,9 @@
                         <rect key="frame" x="0.0" y="0.0" width="414" height="896"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <viewLayoutGuide key="safeArea" id="vDu-zF-Fre"/>
-                        <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                        <!-- 실행 화면 바탕 = 앱 바탕(웹 tokens.css 의 color-paper #110905, lib.rs APP_BACKGROUND_RGB). 시스템 배경(검정)에서 숯빛으로 바뀌며 깜박이지 않게 한다.
+                             gen/apple 은 `tauri ios init` 이 다시 만들면 이 값이 시스템 배경으로 돌아가니 다시 넣는다 -->
+                        <color key="backgroundColor" red="0.0667" green="0.0353" blue="0.0196" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                     </view>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="Ief-a0-LHa" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder"/>

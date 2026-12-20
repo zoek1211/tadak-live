@@ -4,6 +4,8 @@
 <body>
 <header th:replace="~{fragments/layout :: header}"></header>
 <main class="container narrow">
+    <!--/* 카드 윗변에 마스코트가 걸터앉아 화면의 기분을 알려 준다(장식, aria-hidden) */-->
+    <svg th:replace="~{fragments/layout :: mascotFace('page-mascot', 'base')}"></svg>
     <h1>다시 보기 수정</h1>
 
     <p class="error" role="alert" th:if="${error}" th:text="${error}">오류</p>
@@ -13,10 +15,15 @@
             제목
             <input type="text" name="title" maxlength="200" required th:value="${title != null} ? ${title} : ${broadcast.title}">
         </label>
-        <button type="submit" class="button">저장</button>
+        <!--/* 저장과 취소를 한 줄에. 취소는 화살표를 붙인 글자 링크 대신 조용한 버튼으로 */-->
+        <div class="actions">
+            <button type="submit" class="button">저장</button>
+            <a class="button button-ghost" th:href="@{/broadcasts/{id}(id=${broadcast.id})}">취소</a>
+        </div>
     </form>
-    <p><a th:href="@{/broadcasts/{id}(id=${broadcast.id})}">← 취소</a></p>
 </main>
+<!--/* 바닥글 바로 위에 숲을 세워 화면이 숲 가장자리에서 끝나게 한다(본문 뒤에는 깔지 않는다) */-->
+<div th:replace="~{fragments/camp :: edge}"></div>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

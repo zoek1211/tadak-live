@@ -159,7 +159,7 @@ class DonationWebTest {
     @Test
     void 비로그인_방문자는_후원_영역에서_로그인_링크를_본다() throws Exception {
         String id = recordedBy(MemberSessions.signUpAs(mvc, "방송주인"));
-        assertThat(page("/broadcasts/" + id)).contains("장작을 넣을 수 있습니다");
+        assertThat(page("/broadcasts/" + id)).contains("장작을 넣을 수 있어요");
     }
 
     @Test
