@@ -295,7 +295,8 @@ h3 { font-size: 1.1875rem; line-height: 1.3; }
 /* 땅: 모닥불 빛이 둘레에 번진다(빛은 둥근 그림자 하나, 상자 경계가 보이지 않게 closest-side 로 끝까지 흐린다) */
 .campfire__ground { position: relative; z-index: var(--z-base); display: flex; flex-direction: column; align-items: center; width: 100%; }
 .campfire__ground::before { content: ""; position: absolute; left: 50%; top: -40px; width: min(900px, 100%); height: 420px; transform: translateX(-50%) scale(var(--fire)); background: radial-gradient(closest-side, var(--color-glow), transparent); pointer-events: none; z-index: -1; }
-.campfire__fire { position: relative; width: 220px; height: 190px; margin-top: -48px; }
+/* 불은 장식이고 방송 화면 위로 겹친다. 클릭은 아래의 방송 링크로 보낸다(사람이 모여 불이 커질수록 겹침도 커진다) */
+.campfire__fire { position: relative; width: 220px; height: 190px; margin-top: -48px; pointer-events: none; }
 .campfire__mascot { position: absolute; left: 50%; bottom: 40px; width: calc(120px * var(--fire, 1)); height: calc(120px * var(--fire, 1)); margin-left: calc(-60px * var(--fire, 1)); transform-origin: 50% 100%; animation: campfire-sway 3s ease-in-out infinite; }
 @keyframes campfire-sway { 50% { transform: rotate(-3deg) scale(1.03); } }
 .camp-logs { position: absolute; left: 0; bottom: 0; width: 220px; height: auto; }

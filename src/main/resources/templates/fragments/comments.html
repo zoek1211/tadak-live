@@ -59,7 +59,18 @@
             var last = null;
             // 좁은 화면에서는 목록이 정해진 높이 안에서 스크롤된다(app.css .watch--live). 가장 새 이야기는 맨 아래에 있다
             function toNewest() { list.scrollTop = list.scrollHeight; }
+            // 맨 아래(가장 새 이야기)를 보고 있었는지. 다시 그리는 순간에만 재면 화면 회전으로 상자 크기가 바뀐 것과 사용자가 올려 본 것을 구분할 수 없어, 스크롤할 때마다 기억해 둔다
+            var following = true;
+            list.addEventListener('scroll', function () {
+                following = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+            }, {passive: true});
+            // 고치기 칸을 연 사람은 새 이야기가 와도 옮기지 않는다. 쓰던 칸이 화면 밖으로 밀려난다
+            function follow() {
+                if (following && !list.querySelector('.comment-edit[open]')) { toNewest(); }
+            }
             toNewest();
+            // 화면을 돌리거나 창을 줄이면 목록이 스크롤 상자로 바뀌거나 낮아진다. 그때도 맨 아래를 보던 사람은 맨 아래에 둔다
+            new ResizeObserver(follow).observe(list);
             var csrf = document.querySelector('meta[name="_csrf"]');
             function hidden(name, value) {
                 var input = document.createElement('input');
@@ -135,9 +146,19 @@
                 last = sig;
                 // 다시 그리면 스크롤이 맨 위로 튄다. 맨 아래를 보던 사람은 새 이야기를 따라가고, 지난 이야기를 읽던 사람은 보던 자리에 둔다
                 var scrolled = list.scrollTop;
-                var following = list.scrollHeight - scrolled - list.clientHeight < 40;
-                list.replaceChildren();
+                // 고치기 칸이 열린 이야기는 그대로 남긴다. 지웠다 다시 만들면 쓰던 글과 커서가 사라진다(다른 곳에서 지워진 이야기만 뺀다)
+                var ids = items.map(function (c) { return String(c.id); });
+                Array.from(list.children).forEach(function (li) {
+                    var editing = li.querySelector('.comment-edit[open]');
+                    if (!editing || ids.indexOf(li.dataset.commentId) < 0) { li.remove(); }
+                });
+                // 남긴 이야기 중 아직 지나지 않은 첫 번째. 새로 만든 항목을 그 앞에 끼워 서버가 준 순서를 지킨다
+                var kept = list.firstElementChild;
                 items.forEach(function (c) {
+                    if (kept && kept.dataset.commentId === String(c.id)) {
+                        kept = kept.nextElementSibling;
+                        return;
+                    }
                     var li = document.createElement('li');
                     li.className = c.mine ? 'comment comment-mine' : 'comment';
                     li.dataset.commentId = c.id;
@@ -153,11 +174,12 @@
                     body.textContent = c.body;
                     li.append(who, ' ', time, body);
                     li.append(c.mine ? actions(c) : reportLinks(c));
-                    list.appendChild(li);
+                    list.insertBefore(li, kept);
                 });
                 count.textContent = items.length;
                 empty.hidden = items.length > 0;
-                if (following) { toNewest(); } else { list.scrollTop = scrolled; }
+                list.scrollTop = scrolled;
+                follow();
             }
             function poll() {
                 fetch(url, {headers: {'Accept': 'application/json'}})
