@@ -38,6 +38,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -258,6 +260,11 @@ class AccountDeletionWebTest {
         RecordedBroadcastService recordedBroadcasts;
         @Autowired
         LiveBroadcastService lives;
+        /** 비밀번호 해시는 member 패키지 밖에서 읽을 수 없어(getPasswordHash 는 패키지 전용) DB 컬럼을 직접 읽는다. */
+        @Autowired
+        JdbcTemplate jdbc;
+        @Autowired
+        PasswordEncoder passwordEncoder;
 
         MockMvc mvc;
 
@@ -431,18 +438,31 @@ class AccountDeletionWebTest {
             String loginId = newLoginId();
             MockHttpSession me = signUp(mvc, loginId, "흔적없음");
             Long memberId = member(loginId).getId();
+            String hashBefore = passwordHashOf(memberId);
 
             mvc.perform(deleteWith(me, PASSWORD)).andExpect(status().is3xxRedirection());
 
             Member gone = members.findById(memberId).orElseThrow();
-            assertThat(gone.getLoginId()).startsWith("deleted-").hasSize(20) // loginId 컬럼 길이(20)를 넘지 않는다
-                    .doesNotContain(String.valueOf(memberId)) // 회원 번호(DB 번호)를 드러내지 않는다
+            // 형식으로 확인한다: "deleted-" + 영문 소문자·숫자 12자 = loginId 컬럼 길이(20).
+            // 무작위 12자에는 회원 번호 숫자가 우연히 섞일 수 있어(한 자리 번호면 약 29%) "번호를 포함하지 않는다"는 가끔 실패했다(#157).
+            // 형식을 지키면서 번호를 드러내는 실수(번호를 0으로 채운 12자리)는 따로 막는다. 무작위가 우연히 같을 확률은 1/36^12 다
+            assertThat(gone.getLoginId()).matches("deleted-[a-z0-9]{12}")
+                    .isNotEqualTo(String.format("deleted-%012d", memberId))
                     .isNotEqualTo(loginId);
             assertThat(gone.getNickname()).isEqualTo("탈퇴한 회원");
             assertThat(gone.getDeletedAt()).isNotNull();
+            // 비밀번호: 해시가 바뀌었고, 원래 비밀번호로는 새 해시와 맞지 않는다(아래 로그인 확인은 비밀번호 비교 전에 걸러져 이걸 잡지 못한다)
+            String hashAfter = passwordHashOf(memberId);
+            assertThat(hashAfter).isNotEqualTo(hashBefore);
+            assertThat(passwordEncoder.matches(PASSWORD, hashAfter)).isFalse();
             // 익명화한 아이디로도 로그인 처리가 회원을 찾지 않는다(비밀번호 비교 전에 거른다, 이중 방어)
             assertThatThrownBy(() -> userDetails.loadUserByUsername(gone.getLoginId()))
                     .isInstanceOf(UsernameNotFoundException.class);
+        }
+
+        /** member 행의 비밀번호 해시 컬럼을 그대로 읽는다. */
+        private String passwordHashOf(Long memberId) {
+            return jdbc.queryForObject("select password_hash from member where id = ?", String.class, memberId);
         }
 
         @Test
