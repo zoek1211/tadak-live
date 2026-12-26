@@ -80,7 +80,9 @@ class LiveBroadcastWebTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(html).contains("지금 타는 중", "다시 보기", "목록의 라이브", "목록의 녹화방송",
-                "href=\"/live/" + liveId + "\"", "href=\"" + recordedUrl + "\"", "타는 중", "불가에 0명");
+                "href=\"/live/" + liveId + "\"", "href=\"" + recordedUrl + "\"", "타는 중", "불가에 0명",
+                // 라이브가 있으면 장면을 한 화면에 담고(home--live), 불 크기는 앉은 사람 수를 따른다(data-seated)
+                "home--live", "data-seated=\"0\"");
         assertThat(html.indexOf("목록의 라이브")).isLessThan(html.indexOf("목록의 녹화방송"));
     }
 
@@ -92,6 +94,16 @@ class LiveBroadcastWebTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("시청할 라이브")))
                 .andExpect(content().string(containsString("타는 중")));
+    }
+
+    /** 휴대폰에서는 문서 순서대로 쌓이므로, 이야기가 후원보다 먼저 나와야 영상 바로 아래에 온다. */
+    @Test
+    void 시청_화면은_이야기를_후원보다_먼저_둔다() throws Exception {
+        String liveId = startedId(mvc.perform(startLive("이야기 먼저").session(TestLogin.member(mvc))).andReturn().getResponse().getContentAsString());
+
+        String html = mvc.perform(get("/live/" + liveId)).andReturn().getResponse().getContentAsString();
+
+        assertThat(html).containsSubsequence("id=\"player\"", "id=\"comments\"", "장작 넣기");
     }
 
     @Test

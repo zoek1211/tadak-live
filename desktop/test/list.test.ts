@@ -34,6 +34,22 @@ describe("renderList", () => {
     expect(recorded[0].textContent).toContain("타닥이");
   });
 
+  it("라이브가 있으면 장면을 한 화면에 담고, 앉은 사람 수만큼 불을 키운다(5명 이상은 가장 큰 불)", () => {
+    const data = parseBroadcastList(sampleResponse);
+    const seatedWith = (viewerCount: number) => {
+      const lives = data.live.map((l) => ({ ...l, viewerCount }));
+      renderList(root, { kind: "ok", data: { ...data, live: lives } }, handlers());
+      return root.querySelector(".campfire__ground")?.getAttribute("data-seated");
+    };
+    expect(seatedWith(0)).toBe("0");
+    expect(seatedWith(3)).toBe("3");
+    expect(seatedWith(9)).toBe("5");
+    expect(root.querySelector(".home--live")).not.toBeNull();
+    // 타는 불이 없으면 큰 인사를 그대로 둔다
+    renderList(root, { kind: "ok", data: { ...data, live: [] } }, handlers());
+    expect(root.querySelector(".home--live")).toBeNull();
+  });
+
   it("카드를 누르면 해당 방송으로 처리기를 부른다", () => {
     const h = handlers();
     renderList(root, { kind: "ok", data: parseBroadcastList(sampleResponse) }, h);

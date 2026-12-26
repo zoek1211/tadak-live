@@ -57,7 +57,9 @@ function mainLive(item: LiveItem, h: ListHandlers): HTMLElement[] {
   );
   // 앱 안 웹 창에서 막히는 경우(결제 팝업 등)를 위한 우회. 웹에는 없는 앱 전용 버튼이라 옆에 앉기 아래 작은 글자 버튼으로 둔다
   const browser = button("button button-ghost button-small", "브라우저로 열기", () => h.onOpenLiveInBrowser(item));
-  const ground = el("div", { className: "campfire__ground" }, [
+  // data-seated: 앉은 사람 수만큼 불이 커진다. 5명 이상은 가장 큰 불(styles.css 의 --fire, 웹과 같은 규칙)
+  const seated = String(Math.min(item.viewerCount, 5));
+  const ground = el("div", { className: "campfire__ground", attrs: { "data-seated": seated } }, [
     fire("base"),
     el("div", { className: "campfire__info" }, [
       el("h3", { className: "campfire__title", text: item.title }),
@@ -195,8 +197,10 @@ export function renderList(root: HTMLElement, state: ListState, h: ListHandlers,
     root.replaceChildren(el("div", { className: "status error" }, [mascotFace("status-mascot", "sleepy"), el("p", { text: state.message }), retry]));
     return;
   }
+  const lives = onAirLives(state.data);
   root.replaceChildren(
-    el("div", { className: "home" }, [
+    // home--live: 라이브가 있으면 인사를 줄이고 방송 장면을 한 화면에 담는다(웹과 같다)
+    el("div", { className: lives.length > 0 ? "home home--live" : "home" }, [
       // 첫 화면: 웹 홈과 같은 큰 제목 한 줄과 한 문장.
       // 송출하지 않는 휴대폰 앱(canGoLive=false)에서는 "불을 피우고"를 빼야 불 피우기 버튼을 찾게 하지 않는다
       el("section", { className: "home-hero" }, [
@@ -205,7 +209,7 @@ export function renderList(root: HTMLElement, state: ListState, h: ListHandlers,
           text: canGoLive ? "휴대폰 하나로 불을 피우고, 불가에 둘러앉아 같이 봐요." : "불이 켜지면 불가에 둘러앉아 같이 봐요.",
         }),
       ]),
-      campfire(onAirLives(state.data), h, canGoLive),
+      campfire(lives, h, canGoLive),
       replayShelf(state.data.recorded, h),
     ]),
   );
