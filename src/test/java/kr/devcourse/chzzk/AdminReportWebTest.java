@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import kr.devcourse.chzzk.comment.BroadcastKind;
 import kr.devcourse.chzzk.comment.CommentService;
 import kr.devcourse.chzzk.live.LiveBroadcastService;
@@ -383,6 +385,33 @@ class AdminReportWebTest {
                     .andReturn().getResponse().getContentAsString();
             assertThat(html).doesNotContain("/admin/reports");
         }
+    }
+
+    /**
+     * 신고 수는 운영자가 신고를 알아채는 유일한 신호다(알림이 따로 없다). 0건일 때만 흐린 숫자(badge-zero)이고,
+     * 처리할 신고가 생기면 흐림이 빠져 불빛 색으로 보여야 한다. 템플릿의 조건이 뒤집히면 신고가 있어도 흐려져 놓친다.
+     */
+    @Test
+    void 머리글_신고_수는_0건일_때만_흐리고_처리할_신고가_생기면_또렷해진다() throws Exception {
+        // 같은 클래스의 다른 테스트가 남긴 신고를 모두 "문제 없음"으로 닫아 0건을 만든다(각 테스트는 제 신고를 새로 만든다)
+        for (ReportService.OpenReport open : reports.open()) {
+            mvc.perform(post("/admin/reports/" + open.id() + "/dismiss").session(admin));
+        }
+        assertThat(reports.openCount()).isZero();
+        assertThat(headerReportBadge()).isEqualTo("<span class=\"badge badge-zero\">0</span>");
+
+        MockHttpSession owner = MemberSessions.signUpAs(mvc, "흐림방송자");
+        MockHttpSession member = MemberSessions.signUpAs(mvc, "흐림회원");
+        report(member, "RECORDED", recordedBy(owner, "흐림 방송"), "흐림 신고");
+        assertThat(headerReportBadge()).isEqualTo("<span class=\"badge\">1</span>");
+    }
+
+    /** 운영자가 본 홈 머리글에서 "신고" 메뉴의 숫자 span 한 덩어리를 꺼낸다. */
+    private String headerReportBadge() throws Exception {
+        String html = mvc.perform(get("/broadcasts").session(admin)).andReturn().getResponse().getContentAsString();
+        Matcher m = Pattern.compile("신고\\s*(<span[^>]*>\\d+</span>)").matcher(html);
+        assertThat(m.find()).as("머리글의 신고 수").isTrue();
+        return m.group(1);
     }
 
     // ---------- 이용 정지 ----------
