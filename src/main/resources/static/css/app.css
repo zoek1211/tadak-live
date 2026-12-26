@@ -129,6 +129,10 @@ img, video { max-width: 100%; }
 .member-name:hover { color: var(--color-ember); background: var(--color-paper-3); }
 .member-name:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .inline-form { display: inline; margin: 0; }
+/* 운영자 메뉴의 처리 안 된 신고 수. 처리할 신고가 있으면(1 이상) 불빛 색으로 눈에 띄게, 0이면 흐리게 둔다.
+   배경 없는 알약의 좌우 여백 때문에 "신고"와 숫자가 두 메뉴처럼 떨어져 보여서 여백을 없앤다 */
+.header-actions .badge { padding: 0; color: var(--color-ember); font-variant-numeric: tabular-nums; }
+.header-actions .badge-zero { color: var(--color-muted); }
 
 /* ---------- 버튼: 둥근 알약, 굵은 Pretendard 글자 ---------- */
 
@@ -712,8 +716,6 @@ h3 { font-size: 1.1875rem; line-height: 1.3; }
     .header-actions .button-ghost { padding: 0 var(--space-2xs); }
     /* 닉네임도 같은 줄의 글자 링크와 같은 크기·여백으로. 색(ember)은 남겨 내 이름인 걸 알린다 */
     .header-actions .member-name { padding: 0 var(--space-2xs); font-size: var(--text-sm); }
-    /* 운영자 메뉴의 처리 안 된 신고 수: 배경 없는 알약의 여백 때문에 "신고"와 "0"이 두 메뉴처럼 떨어져 보였다. 여백을 없애 흐린 숫자로 붙인다 */
-    .header-actions .badge { padding: 0; color: var(--color-muted); }
     /* 메뉴가 두 줄로 접히지 않게 한 줄에 두고, 좁은 폰에서 넘치면 옆으로 넘긴다.
        흐림은 끝의 빈 여백(16px)에만 걸린다: 다 들어갈 때는 마지막 메뉴가 흐려지지 않고, 넘칠 때만 글자가 흐려져 더 있다는 걸 알린다 */
     .header-actions { flex-wrap: nowrap; gap: 0; width: 100%; padding-inline-end: var(--space-md); overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, black calc(100% - var(--space-md)), transparent); }
