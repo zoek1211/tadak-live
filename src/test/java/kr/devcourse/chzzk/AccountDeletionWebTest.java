@@ -435,8 +435,12 @@ class AccountDeletionWebTest {
             mvc.perform(deleteWith(me, PASSWORD)).andExpect(status().is3xxRedirection());
 
             Member gone = members.findById(memberId).orElseThrow();
-            assertThat(gone.getLoginId()).startsWith("deleted-").hasSize(20) // loginId 컬럼 길이(20)를 넘지 않는다
-                    .doesNotContain(String.valueOf(memberId)) // 회원 번호(DB 번호)를 드러내지 않는다
+            // 형식으로 확인한다: "deleted-" + 영문 소문자·숫자 12자 = loginId 컬럼 길이(20).
+            // 무작위 12자에는 회원 번호 숫자가 우연히 섞일 수 있어(한 자리 번호면 약 29%) "번호를 포함하지 않는다"는 가끔 실패했다(#157).
+            // 번호를 그대로 붙인 아이디("deleted-" + 번호)는 길이가 달라 이 형식을 통과하지 못한다.
+            // 무작위 12자 안에 번호를 섞지 않는다는 것은 만드는 쪽(AccountDeletionService.newAnonymousLoginId)이 회원 번호를 받지 않는 구조로 보장한다
+            assertThat(gone.getLoginId()).matches("deleted-[a-z0-9]{12}")
+                    .isNotEqualTo("deleted-" + memberId)
                     .isNotEqualTo(loginId);
             assertThat(gone.getNickname()).isEqualTo("탈퇴한 회원");
             assertThat(gone.getDeletedAt()).isNotNull();
