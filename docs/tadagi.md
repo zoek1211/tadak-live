@@ -22,7 +22,7 @@
 | `b` 인사 | `mascotPose(.., 'b')` | 로그인(`base`), 회원가입(`happy`) |
 | `c` 장작에 앉기 | `mascotFace` + `camp :: sitLimbs`(장작보다 나중에) | 홈 모닥불(`base`, `sleepy`), 앱 받기 모닥불(`wow`) |
 
-팔다리 좌표를 바꾸면 `mascotPose`, `sitLimbs`, `desktop/app-icon.svg` 세 곳을 함께 고칩니다. 아이콘의 팔다리(`id="limbs"` 묶음)가 `mascotPose` 의 `a` 자세와 다르면 `desktop/test/app-icon-limbs.test.ts` 가 실패합니다. `sitLimbs` 는 데스크톱 목록 장면에도 쓰이니 고친 뒤 `node scripts/gen-art.mjs` 를 돌립니다.
+팔다리 좌표를 바꾸면 `mascotPose`, `sitLimbs`, `desktop/app-icon.svg` 세 곳을 함께 고칩니다. 아이콘의 팔다리(`id="limbs"` 묶음)가 `mascotPose` 의 `a` 자세와 다르면 `desktop/test/app-icon-limbs.test.ts` 가 실패합니다. `sitLimbs` 는 데스크톱 목록 장면에도 쓰이니 고친 뒤 `node scripts/gen-art.mjs` 를 돌립니다. 몸 → 장작 → 손발로 겹치는 순서는 웹 세 자리(홈 타는 중·불 없음, 앱 받기)를 `CampfireSittingWebTest` 가, 데스크톱 목록 장면을 `desktop/test/list.test.ts` 가 지킵니다.
 
 얼굴 없는 **불꽃 아이콘**(목록의 "타는 중" 표시 등)은 타닥이가 아니므로 함께 바꾸지 않아도 됩니다.
 
