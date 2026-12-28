@@ -3,7 +3,7 @@
        바꿀 때는 docs/tadagi.md 를 따른다. 아이콘 변환기(resvg)는 CSS 변수와 OKLCH 를 못 읽어 tokens.css 색을 16진수로 옮겨 적었다 -->
   <defs>
     <!-- 밤하늘: 위는 night-top, 아래는 paper -->
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#06060f"/><stop offset="1" stop-color="#110905"/></linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#100605"/><stop offset="1" stop-color="#110905"/></linearGradient>
     <!-- 모닥불 불빛(glow) -->
     <radialGradient id="glow" cx="512" cy="800" r="420" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b45000" stop-opacity=".55"/><stop offset="1" stop-color="#b45000" stop-opacity="0"/></radialGradient>
   </defs>

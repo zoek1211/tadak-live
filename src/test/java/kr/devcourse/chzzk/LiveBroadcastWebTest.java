@@ -2,6 +2,8 @@ package kr.devcourse.chzzk;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -11,14 +13,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import java.nio.file.Path;
+import kr.devcourse.chzzk.live.LiveAudience;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.context.WebApplicationContext;
@@ -36,6 +42,10 @@ class LiveBroadcastWebTest {
 
     @Autowired
     WebApplicationContext context;
+
+    /** 실제로 시청자 소켓을 여러 개 붙이지 않고 시청 인원만 정하려고 감싼다. 정하지 않은 테스트에서는 원래대로 센다. */
+    @MockitoSpyBean
+    LiveAudience liveAudience;
 
     MockMvc mvc;
 
@@ -80,8 +90,25 @@ class LiveBroadcastWebTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(html).contains("지금 타는 중", "다시 보기", "목록의 라이브", "목록의 녹화방송",
-                "href=\"/live/" + liveId + "\"", "href=\"" + recordedUrl + "\"", "타는 중", "불가에 0명");
+                "href=\"/live/" + liveId + "\"", "href=\"" + recordedUrl + "\"", "타는 중", "불가에 0명",
+                // 라이브가 있으면 장면을 한 화면에 담고(home--live), 불 크기는 앉은 사람 수를 따른다(data-seated)
+                "home--live", "data-seated=\"0\"");
         assertThat(html.indexOf("목록의 라이브")).isLessThan(html.indexOf("목록의 녹화방송"));
+    }
+
+    /** 앱(desktop/test/list.test.ts)과 같은 규칙인지 본다: 다섯 명까지는 인원 그대로, 그보다 많으면 가장 큰 불. */
+    @ParameterizedTest
+    @CsvSource({"3, 3", "5, 5", "9, 5"})
+    void 홈의_불은_앉은_사람_수만큼_커지고_다섯_명에서_멈춘다(int audience, int seated) throws Exception {
+        startedId(mvc.perform(startLive("모이는 라이브").session(TestLogin.member(mvc))).andReturn().getResponse().getContentAsString());
+        doReturn(audience).when(liveAudience).count(anyLong());
+
+        String html = mvc.perform(get("/broadcasts"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // 불 크기는 멈춰도 글자의 인원은 실제 수를 보여준다
+        assertThat(html).contains("data-seated=\"" + seated + "\"", "불가에 " + audience + "명");
     }
 
     @Test
@@ -92,6 +119,16 @@ class LiveBroadcastWebTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("시청할 라이브")))
                 .andExpect(content().string(containsString("타는 중")));
+    }
+
+    /** 휴대폰에서는 문서 순서대로 쌓이므로, 이야기가 후원보다 먼저 나와야 영상 바로 아래에 온다. */
+    @Test
+    void 시청_화면은_이야기를_후원보다_먼저_둔다() throws Exception {
+        String liveId = startedId(mvc.perform(startLive("이야기 먼저").session(TestLogin.member(mvc))).andReturn().getResponse().getContentAsString());
+
+        String html = mvc.perform(get("/live/" + liveId)).andReturn().getResponse().getContentAsString();
+
+        assertThat(html).containsSubsequence("id=\"player\"", "id=\"comments\"", "장작 넣기");
     }
 
     @Test

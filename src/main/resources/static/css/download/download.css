@@ -165,7 +165,7 @@
 .dl-fire::before { content: ""; position: absolute; left: 50%; top: -60px; width: min(560px, 100%); height: 300px; transform: translateX(-50%); background: radial-gradient(closest-side, var(--color-glow), transparent); z-index: -1; }
 
 /* 첫 화면의 숲은 머리글 아래가 아니라 화면 아래쪽(장작 위 타닥이 뒤)에 선다. 글과 받기 버튼은 숲 위 층에 그린다 */
-.dl-hero > .camp-backdrop { top: auto; bottom: 0; }
+.dl-hero > .camp-backdrop { top: auto; bottom: 0; opacity: 0.5; } /* 받기 안내 글이 숲 위에 놓인다: 글이 먼저 읽히게 숲을 가라앉힌다 */
 .dl-hero > .wrap { position: relative; }
 
 /* ---------- 처음 열기 ---------- */

@@ -22,7 +22,7 @@ function build([tag, attrs, children]: ArtNode, extraClass?: string): SVGElement
 
 /** 밤하늘의 별(화면 맨 위, 머리글 뒤까지) */
 export const stars = (): SVGElement => build(data.stars);
-/** 소나무 숲 두 겹(지금 타는 중 장면 뒤) */
+/** 노을을 등진 소나무 숲 세 겹(지금 타는 중 장면 뒤) */
 export const treeline = (): SVGElement => build(data.treeline);
 /** 엇갈려 쌓은 장작 두 개(타닥이가 이 위에서 탄다) */
 export const logs = (): SVGElement => build(data.logs);

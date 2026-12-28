@@ -14,7 +14,7 @@
   --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
 
   /* 밤(바탕) → 숯(카드) → 한 단 밝은 숯: 다크 화면에서는 밝기 한 단이 곧 높이다 */
-  --color-paper: oklch(15% 0.018 55);        /* 숯빛 밤: 캠프장 시안(숯불만)의 바탕 */
+  --color-paper: oklch(15% 0.018 55);        /* 숯빛 땅: 노을 아래쪽이 이 색으로 가라앉는다 */
   --color-paper-2: oklch(21% 0.022 52);      /* 숯: 카드, 방송 화면 자리 */
   --color-paper-3: oklch(25% 0.024 52);      /* 숯 위: 마우스를 올린 칸 */
   --color-deep: oklch(15.3% 0.007 56.2);     /* 깊은 밤 #0e0b09: 터미널 명령 칸 */
@@ -39,10 +39,14 @@
   --color-danger: oklch(75.8% 0.145 29);     /* 오류 글자 #ff8a7a */
 
   /* 캠프장 장면(홈의 밤하늘, 숲, 장작)과 다듬은 마스코트의 색 */
-  --color-night-top: oklch(13% 0.02 280);    /* 하늘 맨 위만 아주 살짝 밤색: 아래로 갈수록 숯빛 밤(--color-paper)으로 */
+  --color-night-top: oklch(14% 0.02 35);     /* 하늘 맨 위: 이미 밤이 내린 쪽 */
+  --color-dusk: oklch(30% 0.075 38);         /* 지평선의 노을: 해가 막 진 붉은 하늘 */
+  --color-dusk-haze: oklch(58% 0.13 48);     /* 나무 사이로 새는 마지막 빛(그림에서 반투명으로 쓴다) */
   --color-star: oklch(94% 0.04 85);
-  --color-pine-back: oklch(19% 0.02 60);     /* 뒷줄 소나무: 밤보다 한 단 밝아 멀리 있어 보인다 */
-  --color-pine-front: oklch(12% 0.012 55);   /* 앞줄 소나무: 밤보다 어둡게 */
+  --color-pine-far: oklch(27% 0.06 36);      /* 맨 뒷줄 소나무: 노을에 거의 녹아든다 */
+  --color-pine-back: oklch(20% 0.04 36);     /* 가운뎃줄 소나무 */
+  --color-pine-front: oklch(12% 0.02 40);    /* 앞줄 소나무: 노을을 등진 검은 윤곽 */
+  --color-pine-rim: oklch(29% 0.065 45);     /* 모닥불 쪽 면에 닿은 불빛. 노을보다 어두워야 나무 윤곽이 남는다 */
   --color-glow: oklch(55% 0.15 50 / 0.4);    /* 모닥불이 땅에 번지는 빛 */
   --color-log: oklch(40% 0.06 50);           /* 장작, 통나무 벤치 */
   --color-log-2: oklch(34% 0.055 45);
