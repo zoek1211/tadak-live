@@ -3,6 +3,7 @@ name: Desktop
 # 데스크톱 앱(desktop/). PR: 테스트·타입 검사·화면 빌드(vite). Windows·macOS 앱 빌드와 Rust 테스트(macOS)는
 #   앱 껍데기(src-tauri, 의존성, 이 워크플로)가 바뀐 PR에서만 돈다(릴리스 없음). iOS·Android 전용 파일만 바뀐 PR은 건너뛴다.
 # main 푸시(desktop/** 변경): 같은 빌드 후 GitHub Release desktop-v0.1.<실행 번호>(latest)에 고정 이름 파일을 올린다.
+#   iOS·Android 전용 파일이나 테스트만 바뀌었으면(마지막 릴리스 기준) 빌드만 하고 릴리스는 건너뛴다(내용이 같은 새 버전이 나가지 않게, #156).
 # 앱 styles.css 가 웹 tokens.css·base.css 를 그대로 불러오므로(색을 한 곳에서만 바꾼다) 두 파일이 바뀌어도 돈다.
 # 앱 그림 데이터(src/art-data.ts)는 웹 fragments/camp.html·layout.html 에서 만들므로, PR 에서는 두 템플릿이 바뀌어도 돈다
 #   (그림이 낡았는지 확인만 한다. main 푸시 목록에는 넣지 않는다: 웹 템플릿만 바뀐 병합마다 앱 릴리스가 새로 나가지 않게).
@@ -13,6 +14,7 @@ on:
             "src/main/resources/templates/fragments/camp.html", "src/main/resources/templates/fragments/layout.html"]
   push:
     branches: [main]
+    # 여기를 바꾸면 desktop/scripts/release-scope.mjs 의 RELEASE_PATHS 도 같이 바꾼다(테스트가 비교한다)
     paths: ["desktop/**", ".github/workflows/desktop.yml", "src/main/resources/static/css/tokens.css", "src/main/resources/static/css/base.css"]
   workflow_dispatch:
 
@@ -36,40 +38,47 @@ jobs:
     outputs:
       # build 작업이 돌지 정한다. PR이 아니면 항상 'true'
       native: ${{ steps.changes.outputs.native }}
+      # release 작업이 돌지 정한다. main 푸시에서만 마지막 릴리스 이후의 변경으로 거르고, 수동 실행은 항상 'true'
+      release: ${{ steps.changes.outputs.release }}
     steps:
       - uses: actions/checkout@v4
         with:
           # PR 체크아웃은 "PR을 base에 합친 커밋"이라, 바로 위 커밋(HEAD^1)이 base다. 비교에 2개면 충분하다
           fetch-depth: 2
-      - name: 앱 껍데기 변경 판정
+      - name: 빌드·릴리스 여부 판정
         id: changes
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # 최신 릴리스 태그를 읽는다
         run: |
-          # 화면 코드(src/, index.html 등) 변경은 Rust 빌드를 깨뜨릴 수 없고, 아래 '화면 빌드'로 확인된다.
-          # 앱 빌드에 영향을 주는 파일이 바뀐 PR에서만 Windows·macOS 빌드를 돌린다.
-          # vite.config.ts·tsconfig.json 은 '화면 빌드'로 검증되므로 목록에 없다. 앱 번들에 영향을 주는
-          # 설정을 다른 파일에 두게 되면 아래 정규식에 그 파일을 더한다
-          if [ "$EVENT" != pull_request ]; then
-            echo "native=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          # iOS·Android 전용 파일은 Windows(nsis)·macOS(dmg) 번들에 들어가지도, 읽히지도 않는다:
-          #   gen/apple·gen/android(Xcode·Gradle 프로젝트), Info.ios.plist, tauri.ios/android.conf.json(모바일 빌드에서만 병합).
-          #   그래서 먼저 빼고 판정한다. capabilities/mobile.json 은 빼지 않는다: tauri-build 가 데스크톱 빌드에서도
-          #   capabilities/ 전체를 읽어 검사하므로 깨지면 데스크톱 빌드도 깨진다.
-          # 대가: iOS 전용 변경이 데스크톱 패키징을 깨뜨리는 드문 경우는 main 푸시 빌드에서야 드러난다.
-          # grep -v 는 남는 줄이 없으면 1로 끝나므로(Actions bash 는 -e) || true 로 막는다
+          # 여기서는 "무엇과 비교할지"만 정한다. 어떤 파일이 빌드·릴리스 이유가 되는지는 scripts/release-scope.mjs 에 있다
+          case "$EVENT" in
+            pull_request) base="HEAD^1" ;;
+            push)
+              # 직전 푸시(github.event.before)가 아니라 마지막 릴리스와 비교한다. 앞 푸시의 릴리스가 실패했으면
+              #   그 변경도 아직 사용자에게 안 나갔으므로, 이번 푸시가 iOS 전용이어도 릴리스해야 한다.
+              # 릴리스 작업이 태그를 $GITHUB_SHA 에 달아 두므로 태그가 곧 릴리스된 커밋이다. 얕은 체크아웃에는 없어 따로 받는다.
+              # 못 찾으면(첫 릴리스, API 오류) 거르지 않고 릴리스한다: 같은 내용이 한 번 더 나가는 것보다
+              #   바뀐 내용이 안 나가는 쪽이 나쁘다
+              if tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" \
+                && git fetch --no-tags --depth=1 origin "refs/tags/$tag"; then
+                echo "비교 기준: $tag"
+                base=FETCH_HEAD
+              else
+                printf 'native=true\nrelease=true\n' | tee -a "$GITHUB_OUTPUT"; exit 0
+              fi ;;
+            *)  # 수동 실행은 변경 내용과 상관없이 빌드·릴리스한다
+              printf 'native=true\nrelease=true\n' | tee -a "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+          # git diff 를 함수나 파이프 안에 넣지 않는다: 그러면 실패해도 -e 에 안 걸려 "바뀐 것 없음"으로 넘어간다
           # --no-renames: 기본은 옮긴 파일의 도착 경로만 나온다. 데스크톱이 읽던 파일을 gen/apple 로 옮기면
-          #   제외 규칙에 걸려 빌드를 건너뛰므로, 삭제+추가로 펼쳐 출발 경로도 판정에 넣는다
-          changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"
+          #   모바일 전용으로 보여 건너뛰므로, 삭제+추가로 펼쳐 출발 경로도 판정에 넣는다
+          # core.quotePath=false: 기본은 한글 경로를 "desktop/\355..." 처럼 따옴표로 감싸, desktop/ 으로 시작하지 않는 것으로 보인다
+          changed="$(git -c core.quotePath=false diff --no-renames --name-only "$base" HEAD)"
           echo "$changed"
-          desktop_changed="$(grep -vE '^desktop/src-tauri/(gen/(apple|android)/|Info\.ios\.plist$|tauri\.(ios|android)\.conf\.json$)' <<< "$changed" || true)"
-          if grep -qE '^(desktop/src-tauri/|desktop/package\.json$|desktop/pnpm-lock\.yaml$|\.github/workflows/desktop\.yml$)' <<< "$desktop_changed"; then
-            echo "native=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "native=false" >> "$GITHUB_OUTPUT"
-          fi
+          result="$(node scripts/release-scope.mjs "$EVENT" <<< "$changed")"
+          echo "$result" | tee -a "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: desktop/package.json
@@ -174,8 +183,9 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # check 는 판정 결과(outputs)를 읽으려고 넣는다. needs 에 직접 적은 작업의 outputs 만 보인다
+    needs: [check, build]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
