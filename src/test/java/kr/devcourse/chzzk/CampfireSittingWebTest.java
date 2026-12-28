@@ -22,7 +22,9 @@ import org.springframework.web.context.WebApplicationContext;
 /**
  * 장작에 앉은 타닥이(#164의 ⓒ 자세)가 웹 모닥불마다 몸 → 장작 → 손발 순서로 그려지는지 본다(#168).
  *
- * CSS 에 z-index 가 없어 HTML 순서가 곧 겹치는 순서다. 손발(camp :: sitLimbs)이 장작(camp :: logs)보다 앞서면
+ * 몸·장작·손발 세 조각에는 z-index 가 없어 HTML 순서가 곧 겹치는 순서다(app.css 의 다른 z-index 는 모닥불을 감싸는
+ * 바깥 상자 등에만 있다). 그래서 이 테스트는 HTML 순서만 본다: 나중에 세 조각 중 하나에 z-index 를 주면 화면 순서가
+ * 바뀌어도 이 테스트로는 잡지 못한다. 손발(camp :: sitLimbs)이 장작(camp :: logs)보다 앞서면
  * 손발이 장작 뒤로 숨어 타닥이가 다시 서 있는 것처럼 보인다. 웹은 홈 두 곳(타는 중, 불 없음)과 앱 받기 한 곳에서
  * 손으로 배치하므로 한 곳만 어긋나기 쉽다. 데스크톱은 desktop/test/list.test.ts 가 같은 순서를 지킨다.
  *
@@ -33,12 +35,18 @@ class CampfireSittingWebTest {
     @TempDir
     static Path dataDir;
 
-    /** 모닥불 상자의 시작. 다음 모닥불 시작(또는 문서 끝)까지를 한 모닥불의 내용으로 본다 */
+    /** 모닥불 상자의 시작 */
     private static final String FIRE_START = "class=\"campfire__fire\"";
 
     /**
+     * 모닥불 상자의 끝. 상자 안에는 span(불티)과 svg(몸·장작·손발)만 있고 div 가 없어, 시작 뒤 첫 닫는 div 가 곧 상자의 끝이다.
+     * 나중에 상자 안에 div 를 넣으면 조각이 일찍 끊겨 손발을 못 찾으므로, 테스트가 조용히 통과하지 않고 실패로 알려 준다.
+     */
+    private static final String FIRE_END = "</div>";
+
+    /**
      * html 안의 모닥불이 expectedFires 개이고, 모두 몸 → 장작 → 손발 순서인지 확인한다.
-     * 각 모닥불 안에서 처음 나오는 위치만 보므로, 그 뒤에 이어지는 페이지 내용은 결과에 영향을 주지 않는다.
+     * 상자 안만 보므로, 손발이 상자 밖으로 나가면(position: absolute 기준 상자가 바뀌어 몸과 떨어진다) 실패한다.
      */
     static void assertSittingOrder(String html, int expectedFires) {
         List<String> fires = firesIn(html);
@@ -55,14 +63,16 @@ class CampfireSittingWebTest {
         }
     }
 
-    /** html 을 모닥불 시작 위치마다 잘라, 각 모닥불부터 다음 모닥불 직전까지의 글자를 돌려준다 */
+    /** html 에서 모닥불 상자마다 여는 태그부터 닫는 div 직전까지의 글자를 돌려준다 */
     private static List<String> firesIn(String html) {
         List<String> fires = new ArrayList<>();
         int at = html.indexOf(FIRE_START);
         while (at >= 0) {
-            int next = html.indexOf(FIRE_START, at + FIRE_START.length());
-            fires.add(html.substring(at, next < 0 ? html.length() : next));
-            at = next;
+            int end = html.indexOf(FIRE_END, at);
+            // 닫는 div 가 없을 리 없지만, 있다면 HTML 이 깨진 것이니 바로 알린다
+            assertThat(end).as("모닥불 상자의 닫는 div").isGreaterThan(at);
+            fires.add(html.substring(at, end));
+            at = html.indexOf(FIRE_START, end);
         }
         return fires;
     }
