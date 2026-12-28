@@ -113,6 +113,26 @@ describe("renderList", () => {
     expect(mark!.querySelector(".brand-mascot__line")).not.toBeNull();
   });
 
+  /**
+   * 모닥불 안에서는 자식 순서가 곧 겹치는 순서다: 몸 → 장작 → 손발. 손발이 장작보다 앞서면 장작 뒤로 숨어
+   * 다시 서 있는 것처럼 보이는데, 그림 데이터 테스트로는 잡히지 않는다(#166).
+   * 불티 개수는 표정마다 달라(타는 불 3개, 불 없음 0개) 전체 목록 대신 셋의 앞뒤만 비교한다.
+   */
+  it.each([
+    ["라이브가 있을 때", parseBroadcastList(sampleResponse)],
+    ["타는 불이 없을 때", { live: [], recorded: [] }],
+  ])("%s 장작 위 타닥이는 몸, 장작, 손발 순서로 겹쳐 손발이 장작 앞에 온다", (_, data) => {
+    renderList(root, { kind: "ok", data }, handlers());
+    const fire = root.querySelector(".campfire__fire");
+    expect(fire, "모닥불(.campfire__fire)을 찾지 못했어요").not.toBeNull();
+    const children = [...fire!.children];
+    const at = (selector: string) => children.findIndex((c) => c.matches(selector));
+    const [body, logs, limbs] = [at(".campfire__mascot"), at(".camp-logs"), at(".campfire__limbs")];
+    expect([body, logs, limbs].every((i) => i >= 0), "몸·장작·손발 중 빠진 것이 있어요").toBe(true);
+    expect(body).toBeLessThan(logs);
+    expect(logs).toBeLessThan(limbs);
+  });
+
   it("옆에 앉기를 누르면 첫 라이브로 onOpenLive 를 부른다", () => {
     const h = handlers();
     renderList(root, { kind: "ok", data: parseBroadcastList(sampleResponse) }, h);
