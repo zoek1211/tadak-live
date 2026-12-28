@@ -6,11 +6,23 @@
 
 | 자리 | 파일 | 다른 점 |
 | --- | --- | --- |
-| 웹의 모든 타닥이(머리글 로고, 바닥글, "타는 중" 배지, 카드 화면 윗변, 홈 모닥불, 앱 받기 화면) | `src/main/resources/templates/fragments/layout.html`의 `mascotFace` 조각 하나(표정 `base`·`happy`·`wow`·`sleepy`·`sorry`) | 웹 화면은 이 조각을 `th:replace`로 불러 쓰므로 복사본이 아니다. 호박색 배지 위에서는 몸만 어두운 빨강(`--color-flame-badge`)으로 칠한다. 색은 `app.css`의 `.brand-mascot__*` 클래스가 토큰으로 칠한다 |
+| 웹의 모든 타닥이(머리글 로고, 바닥글, "타는 중" 배지, 카드 화면 윗변, 홈 모닥불, 앱 받기 화면) | `src/main/resources/templates/fragments/layout.html`의 `mascotFace` 조각 하나(표정 `base`·`happy`·`wow`·`sleepy`·`sorry`). 팔다리는 같은 파일의 `mascotPose`(자세 `a` 서 있기·`b` 인사)와 `fragments/camp.html`의 `sitLimbs`(장작에 앉기)가 `mascotFace` 둘레에 덧그린다 | 웹 화면은 이 조각을 `th:replace`로 불러 쓰므로 복사본이 아니다. 호박색 배지 위에서는 몸만 어두운 빨강(`--color-flame-badge`)으로 칠한다. 색은 `app.css`의 `.brand-mascot__*` 클래스가 토큰으로 칠한다 |
 | 데스크톱 앱 머리글 로고 | `desktop/index.html` (`brand-mascot brand-mascot--face brand-mark`) | 웹 머리글과 같은 `mascotFace` 기본 표정(큰 판), 같은 `.brand-mascot__*` 클래스. 색은 `desktop/src/styles.css`가 웹 토큰으로 칠한다. `test/brand-logo.test.ts` 가 `art-data.ts` 의 `faceBase` 와 같은지 확인한다(그래서 `gen-art.mjs` 를 먼저 돌린다) |
 | 데스크톱 앱 목록 장면(배지, 장작 위 타닥이, 별·숲·장작) | `desktop/src/art-data.ts` (자동 생성), `desktop/src/art.ts` | 웹 `mascotFace`(base, sleepy)와 `fragments/camp.html`을 옮긴 데이터. 손으로 고치지 않는다: 웹 그림을 바꾼 뒤 `desktop/` 에서 `node scripts/gen-art.mjs` 로 다시 만든다 |
-| 앱 아이콘 원본 | `desktop/app-icon.svg` | 웹 `mascotFace` 기본 표정과 같은 큰 판. 밤하늘 타일, 별, 아래 불빛 위에 그린다. 아이콘 변환기가 CSS 변수와 OKLCH를 못 읽어 `tokens.css` 색을 16진수로 적었다 |
+| 앱 아이콘 원본 | `desktop/app-icon.svg` | 웹 `mascotPose(.., 'base', 'a')`(팔다리 달린 기본 표정)와 같은 모양. 밤하늘 타일, 별, 아래 불빛 위에 그린다. 아이콘 변환기가 CSS 변수와 OKLCH를 못 읽어 `tokens.css` 색을 16진수로 적었다 |
 | 파비콘 | `src/main/resources/static/favicon.svg` | 16px 탭 아이콘이라 속불·얼굴 없이 몸·눈·볼만 그린 단순한 판(웹 조각과 다른 유일한 모양), 투명 바탕. 색은 16진수(앱 아이콘과 같은 이유) |
+
+## 팔다리(자세)가 쓰이는 자리
+
+팔다리는 큰 자리에만 답니다. 머리글 로고·바닥글·"타는 중" 배지·파비콘처럼 36px 아래 작은 자리는 몸만 둡니다(#164).
+
+| 자세 | 그리는 곳 | 쓰는 자리 |
+| --- | --- | --- |
+| `a` 서 있기 | `mascotPose(.., 'a')` | 앱 받기 "왜 경고가 뜨나요?"(`sorry`), 앱 아이콘 |
+| `b` 인사 | `mascotPose(.., 'b')` | 로그인(`base`), 회원가입(`happy`) |
+| `c` 장작에 앉기 | `mascotFace` + `camp :: sitLimbs`(장작보다 나중에) | 홈 모닥불(`base`, `sleepy`), 앱 받기 모닥불(`wow`) |
+
+팔다리 좌표를 바꾸면 `mascotPose`, `sitLimbs`, `desktop/app-icon.svg` 세 곳을 함께 고칩니다. 데스크톱 앱 목록 장면(`art-data.ts`)은 아직 팔다리 없이 몸만 옮겨 씁니다.
 
 얼굴 없는 **불꽃 아이콘**(목록의 "타는 중" 표시 등)은 타닥이가 아니므로 함께 바꾸지 않아도 됩니다.
 

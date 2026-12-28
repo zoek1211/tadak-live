@@ -39,8 +39,10 @@
                 <div class="campfire__fire">
                     <!--/* 불티 세 개가 위로 날아오른다(장식) */-->
                     <span class="campfire__spark" aria-hidden="true"></span><span class="campfire__spark" aria-hidden="true"></span><span class="campfire__spark" aria-hidden="true"></span>
+                    <!--/* 장작에 앉은 타닥이: 몸 → 장작 → 팔·발(장작 앞) 순서로 겹쳐, 엉덩이는 장작 뒤로 가려지고 손발은 장작에 걸친다 */-->
                     <svg th:replace="~{fragments/layout :: mascotFace('campfire__mascot', 'base')}"></svg>
                     <svg th:replace="~{fragments/camp :: logs}"></svg>
+                    <svg th:replace="~{fragments/camp :: sitLimbs}"></svg>
                 </div>
                 <div class="campfire__info">
                     <h3 class="campfire__title" th:text="${main.title}">제목</h3>
@@ -81,8 +83,10 @@
         <!--/* 타는 불이 없을 때: 장작 위에서 마스코트가 졸고 있다. 할 일은 하나, 불 피우기 */-->
         <div class="campfire__ground campfire__ground--quiet" th:if="${#lists.isEmpty(onAirLives)}">
             <div class="campfire__fire">
+                <!--/* 장작에 앉은 타닥이: 몸 → 장작 → 팔·발(장작 앞) 순서로 겹쳐, 엉덩이는 장작 뒤로 가려지고 손발은 장작에 걸친다 */-->
                 <svg th:replace="~{fragments/layout :: mascotFace('campfire__mascot', 'sleepy')}"></svg>
                 <svg th:replace="~{fragments/camp :: logs}"></svg>
+                <svg th:replace="~{fragments/camp :: sitLimbs}"></svg>
             </div>
             <div class="campfire__info">
                 <p class="campfire__title">아직 타는 불이 없어요.</p>

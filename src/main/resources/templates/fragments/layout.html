@@ -116,6 +116,23 @@
         </th:block>
     </th:block>
 </svg>
+<!--/* 팔다리 달린 타닥이(#164). 큰 자리(카드 화면 윗변, 앱 받기의 "왜 경고가 뜨나요?")에만 쓰고, 작은 자리(머리글·바닥글·배지)는
+       mascotFace 그대로 둔다: 36px 아래에서는 팔다리가 지저분해 보인다.
+       pose: a(서 있기: 팔을 옆으로 내림) · b(인사: 오른팔을 위로). 장작에 앉은 c 자세는 장작 앞에 손발을 그려야 해서 camp.html 의 sitLimbs 가 맡는다.
+       얼굴은 mascotFace 를 안쪽 24x24 칸에 그대로 끼워 한 곳에서만 그린다(데스크톱 gen-art.mjs 도 mascotFace 를 그대로 읽는다).
+       팔다리가 24x24 판 밖으로 나오므로 바깥 viewBox 를 -1 0 26 25 로 넓혔다. 그래서 같은 크기 칸에서 몸은 조금 작아진다 */-->
+<svg th:fragment="mascotPose(extraClass, mood, pose)" th:class="'brand-mascot brand-mascot--pose ' + ${extraClass}" viewBox="-1 0 26 25" aria-hidden="true" focusable="false">
+    <!--/* 팔과 발은 몸 뒤에 먼저 그려 몸에 붙어 보이게 한다. 색은 몸 테두리와 같은 진한 불색 */-->
+    <ellipse class="brand-mascot__edge" cx="5.6" cy="17.4" rx=".85" ry="1.6" transform="rotate(40 5.6 17.4)"/>
+    <th:block th:switch="${pose}">
+        <!--/* 인사: 오른팔(화면 오른쪽)을 들어 흔든다 */-->
+        <ellipse th:case="'b'" class="brand-mascot__edge" cx="18.9" cy="12.6" rx=".85" ry="1.6" transform="rotate(35 18.9 12.6)"/>
+        <ellipse th:case="*" class="brand-mascot__edge" cx="18.4" cy="17.4" rx=".85" ry="1.6" transform="rotate(-40 18.4 17.4)"/>
+    </th:block>
+    <ellipse class="brand-mascot__edge" cx="9.9" cy="22.1" rx="1.6" ry=".85"/>
+    <ellipse class="brand-mascot__edge" cx="14.1" cy="22.1" rx="1.6" ry=".85"/>
+    <svg x="0" y="0" width="24" height="24" th:insert="~{fragments/layout :: mascotFace('', ${mood})}"></svg>
+</svg>
 <!--/* 모든 화면 바닥글. 스토어 심사자와 이용자가 어느 화면에서든 처리방침·지원으로 갈 수 있게 한다(SPEC-legal-pages.md 가정 7).
        불가를 떠날 때 건네는 인사 한 줄과 마스코트로 닫는다 */-->
 <footer th:fragment="footer" class="site-footer">
