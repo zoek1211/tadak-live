@@ -182,7 +182,7 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
 | [desktop/src-tauri/tauri.conf.json](desktop/src-tauri/tauri.conf.json) | 앱 이름·식별자(`live.tadak.desktop`)·창·CSP, 번들 설정(macOS ad-hoc 서명 `-`, 최소 macOS 11) |
 | [desktop/src-tauri/capabilities/default.json](desktop/src-tauri/capabilities/default.json) | 권한: 로컬 앱 창에만 창 열기·브라우저 열기. 원격 웹 창에는 권한 없음 |
 | [desktop/package.json](desktop/package.json) · [pnpm-lock.yaml](desktop/pnpm-lock.yaml) | 프런트엔드 의존성(pnpm 버전 고정) |
-| [.github/workflows/desktop.yml](.github/workflows/desktop.yml) | PR(`desktop/` 변경): 테스트·타입 검사 + 빌드만. `main` 푸시(`desktop/` 변경): 버전 `0.1.<실행 번호>` 로 Windows NSIS `.exe`(x64)·macOS 유니버설 `.dmg` 빌드 → Release `desktop-v0.1.N`(latest)에 고정 이름으로 올림 |
+| [.github/workflows/desktop.yml](.github/workflows/desktop.yml) | PR(`desktop/` 변경): 테스트·타입 검사 + 빌드만. `main` 푸시(`desktop/` 변경): 버전 `0.1.<실행 번호>` 로 Windows NSIS `.exe`(x64)·macOS 유니버설 `.dmg` 빌드 → Release `desktop-v0.1.N`(latest)에 고정 이름으로 올림. iOS·Android 전용 파일이나 테스트만 바뀐 푸시는 빌드만 하고 릴리스는 건너뜀 |
 
 - 앱이 붙는 서버 주소는 빌드할 때 저장소 변수 `TADAK_HOST` 로 정합니다(`VITE_TADAK_API_BASE=https://<TADAK_HOST>`).
 - 설치 파일 이름은 고정입니다: `Tadak-Live-windows-x64-setup.exe`, `Tadak-Live-macos-universal.dmg`. 그래서 `https://github.com/zoek1211/tadak-live/releases/latest/download/<파일 이름>` 이 항상 최신 파일입니다.
@@ -441,7 +441,7 @@ gh workflow run deploy.yml                           # 또는 main 에 PR 병합
 deploy/oci/verify.sh --app                           # 앱·헬스·쿠키·목록 API·다운로드 링크까지 확인
 ```
 
-`desktop/` 을 바꾼 커밋이 `main` 에 들어가면 `desktop.yml` 이 설치 파일을 Release에 올립니다(처음 한 번은 `gh workflow run desktop.yml`). 그 뒤 `/download` 의 받기 버튼이 그 파일을 내려줍니다.
+`desktop/` 을 바꾼 커밋이 `main` 에 들어가면 `desktop.yml` 이 설치 파일을 Release에 올립니다(iOS·Android 전용 파일이나 테스트만 바뀌면 올리지 않음, 처음 한 번은 `gh workflow run desktop.yml`). 그 뒤 `/download` 의 받기 버튼이 그 파일을 내려줍니다.
 
 **6. 손으로 확인**: 공개 주소에서 회원가입·로그인, 녹화방송 업로드·재생, 댓글, 다른 계정으로 장작 넣기(토스 테스트 결제), 휴대폰으로 불 피우기. 데스크톱 앱을 받아 목록·재생·웹 창이 되는지.
 

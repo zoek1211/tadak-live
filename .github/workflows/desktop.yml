@@ -3,6 +3,7 @@ name: Desktop
 # 데스크톱 앱(desktop/). PR: 테스트·타입 검사·화면 빌드(vite). Windows·macOS 앱 빌드와 Rust 테스트(macOS)는
 #   앱 껍데기(src-tauri, 의존성, 이 워크플로)가 바뀐 PR에서만 돈다(릴리스 없음). iOS·Android 전용 파일만 바뀐 PR은 건너뛴다.
 # main 푸시(desktop/** 변경): 같은 빌드 후 GitHub Release desktop-v0.1.<실행 번호>(latest)에 고정 이름 파일을 올린다.
+#   iOS·Android 전용 파일이나 테스트만 바뀐 푸시는 빌드만 하고 릴리스는 건너뛴다(내용이 같은 새 버전이 나가지 않게, #156).
 # 앱 styles.css 가 웹 tokens.css·base.css 를 그대로 불러오므로(색을 한 곳에서만 바꾼다) 두 파일이 바뀌어도 돈다.
 # 앱 그림 데이터(src/art-data.ts)는 웹 fragments/camp.html·layout.html 에서 만들므로, PR 에서는 두 템플릿이 바뀌어도 돈다
 #   (그림이 낡았는지 확인만 한다. main 푸시 목록에는 넣지 않는다: 웹 템플릿만 바뀐 병합마다 앱 릴리스가 새로 나가지 않게).
@@ -13,6 +14,7 @@ on:
             "src/main/resources/templates/fragments/camp.html", "src/main/resources/templates/fragments/layout.html"]
   push:
     branches: [main]
+    # 여기를 바꾸면 아래 '빌드·릴리스 여부 판정'의 push 정규식도 같이 바꾼다
     paths: ["desktop/**", ".github/workflows/desktop.yml", "src/main/resources/static/css/tokens.css", "src/main/resources/static/css/base.css"]
   workflow_dispatch:
 
@@ -36,40 +38,67 @@ jobs:
     outputs:
       # build 작업이 돌지 정한다. PR이 아니면 항상 'true'
       native: ${{ steps.changes.outputs.native }}
+      # release 작업이 돌지 정한다. main 푸시에서만 변경 내용으로 거르고, 수동 실행은 항상 'true'
+      release: ${{ steps.changes.outputs.release }}
     steps:
       - uses: actions/checkout@v4
         with:
           # PR 체크아웃은 "PR을 base에 합친 커밋"이라, 바로 위 커밋(HEAD^1)이 base다. 비교에 2개면 충분하다
           fetch-depth: 2
-      - name: 앱 껍데기 변경 판정
+      - name: 빌드·릴리스 여부 판정
         id: changes
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
+          # push 이벤트에만 있다: 푸시 직전의 main 커밋
+          BEFORE: ${{ github.event.before }}
         run: |
-          # 화면 코드(src/, index.html 등) 변경은 Rust 빌드를 깨뜨릴 수 없고, 아래 '화면 빌드'로 확인된다.
-          # 앱 빌드에 영향을 주는 파일이 바뀐 PR에서만 Windows·macOS 빌드를 돌린다.
-          # vite.config.ts·tsconfig.json 은 '화면 빌드'로 검증되므로 목록에 없다. 앱 번들에 영향을 주는
-          # 설정을 다른 파일에 두게 되면 아래 정규식에 그 파일을 더한다
-          if [ "$EVENT" != pull_request ]; then
-            echo "native=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
           # iOS·Android 전용 파일은 Windows(nsis)·macOS(dmg) 번들에 들어가지도, 읽히지도 않는다:
           #   gen/apple·gen/android(Xcode·Gradle 프로젝트), Info.ios.plist, tauri.ios/android.conf.json(모바일 빌드에서만 병합).
           #   그래서 먼저 빼고 판정한다. capabilities/mobile.json 은 빼지 않는다: tauri-build 가 데스크톱 빌드에서도
           #   capabilities/ 전체를 읽어 검사하므로 깨지면 데스크톱 빌드도 깨진다.
-          # 대가: iOS 전용 변경이 데스크톱 패키징을 깨뜨리는 드문 경우는 main 푸시 빌드에서야 드러난다.
+          mobile_only='^desktop/src-tauri/(gen/(apple|android)/|Info\.ios\.plist$|tauri\.(ios|android)\.conf\.json$)'
+
+          # 기준 커밋($1)부터 HEAD 까지 바뀐 파일에서 모바일 전용을 뺀 목록
           # grep -v 는 남는 줄이 없으면 1로 끝나므로(Actions bash 는 -e) || true 로 막는다
           # --no-renames: 기본은 옮긴 파일의 도착 경로만 나온다. 데스크톱이 읽던 파일을 gen/apple 로 옮기면
-          #   제외 규칙에 걸려 빌드를 건너뛰므로, 삭제+추가로 펼쳐 출발 경로도 판정에 넣는다
-          changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"
-          echo "$changed"
-          desktop_changed="$(grep -vE '^desktop/src-tauri/(gen/(apple|android)/|Info\.ios\.plist$|tauri\.(ios|android)\.conf\.json$)' <<< "$changed" || true)"
-          if grep -qE '^(desktop/src-tauri/|desktop/package\.json$|desktop/pnpm-lock\.yaml$|\.github/workflows/desktop\.yml$)' <<< "$desktop_changed"; then
-            echo "native=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "native=false" >> "$GITHUB_OUTPUT"
+          #   제외 규칙에 걸려 건너뛰므로, 삭제+추가로 펼쳐 출발 경로도 판정에 넣는다
+          desktop_changes() {
+            local changed
+            changed="$(git diff --no-renames --name-only "$1" HEAD)"
+            echo "$changed" >&2  # 로그에 남긴다(stdout 은 반환값)
+            grep -vE "$mobile_only" <<< "$changed" || true
+          }
+
+          native=true
+          release=true
+          if [ "$EVENT" = pull_request ]; then
+            # 화면 코드(src/, index.html 등) 변경은 Rust 빌드를 깨뜨릴 수 없고, 아래 '화면 빌드'로 확인된다.
+            # 앱 빌드에 영향을 주는 파일이 바뀐 PR에서만 Windows·macOS 빌드를 돌린다.
+            # vite.config.ts·tsconfig.json 은 '화면 빌드'로 검증되므로 목록에 없다. 앱 번들에 영향을 주는
+            # 설정을 다른 파일에 두게 되면 아래 정규식에 그 파일을 더한다
+            # 대가: iOS 전용 변경이 데스크톱 패키징을 깨뜨리는 드문 경우는 main 푸시 빌드에서야 드러난다.
+            release=false
+            files="$(desktop_changes HEAD^1)"
+            grep -qE '^(desktop/src-tauri/|desktop/package\.json$|desktop/pnpm-lock\.yaml$|\.github/workflows/desktop\.yml$)' <<< "$files" || native=false
+          elif [ "$EVENT" = push ]; then
+            # build 는 위의 안전망이라 항상 돌리고, 릴리스만 거른다.
+            # HEAD^1 이 아니라 BEFORE 와 비교한다: 한 번에 여러 커밋을 푸시하면 앞 커밋의 변경을 놓친다.
+            # 얕은 체크아웃에는 BEFORE 가 없을 수 있어 따로 받는다. 못 받으면(강제 푸시 등) 거르지 않고 릴리스한다:
+            #   같은 내용이 한 번 더 나가는 것보다 바뀐 내용이 안 나가는 쪽이 나쁘다
+            if git fetch --no-tags --depth=1 origin "$BEFORE"; then
+              files="$(desktop_changes "$BEFORE")"
+              # 테스트는 설치 파일에 들어가지 않는다. iOS 설정 변경은 대개 test/ios-release-settings.test.ts 와
+              #   같이 바뀌므로(#151, #158), 빼지 않으면 iOS 전용 병합이 거의 걸러지지 않는다
+              files="$(grep -v '^desktop/test/' <<< "$files" || true)"
+              # PR 과 달리 화면 코드만 바뀌어도 릴리스한다. 이 목록은 위 on.push.paths 와 맞춘다:
+              #   그 밖의 파일(docs/ 등)이 iOS 전용 변경과 함께 푸시돼도 릴리스 이유가 되지 않는다
+              grep -qE '^(desktop/|\.github/workflows/desktop\.yml$|src/main/resources/static/css/(tokens|base)\.css$)' <<< "$files" || release=false
+            fi
           fi
+          echo "native=$native release=$release"
+          echo "native=$native" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: desktop/package.json
@@ -174,8 +203,9 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # check 는 판정 결과(outputs)를 읽으려고 넣는다. needs 에 직접 적은 작업의 outputs 만 보인다
+    needs: [check, build]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
