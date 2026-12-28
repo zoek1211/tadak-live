@@ -281,7 +281,7 @@
 }
 .dl-why h2 { font-size: var(--text-title); font-weight: var(--display-weight); max-width: none; }
 .dl-why p { line-height: 1.7; }
-/* 미안해요 타닥이: 상자 오른쪽 위 모서리에 걸터앉는다. 제목은 왼쪽이라 가리지 않는다. 상자가 sticky(위치 지정)라 그 기준으로 놓인다 */
+/* 미안해요 타닥이: 상자 오른쪽 위 모서리에 서 있다(팔다리 달린 a 자세라 발이 윗변에 닿는다). 제목은 왼쪽이라 가리지 않는다. 상자가 sticky(위치 지정)라 그 기준으로 놓인다 */
 .dl-why__mascot { position: absolute; inset-block-start: -56px; inset-inline-end: var(--space-lg); width: 80px; height: 80px; filter: drop-shadow(0 8px 20px var(--color-glow)); }
 /* 상자 위로 솟은 머리만큼 위 칸과 띄운다(한 줄로 쌓인 좁은 화면에서 위 글과 겹치지 않게) */
 .dl-why { margin-block-start: var(--space-xl); }

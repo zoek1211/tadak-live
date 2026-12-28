@@ -4,7 +4,7 @@
 <body>
 <header th:replace="~{fragments/layout :: header}"></header>
 <main class="container narrow">
-    <!--/* 카드 윗변에 마스코트가 걸터앉아 화면의 기분을 알려 준다(장식, aria-hidden) */-->
+    <!--/* 카드 윗변에 서서 손을 흔드는 타닥이(mascotPose 의 b 자세): 들어오는 사람을 반긴다(장식, aria-hidden) */-->
     <svg th:replace="~{fragments/layout :: mascotPose('page-mascot', 'base', 'b')}"></svg>
     <h1>어서 와요</h1>
     <p class="page-lede">로그인하면 불을 피우고 댓글도 남길 수 있어요.</p>

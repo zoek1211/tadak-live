@@ -4,9 +4,10 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   server: {
     fs: {
-      // Vite 는 기본으로 desktop/ 밖 파일을 읽지 못하게 막는다. test/native-colors.test.ts 가 웹 tokens.css 를
-      // 글자로 읽어 네이티브 색 사본과 비교하므로 그 폴더 하나만 더 연다(저장소 루트 전체는 열지 않는다)
-      allow: [".", "../src/main/resources/static/css"],
+      // Vite 는 기본으로 desktop/ 밖 파일을 읽지 못하게 막는다. 웹 파일을 글자로 읽어 사본과 비교하는 테스트가 쓰는
+      // 폴더만 더 연다(저장소 루트 전체는 열지 않는다): test/native-colors.test.ts 는 tokens.css,
+      // test/app-icon-limbs.test.ts 는 타닥이 조각(fragments/layout.html)을 읽는다
+      allow: [".", "../src/main/resources/static/css", "../src/main/resources/templates/fragments"],
     },
   },
   test: {

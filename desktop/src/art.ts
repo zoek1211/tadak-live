@@ -26,6 +26,8 @@ export const stars = (): SVGElement => build(data.stars);
 export const treeline = (): SVGElement => build(data.treeline);
 /** 엇갈려 쌓은 장작 두 개(타닥이가 이 위에서 탄다) */
 export const logs = (): SVGElement => build(data.logs);
+/** 장작에 앉은 타닥이의 손발(웹 camp.html 의 sitLimbs). 장작보다 나중에 넣어 손은 장작을 짚고 발은 장작 앞으로 늘어뜨린다 */
+export const sitLimbs = (): SVGElement => build(data.sitLimbs);
 /** 다시 보기 썸네일 가운데의 재생 표시(웹 list.html 의 replay 썸네일과 같은 모양). 색은 currentColor 를 따른다 */
 export const playIcon = (): SVGElement =>
   build([
