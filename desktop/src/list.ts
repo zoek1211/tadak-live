@@ -4,7 +4,7 @@
  * 클래스 이름도 웹과 같게 두어 styles.css 가 웹 app.css 의 규칙을 그대로 옮겨 쓴다.
  */
 import type { BroadcastList, LiveItem, RecordedItem } from "./api";
-import { logs, mascotFace, playIcon, treeline } from "./art";
+import { logs, mascotFace, playIcon, sitLimbs, treeline } from "./art";
 import { el } from "./dom";
 import { timeElement } from "./format";
 
@@ -72,10 +72,10 @@ function mainLive(item: LiveItem, h: ListHandlers): HTMLElement[] {
   return [screen, ground];
 }
 
-/** 장작 위의 타닥이. base 면 불티 세 개가 오르고, sleepy(타는 불 없음)면 졸기만 한다 */
+/** 장작에 걸터앉은 타닥이(몸 → 장작 → 손발 순서로 겹친다). base 면 불티 세 개가 오르고, sleepy(타는 불 없음)면 졸기만 한다 */
 function fire(mood: "base" | "sleepy"): HTMLElement {
   const sparks = mood === "base" ? [0, 1, 2].map(() => el("span", { className: "campfire__spark", attrs: { "aria-hidden": "true" } })) : [];
-  return el("div", { className: "campfire__fire" }, [...sparks, mascotFace("campfire__mascot", mood), logs()]);
+  return el("div", { className: "campfire__fire" }, [...sparks, mascotFace("campfire__mascot", mood), logs(), sitLimbs()]);
 }
 
 /** 두 번째 라이브부터: 장면 아래 "다른 불가"의 작은 카드 */

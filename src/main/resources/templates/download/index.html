@@ -58,8 +58,10 @@
                 <div class="dl-fire" aria-hidden="true">
                     <div class="campfire__fire">
                         <span class="campfire__spark"></span><span class="campfire__spark"></span><span class="campfire__spark"></span>
+                        <!--/* 장작에 앉은 타닥이: 몸 → 장작 → 팔·발(장작 앞) 순서로 겹쳐, 엉덩이는 장작 뒤로 가려지고 손발은 장작에 걸친다 */-->
                         <svg th:replace="~{fragments/layout :: mascotFace('campfire__mascot', 'wow')}"></svg>
                         <svg th:replace="~{fragments/camp :: logs}"></svg>
+                        <svg th:replace="~{fragments/camp :: sitLimbs}"></svg>
                     </div>
                 </div>
                 <figcaption>라이브 시청·로그인·댓글·장작 넣기는 앱 안 창에서 이 사이트 화면을 열어 써요.</figcaption>
@@ -99,9 +101,9 @@
             </div>
 
             <aside class="dl-why" aria-labelledby="why-warning">
-                <!--/* 경고가 뜨는 건 우리가 서명 인증서를 안 써서라, 타닥이가 미안한 얼굴로 상자 윗변에 앉는다.
+                <!--/* 경고가 뜨는 건 우리가 서명 인증서를 안 써서라, 타닥이가 미안한 얼굴로 상자 윗변에 서 있다(mascotPose 의 a 자세: 팔을 내리고 선다).
                        첫 화면의 타닥이가 이미 움직이므로 이 타닥이는 움직이지 않는다(한 화면에 움직이는 마스코트는 하나). 장식이라 aria-hidden */-->
-                <svg th:replace="~{fragments/layout :: mascotFace('dl-why__mascot', 'sorry')}"></svg>
+                <svg th:replace="~{fragments/layout :: mascotPose('dl-why__mascot', 'sorry', 'a')}"></svg>
                 <h2 id="why-warning">왜 경고가 뜨나요?</h2>
                 <p>타닥 라이브는 개인 프로젝트라 유료 코드 서명 인증서를 쓰지 않았어요. 그래서 운영체제가 만든 사람을 확인하지 못해 경고를 띄워요.
                     설치 파일은 공개된 소스 코드로 이 저장소의 GitHub Actions가 직접 빌드해 Release에 올린 거예요.

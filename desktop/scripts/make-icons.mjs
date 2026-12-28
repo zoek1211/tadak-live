@@ -7,6 +7,9 @@
  * iOS 용 SVG 는 저장소에 두지 않고 여기서 app-icon.svg 로부터 만든다. 같은 그림을 두 파일에 복사해 두면
  * 한쪽만 고쳐 두 아이콘 표정이 조용히 어긋날 수 있어서다.
  *
+ * 웹 favicon.ico 도 여기서 만든다: app-icon.svg 에서 팔다리 묶음(id="limbs")을 뺀 몸만 있는 그림으로.
+ * 16px 탭 아이콘에서는 팔다리가 몸 옆의 얼룩처럼 보여서다(#164). apple-touch-icon.png(256px)은 팔다리 판 그대로 복사한다.
+ *
  * 사용: desktop/ 에서 `pnpm icons` (macOS 전용: swift 가 필요하다. iOS 빌드도 어차피 Mac 에서만 된다)
  */
 import { execFileSync } from "node:child_process";
@@ -34,6 +37,16 @@ if (!src.includes(tileViewBox) || (src.match(tileRadius) ?? []).length !== 2) {
 }
 const iosSvg = src.replace(tileViewBox, 'viewBox="64 64 896 896"').replace(tileRadius, "");
 
+// 몸만 있는 판(웹 favicon.ico 용): 팔다리 묶음을 빼고, 발 때문에 올려 둔 28px 을 되돌려 몸을 타일 가운데(548)에 둔다.
+// 바꿀 글자가 없으면 아무 파일도 쓰기 전에 멈춘다(위 iOS 판과 같은 이유)
+const limbsGroup = /\n *<g id="limbs"[\s\S]*?<\/g>/;
+const raisedBody = 'translate(512 520) scale(30)';
+if (!limbsGroup.test(src) || !src.includes(raisedBody)) {
+  throw new Error('app-icon.svg 에서 팔다리 묶음(id="limbs")이나 올려 둔 몸(translate(512 520))을 못 찾았다. make-icons.mjs 를 함께 고친다');
+}
+const bodyOnlySvg = src.replace(limbsGroup, "").replace(raisedBody, "translate(512 548) scale(30)");
+const webStatic = join(desktop, "../src/main/resources/static");
+
 // 2. 데스크톱(src-tauri/icons)과 gen/ 의 Android·iOS 아이콘. iOS 는 투명한 판으로 덮어써지므로 3에서 다시 바꾼다
 run("pnpm", ["tauri", "icon", "app-icon.svg"]);
 
@@ -48,6 +61,13 @@ try {
   // 4. 알파 채널 제거. 확인은 test/ios-app-icon.test.ts 가 CI 에서 한다
   run("swift", ["scripts/flatten-png.swift", ...pngs.map((f) => join(iosIconDir, f))]);
   console.log(`iOS 아이콘 ${pngs.length}장을 꽉 찬 판, 알파 없이 다시 만들었다`);
+
+  // 5. 웹 파비콘: 몸만 있는 판의 icon.ico, 홈 화면 바로가기는 팔다리 판의 256px 그림
+  writeFileSync(join(tmp, "app-icon-body.svg"), bodyOnlySvg);
+  run("pnpm", ["tauri", "icon", join(tmp, "app-icon-body.svg"), "-o", join(tmp, "body")]);
+  copyFileSync(join(tmp, "body/icon.ico"), join(webStatic, "favicon.ico"));
+  copyFileSync(join(desktop, "src-tauri/icons/128x128@2x.png"), join(webStatic, "apple-touch-icon.png"));
+  console.log("웹 favicon.ico(몸만)와 apple-touch-icon.png 를 다시 만들었다");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

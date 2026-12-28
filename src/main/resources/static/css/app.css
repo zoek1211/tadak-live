@@ -297,7 +297,10 @@ h3 { font-size: 1.1875rem; line-height: 1.3; }
 .campfire__ground::before { content: ""; position: absolute; left: 50%; top: -40px; width: min(900px, 100%); height: 420px; transform: translateX(-50%) scale(var(--fire)); background: radial-gradient(closest-side, var(--color-glow), transparent); pointer-events: none; z-index: -1; }
 /* 불은 장식이고 방송 화면 위로 겹친다. 클릭은 아래의 방송 링크로 보낸다(사람이 모여 불이 커질수록 겹침도 커진다) */
 .campfire__fire { position: relative; width: 220px; height: 190px; margin-top: -48px; pointer-events: none; }
-.campfire__mascot { position: absolute; left: 50%; bottom: 40px; width: calc(120px * var(--fire, 1)); height: calc(120px * var(--fire, 1)); margin-left: calc(-60px * var(--fire, 1)); transform-origin: 50% 100%; animation: campfire-sway 3s ease-in-out infinite; }
+/* 장작에 앉은 타닥이: 몸 바닥(24 판의 y=21.5, 상자 아래에서 2.5칸 = 상자 크기의 12.5/120)이 장작 윗면(아래에서 약 44px)과
+   거의 같은 43px 에 오게 상자를 내린다. 엉덩이가 앞 장작 뒤로 살짝 가려져 앉아 보인다(예전 bottom: 40px 은 몸이 8px 떠서 서 보였다).
+   팔·발(.campfire__limbs)도 같은 상자·같은 흔들림이라 몸과 함께 움직인다 */
+.campfire__mascot, .campfire__limbs { position: absolute; left: 50%; bottom: calc(43px - 12.5px * var(--fire, 1)); width: calc(120px * var(--fire, 1)); height: calc(120px * var(--fire, 1)); margin-left: calc(-60px * var(--fire, 1)); transform-origin: 50% 100%; animation: campfire-sway 3s ease-in-out infinite; }
 @keyframes campfire-sway { 50% { transform: rotate(-3deg) scale(1.03); } }
 .camp-logs { position: absolute; left: 0; bottom: 0; width: 220px; height: auto; }
 .camp-logs__wood { fill: var(--color-log); }
@@ -305,7 +308,7 @@ h3 { font-size: 1.1875rem; line-height: 1.3; }
 .camp-logs__grain { fill: var(--color-log-line); }
 .camp-logs__ring { fill: var(--color-ring); }
 .camp-logs__ring-line { fill: none; stroke: var(--color-log); stroke-width: 1.5; }
-.campfire__spark { position: absolute; left: 50%; bottom: calc(40px + 90px * var(--fire, 1)); width: 4px; height: 4px; border-radius: 50%; background: var(--color-ember); opacity: 0; animation: campfire-rise 2.6s ease-out infinite; }
+.campfire__spark { position: absolute; left: 50%; bottom: calc(43px + 77.5px * var(--fire, 1)); width: 4px; height: 4px; border-radius: 50%; background: var(--color-ember); opacity: 0; animation: campfire-rise 2.6s ease-out infinite; }
 .campfire__spark:nth-child(2) { margin-left: calc(-1 * var(--space-lg)); animation-delay: 0.8s; }
 .campfire__spark:nth-child(3) { margin-left: var(--space-md); animation-delay: 1.6s; }
 /* 불티는 짧게만 오른다: 높이 날면 방송 화면 위로 올라가 영상 위의 먼지처럼 보인다 */
@@ -313,7 +316,7 @@ h3 { font-size: 1.1875rem; line-height: 1.3; }
 /* 불이 없을 때: 마스코트가 졸고 있으니 흔들림과 불빛을 낮춘다 */
 .campfire__ground--quiet { margin-top: var(--space-lg); }
 .campfire__ground--quiet .campfire__fire { margin-top: 0; }
-.campfire__ground--quiet .campfire__mascot { animation-duration: 6s; }
+.campfire__ground--quiet .campfire__mascot, .campfire__ground--quiet .campfire__limbs { animation-duration: 6s; }
 .campfire__ground--quiet::before { opacity: 0.5; }
 
 /* 모인 만큼 커지는 불: data-seated 는 불가에 앉은 사람 수(5명 이상은 5). 크기는 --fire 한 값으로 정하고 타닥이, 불빛, 불티가 함께 쓴다.
@@ -615,7 +618,8 @@ h3 { font-size: 1.1875rem; line-height: 1.3; }
 
 /* ---------- 좁은 화면(로그인, 회원가입, 올리기, 내 정보, 신고, 차단, 오류, 후원 결과): 마스코트가 걸터앉은 카드 ---------- */
 
-/* 밤하늘 아래 숯색 카드 하나. 윗변 가운데에 마스코트(.page-mascot)가 걸터앉아 그 화면의 기분(반가움, 미안함 …)을 보여 준다 */
+/* 밤하늘 아래 숯색 카드 하나. 윗변 가운데에 마스코트(.page-mascot)가 앉아 그 화면의 기분(반가움, 미안함 …)을 보여 준다.
+   로그인·회원가입만 팔다리 달린 인사 자세(mascotPose b)로 윗변에 서서 손을 흔든다 */
 .container.narrow {
     position: relative;
     max-width: 560px;
@@ -852,6 +856,6 @@ h3 { font-size: 1.1875rem; line-height: 1.3; }
 @media (prefers-reduced-motion: reduce) {
     .brand-mark, .button, .campfire__screen { transition: none; }
     /* 별 반짝임, 불티, 마스코트 흔들림은 멈춘 그림으로(불티는 안 보이게) */
-    .camp-stars__twinkle, .campfire__mascot { animation: none; }
+    .camp-stars__twinkle, .campfire__mascot, .campfire__limbs { animation: none; }
     .campfire__spark { display: none; }
 }

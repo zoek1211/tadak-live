@@ -17,6 +17,16 @@
     <g class="camp-trees__front camp-trees__near"><use href="#camp-pine-2" transform="translate(498 312) scale(1.90)" fill="url(#camp-lit-front-r)"/><use href="#camp-pine-1" transform="translate(560 300) scale(1.20)" fill="url(#camp-lit-front-r)"/><use href="#camp-pine-1" transform="translate(886 300) scale(1.30)" fill="url(#camp-lit-front-l)"/><use href="#camp-pine-2" transform="translate(946 312) scale(2.05)" fill="url(#camp-lit-front-l)"/></g>
 </svg>
 
+<!--/* 장작에 앉은 타닥이의 팔과 발(#164 의 ⓒ 자세). 타닥이(mascotFace)와 같은 24x24 판·같은 상자(.campfire__limbs)에 겹쳐,
+       장작보다 나중에(앞에) 그린다: 손은 장작 윗면을 짚고, 발은 앞 장작 앞으로 늘어뜨린다.
+       팔이 몸 가장자리에 조금 겹치지만 같은 진한 불색(.brand-mascot__edge)이라 이음매가 보이지 않는다 */-->
+<svg th:fragment="sitLimbs" class="campfire__limbs" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <ellipse class="brand-mascot__edge" cx="6.4" cy="19.2" rx=".85" ry="1.5" transform="rotate(15 6.4 19.2)"/>
+    <ellipse class="brand-mascot__edge" cx="17.6" cy="19.2" rx=".85" ry="1.5" transform="rotate(-15 17.6 19.2)"/>
+    <ellipse class="brand-mascot__edge" cx="10.1" cy="22.3" rx="1" ry="1.35"/>
+    <ellipse class="brand-mascot__edge" cx="13.9" cy="22.3" rx="1" ry="1.35"/>
+</svg>
+
 <!--/* 엇갈려 쌓은 장작 두 개(나이테 단면 포함). 마스코트가 이 위에서 탄다 */-->
 <svg th:fragment="logs" class="camp-logs" viewBox="0 0 220 70" aria-hidden="true" focusable="false">
     <g transform="rotate(-12 110 40)"><rect class="camp-logs__wood" x="18" y="26" width="184" height="26" rx="13"/><rect class="camp-logs__grain" x="30" y="31" width="150" height="3" rx="1.5"/><ellipse class="camp-logs__ring" cx="196" cy="39" rx="9" ry="13"/><ellipse class="camp-logs__ring-line" cx="196" cy="39" rx="4.5" ry="7"/></g>
