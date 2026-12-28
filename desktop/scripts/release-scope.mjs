@@ -7,7 +7,7 @@
  * 사용: `node scripts/release-scope.mjs <pull_request|push>` 에 파일 목록(저장소 루트 기준, 한 줄에 하나)을
  * 표준 입력으로 준다. `native=…`, `release=…` 두 줄을 GITHUB_OUTPUT 형식으로 출력한다.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 /**
@@ -79,8 +79,9 @@ export function decide(event, files) {
   throw new Error(`판정할 수 없는 이벤트: ${event}`);
 }
 
-// 직접 실행할 때만 입력을 읽는다. 테스트가 import 할 때는 돌지 않는다
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// 직접 실행할 때만 입력을 읽는다. 테스트가 import 할 때는 돌지 않는다.
+// import.meta.url 은 심볼릭 링크를 푼 경로라 argv[1] 도 풀어서 비교한다. 다르면 아무 출력 없이 성공해 빌드·릴리스가 조용히 빠진다
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const files = readFileSync(0, "utf8").split("\n").filter(Boolean);
   const { native, release } = decide(process.argv[2], files);
   console.log(`native=${native}\nrelease=${release}`);
