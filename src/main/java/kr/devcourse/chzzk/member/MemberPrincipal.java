@@ -2,8 +2,10 @@ package kr.devcourse.chzzk.member;
 
 import java.util.Collection;
 import java.util.List;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 
 /**
@@ -22,6 +24,15 @@ public final class MemberPrincipal implements UserDetails {
         this.loginId = member.getLoginId();
         this.nickname = member.getNickname();
         this.passwordHash = member.getPasswordHash();
+    }
+
+    /**
+     * 이 요청의 로그인한 회원, 비로그인이면 null. {@code @AuthenticationPrincipal}을 받을 수 없는 곳(인터셉터)에서 쓴다.
+     */
+    public static MemberPrincipal current() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        // 비로그인 요청의 principal 은 "anonymousUser" 라는 문자열이다
+        return authentication != null && authentication.getPrincipal() instanceof MemberPrincipal member ? member : null;
     }
 
     public Long memberId() {
