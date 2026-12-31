@@ -12,12 +12,17 @@ import kr.devcourse.chzzk.member.MemberSuspended;
 import kr.devcourse.chzzk.moderation.BannedWords;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class LiveBroadcastService {
+
+    /** 내 라이브 기록 한 쪽에 담는 라이브 수(#146). */
+    private static final int HISTORY_PAGE_SIZE = 20;
 
     private final LiveBroadcastRepository broadcasts;
     private final ApplicationEventPublisher events;
@@ -73,11 +78,27 @@ public class LiveBroadcastService {
     }
 
     /**
-     * 이 회원이 한 끝난 라이브를 최신순으로. 내 라이브 기록 화면(/account/lives)이 쓴다(#144).
+     * 이 회원이 한 끝난 라이브를 최신순으로 한 쪽(20개). 내 라이브 기록 화면(/account/lives)이 쓴다(#144).
      * 웹 목록이 끝난 라이브를 숨기므로, 방송자가 자기 라이브의 시청 화면(삭제 버튼이 있는 곳)으로 가는 길은 여기뿐이다.
+     * 그 쪽이 비어 있으면(마지막 쪽의 하나 남은 라이브를 지운 뒤 등) 내용이 있는 마지막 쪽을 준다. 실제로 준 쪽은 {@link Slice#getNumber()}.
+     *
+     * @param page 0부터 세는 쪽 번호(0 이상)
      */
-    public List<LiveBroadcast> endedListOf(Long memberId) {
-        return broadcasts.findAllByOwnerIdAndStatusOrderByStartedAtDescIdDesc(memberId, LiveStatus.ENDED);
+    public Slice<LiveBroadcast> endedPageOf(Long memberId, int page) {
+        // 시작 위치(쪽 x 크기)가 int 를 넘으면 JPA 조회가 예외를 던진다. 그만큼 뒤는 어차피 비어 있으니 넘지 않는 쪽으로 낮춘다
+        int safePage = Math.min(page, Integer.MAX_VALUE / HISTORY_PAGE_SIZE - 1);
+        Slice<LiveBroadcast> found = endedPage(memberId, safePage);
+        if (found.hasContent() || safePage == 0) {
+            return found;
+        }
+        // 개수는 빈 쪽을 열었을 때만 센다(보통 때는 조회 한 번으로 끝난다)
+        long count = broadcasts.countByOwnerIdAndStatus(memberId, LiveStatus.ENDED);
+        return endedPage(memberId, (int) (Math.max(count - 1, 0) / HISTORY_PAGE_SIZE));
+    }
+
+    private Slice<LiveBroadcast> endedPage(Long memberId, int page) {
+        return broadcasts.findByOwnerIdAndStatusOrderByStartedAtDescIdDesc(
+                memberId, LiveStatus.ENDED, PageRequest.of(page, HISTORY_PAGE_SIZE));
     }
 
     /**

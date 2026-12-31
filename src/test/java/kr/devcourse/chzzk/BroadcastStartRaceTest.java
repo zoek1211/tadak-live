@@ -139,7 +139,7 @@ class BroadcastStartRaceTest {
     void 라이브_시작이_먼저면_정지가_기다렸다가_그_라이브까지_끝낸다() throws Exception {
         whileUncommitted(() -> lives.start("먼저 시작한 라이브", memberId), () -> members.suspend(memberId));
 
-        assertThat(lives.endedListOf(memberId)).hasSize(1);
+        assertThat(lives.endedPageOf(memberId, 0).getContent()).hasSize(1);
         assertThat(lives.onAirList()).noneMatch(live -> live.isOwnedBy(memberId));
     }
 

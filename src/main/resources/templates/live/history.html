@@ -17,7 +17,8 @@
 
     <ul class="history-list" th:unless="${#lists.isEmpty(endedLives)}">
         <li th:each="live : ${endedLives}">
-            <a th:href="@{/live/{id}(id=${live.id()})}" th:text="${live.title()}">제목</a>
+            <!--/* 둘째 쪽부터는 보던 쪽을 넘겨, 지운 뒤 그 쪽으로 돌아오게 한다 */-->
+            <a th:href="${page > 1} ? @{/live/{id}(id=${live.id()},historyPage=${page})} : @{/live/{id}(id=${live.id()})}" th:text="${live.title()}">제목</a>
             <!--/* 다른 화면과 같은 형식(yyyy-MM-dd HH:mm, 한국 시간). 자정을 넘긴 방송도 있어 종료에도 날짜를 쓴다 */-->
             <span class="meta">
                 <time th:datetime="${#temporals.formatISO(live.startedAt())}" th:text="${#temporals.format(live.startedAt(), 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-01-01 20:00</time>
@@ -26,6 +27,12 @@
             </span>
         </li>
     </ul>
+    <!--/* 쪽 이동(#146). 전체 쪽 수는 세지 않으므로 지금 쪽만 알린다. 한 쪽뿐이면 통째로 숨긴다 */-->
+    <nav class="pager" aria-label="라이브 기록 쪽 이동" th:if="${page > 1 or hasNext}">
+        <a class="button button-secondary" rel="prev" th:if="${page > 1}" th:href="@{/account/lives(page=${page - 1})}">이전</a>
+        <span class="pager__current" aria-current="page" th:text="${page} + '쪽'">1쪽</span>
+        <a class="button button-secondary" rel="next" th:if="${hasNext}" th:href="@{/account/lives(page=${page + 1})}">다음</a>
+    </nav>
     <!--/* 내 정보로 돌아가기. 화살표를 글자에 붙이지 않고 버튼으로 둔다 */-->
     <p class="actions actions--center"><a class="button button-ghost" th:href="@{/account}" href="/account">내 정보로</a></p>
 </main>

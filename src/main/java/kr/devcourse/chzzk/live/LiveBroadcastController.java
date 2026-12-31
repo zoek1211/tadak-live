@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -36,8 +37,10 @@ public class LiveBroadcastController {
         return "live/new";
     }
 
+    /** 시청 화면. historyPage 는 내 라이브 기록의 몇 쪽에서 왔는지로, 삭제 폼이 되돌려 보내 지운 뒤 그 쪽으로 돌아가게 한다(#146). */
     @GetMapping("/live/{id}")
-    public String watch(@PathVariable Long id, Model model) {
+    public String watch(@PathVariable Long id, @RequestParam(required = false) String historyPage, Model model) {
+        model.addAttribute("historyPage", LiveHistoryController.pageNumber(historyPage));
         model.addAttribute("live", live.find(id).orElseThrow(LiveNotFoundException::new));
         return "live/watch";
     }
@@ -65,11 +68,15 @@ public class LiveBroadcastController {
     /**
      * 소유자가 끝난 라이브를 지운다(방송 중이면 409). 지운 뒤에는 내 라이브 기록으로 돌려보낸다:
      * 웹 목록이 끝난 라이브를 숨겨서(#136) 소유자는 내 라이브 기록에서 들어와 지우기 때문이다(#144).
+     * 보던 쪽(historyPage)이 있으면 그 쪽으로 간다. 그 쪽이 비었으면 기록 화면이 마지막 쪽을 보여 준다(#146).
      */
     @PostMapping("/live/{id}/delete")
-    public String delete(@PathVariable Long id, @AuthenticationPrincipal MemberPrincipal me) {
+    public String delete(@PathVariable Long id, @RequestParam(required = false) String historyPage,
+                         @AuthenticationPrincipal MemberPrincipal me) {
         live.delete(id, requireLogin(me).memberId());
-        return "redirect:/account/lives?deleted";
+        // 받은 글이 아니라 숫자로 읽은 값만 주소에 붙인다
+        int page = LiveHistoryController.pageNumber(historyPage);
+        return "redirect:/account/lives?deleted" + (page > 1 ? "&page=" + page : "");
     }
 
     private static MemberPrincipal requireLogin(MemberPrincipal me) {
