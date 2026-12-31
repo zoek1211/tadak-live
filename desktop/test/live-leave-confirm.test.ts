@@ -49,6 +49,8 @@ describe("불 피우기 화면을 떠날 때", () => {
 
   beforeEach(() => {
     vi.stubGlobal("isSecureContext", true);
+    vi.stubGlobal("scrollTo", () => {}); // jsdom 에는 없다
+    vi.stubGlobal("ResizeObserver", class { observe() {} }); // jsdom 에는 없다
     const stream = { getTracks: () => [], getVideoTracks: () => [] };
     vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: async () => stream } });
     vi.stubGlobal("WebSocket", class { close() {} });
@@ -210,6 +212,8 @@ describe("앱에서 시청 주소를 복사할 때(#193)", () => {
   /** 방송을 켜고 복사 버튼을 누른다. writeText 는 클립보드 쓰기를 대신한다. */
   async function copyWith(writeText: (text: string) => Promise<void>) {
     vi.stubGlobal("isSecureContext", true);
+    vi.stubGlobal("scrollTo", () => {}); // jsdom 에는 없다
+    vi.stubGlobal("ResizeObserver", class { observe() {} }); // jsdom 에는 없다
     const stream = { getTracks: () => [], getVideoTracks: () => [] };
     vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: async () => stream }, clipboard: { writeText } });
     vi.stubGlobal("WebSocket", class { close() {} });

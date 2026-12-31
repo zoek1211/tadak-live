@@ -25,6 +25,8 @@ describe("카메라를 쓸 수 없을 때", () => {
   /** 화면을 그리고 스크립트를 실행한다. app 은 서버가 적을 data-app(브라우저면 없음). */
   async function openPage(app: string | null, mediaDevices: unknown, secure = true): Promise<void> {
     vi.stubGlobal("isSecureContext", secure);
+    vi.stubGlobal("scrollTo", () => {}); // jsdom 에는 없다
+    vi.stubGlobal("ResizeObserver", class { observe() {} }); // jsdom 에는 없다
     vi.stubGlobal("navigator", { mediaDevices });
     const page = new DOMParser().parseFromString(template, "text/html");
     const script = [...page.querySelectorAll("script")].map((s) => s.textContent ?? "").find((s) => s.includes("start-form"))!;
