@@ -6,18 +6,20 @@
 
 ## 진행 상황
 
-목표일은 계획 당시(2026-12-11) 값이고, 지우지 않고 계획 대비 기록으로 둡니다. 12월 안의 최소 성공 기준은 **12/31까지 TestFlight 공개 링크**입니다(스펙 Success Criteria 3).
+목표일은 계획 당시(2026-12-11) 값이고, 지우지 않고 계획 대비 기록으로 둡니다. 처음의 최소 기준이던 "12/31까지 TestFlight 공개 링크"는 2026-12-31에 내려놓았고, 지금 목표는 **App Store 공개**입니다(스펙 결정 5).
 
-**일정 (12/20 기준):** 1단계가 5일, 2단계가 6일 늦게 끝나 3~6단계의 목표일을 `새 목표일`로 다시 잡았습니다. 베타 심사가 하루 안팎 걸린다고 보고, 반려가 한 번 나도 12/31 전에 다시 낼 수 있게 외부 베타 제출(5단계)을 12/23에 둡니다.
+**2026-12-31 변경:** 외부 베타를 건너뜁니다. 5단계는 내부 TestFlight 점검, 6단계는 정식 심사 제출과 출시로 바뀌었고, 아래 표의 5·6단계 날짜는 바뀌기 전 계획입니다.
+
+**일정 (12/20 기준, 변경 전):** 1단계가 5일, 2단계가 6일 늦게 끝나 3~6단계의 목표일을 `새 목표일`로 다시 잡았습니다. 베타 심사가 하루 안팎 걸린다고 보고, 반려가 한 번 나도 12/31 전에 다시 낼 수 있게 외부 베타 제출(5단계)을 12/23에 둡니다.
 
 | 단계 | 이슈 | 목표일 | 새 목표일 | 상태 |
 | --- | --- | --- | --- | --- |
 | 1. App ID·App Store Connect 앱 등록 | [#86](https://github.com/zoek1211/tadak-live/issues/86) | 12/13 | | 완료(12/18, 5일 늦음: [번들 ID 문제](#겪은-문제-번들-id가-무료-개인-팀에-잡혀-있음)) |
 | 2. 내부 TestFlight 첫 업로드 | [#87](https://github.com/zoek1211/tadak-live/issues/87) | 12/14 | | 완료(12/20, 6일 늦음: [로그인·아이콘 문제](#겪은-문제)) |
-| 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 | [#88](https://github.com/zoek1211/tadak-live/issues/88) | 12/17 | 12/22 | |
+| 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 | [#88](https://github.com/zoek1211/tadak-live/issues/88) | 12/17 | 12/22 | 초안 작성(12/31), 입력 전 |
 | 4. 다운로드 페이지 iPhone 링크 | [#89](https://github.com/zoek1211/tadak-live/issues/89) | 12/18 | 12/22 | |
-| 5. 외부 베타 심사 제출 | [#90](https://github.com/zoek1211/tadak-live/issues/90) | 12/18 | 12/23 | |
-| 6. 공개 링크·App Store 정식 심사 제출 | [#91](https://github.com/zoek1211/tadak-live/issues/91) | 12/20 | 12/26 | |
+| 5. 제출 전 점검 | [#90](https://github.com/zoek1211/tadak-live/issues/90) | 12/18 | 12/23 | |
+| 6. App Store 정식 심사 제출·출시 | [#91](https://github.com/zoek1211/tadak-live/issues/91) | 12/20 | 12/26 | |
 | 7. 반려 대응과 마무리 | [#92](https://github.com/zoek1211/tadak-live/issues/92) | 12/28 | 12/31 | |
 
 ## 1. 앱 등록 (#86, 2026-12-18)
@@ -161,19 +163,177 @@ sips -g hasAlpha "$d"/Payload/*.app/AppIcon60x60@2x.png   # hasAlpha: no 여야 
 
 ## 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 (#88)
 
-<!-- #88에서 채운다: 등록 정보 원문, 개인정보 라벨 답, 연령 등급 설문 답, 스크린샷 목록, 심사 메모 원문(비밀번호 제외, 차단 한계·이용 정지 계정 단위 포함) -->
+> **상태: 초안(2026-12-31).** 처리방침과 코드를 보고 썼다. App Store Connect에 넣으면서 실제로 넣은 값과 다르면 이 절을 고친다.
+
+### 넣기 전에 확인할 것
+
+iPhone 앱의 송출(불 피우기)을 1.0에 넣고 iPad는 지원하지 않기로 했다(2026-12-31). 아래는 그 빌드를 iPhone에 설치해 확인한다.
+
+- [ ] **불 피우기.** 권한 창이 뜨고, 다른 기기에서 Wi-Fi와 이동통신 모두 영상·소리가 나온다. 방송 중 스와이프·당기기로 끊기지 않고, 링크를 누르면 먼저 묻는다.
+- [ ] **다른 앱에 다녀오기.** 방송 중 잠깐 나갔다 와도 영상이 다시 나온다.
+- [ ] **영상 올리기의 "비디오 찍기".** 눌러도 앱이 꺼지지 않는다.
+- [ ] **신고·차단.** iPhone 앱의 웹 화면에서 확인하고 `SPEC-ugc-moderation.md` 완료 기준 8번을 고친다.
+
+### 등록 정보
+
+| 항목 | 값 |
+|---|---|
+| 이름 | 타닥 라이브 |
+| 부제(30자 이내) | 모닥불처럼 둘러앉아 보는 라이브 |
+| 카테고리 | 엔터테인먼트(보조: 소셜 네트워킹) |
+| 가격·국가 | 무료, 대한민국 |
+| 키워드 | `라이브,방송,모닥불,불멍,스트리밍,다시보기,캠핑,댓글,실시간` |
+| 지원 URL | `https://tadak.zoek.im/support` |
+| 개인정보 처리방침 URL | `https://tadak.zoek.im/privacy` |
+| 저작권 | 2026 zoek1211 |
+| 제3자 콘텐츠 | 있음(회원이 올린 영상·댓글) |
+| 출시 방식 | 수동으로 출시 |
+
+**설명**
+
+```text
+타닥 라이브는 모닥불 앞에 둘러앉듯 편하게 함께하는 라이브 방송 앱입니다.
+
+■ 지금 타는 불 보기
+진행 중인 라이브를 목록에서 골라 바로 볼 수 있어요.
+
+■ 불 피우기
+iPhone 하나로 라이브 방송을 시작할 수 있어요.
+
+■ 다시 보기
+회원이 올린 영상을 원하는 때에 볼 수 있어요.
+
+■ 댓글로 이야기하기
+로그인하면 라이브와 다시 보기에 댓글을 남길 수 있어요.
+
+■ 편안하게 쓰기 위한 기능
+부적절한 방송, 댓글, 회원을 신고할 수 있고, 보고 싶지 않은 회원은 차단할 수 있어요. 신고는 운영자가 24시간 안에 확인합니다.
+
+방송과 다시 보기는 로그인하지 않아도 볼 수 있어요. 불 피우기와 댓글은 로그인이 필요합니다.
+
+문의: support@zoek.im
+```
+
+첫 버전이라 "이 버전의 새로운 기능"은 적지 않는다.
+
+### 개인정보 라벨
+
+- **데이터를 수집하나요?** 예
+- **추적에 쓰나요?** 아니요. 광고·분석 도구가 없다(처리방침 2절).
+
+아래는 모두 **사용자와 연결됨: 예, 추적: 아니요, 목적: 앱 기능**으로 답한다.
+
+| App Store Connect 항목 | 실제 데이터 |
+|---|---|
+| 연락처 정보 → 이름 | 닉네임. 실명은 아니지만 다른 회원에게 보이는 이름이라 넣는다 |
+| 식별자 → 사용자 ID | 로그인 아이디, 회원 번호 |
+| 사용자 콘텐츠 → 사진 또는 비디오 | 회원이 올린 다시 보기 영상 |
+| 사용자 콘텐츠 → 기타 사용자 콘텐츠 | 댓글, 방송 제목, 신고 사유·설명 |
+| 기타 데이터 → 기타 데이터 유형 | 차단한 회원 목록, 이용 정지 시각 |
+
+수집하지 않는다고 답하는 것과 근거:
+
+- **구매 내역·결제 정보:** iPhone 앱에서는 후원 화면을 그리지 않는다. 처리방침의 후원 항목은 웹과 데스크톱 앱에 해당한다.
+- **오디오 데이터:** iPhone 앱에서 송출하지만 라이브 영상·음성은 시청자 기기로 바로 전달되고 서버에 저장하지 않는다(처리방침 1절). Apple은 실시간 요청을 처리하는 동안보다 오래 보관할 때를 "수집"으로 본다. 올린 영상에 든 소리는 "사진 또는 비디오"로 답한다.
+- **위치, 연락처, 검색 기록, 사용 데이터, 진단:** 모으는 코드가 없다.
+- **IP 주소:** 라이브 연결 때 Google STUN과 Cloudflare TURN에 전달되지만 우리 서버에 기록으로 모으지 않는다. 처리방침 5·6절에 적혀 있다. 라벨에는 IP 항목이 따로 없다.
+
+### 연령 등급 설문
+
+설문 문구는 바뀔 수 있으니 화면의 질문을 읽고 아래 사실에 맞게 답한다. 등급은 답에 따라 자동으로 정해진다.
+
+| 질문 주제 | 답 | 근거 |
+|---|---|---|
+| 사용자 생성 콘텐츠 | 예 | 라이브, 다시 보기, 댓글 |
+| 메시지·채팅 | 댓글을 포함하는 질문이면 예 | 공개 댓글이 있고 1:1 메시지는 없다 |
+| 제한 없는 웹 접근 | 아니요 | 주소창이 없고 외부 링크는 Safari로 연다 |
+| 광고 | 아니요 | |
+| 도박·경품, 유료 뽑기 | 아니요 | |
+| 보호자 통제·나이 확인 기능 | 아니요 | 만들지 않았다 |
+| 폭력·성적 내용·약물·욕설 등 | 운영자가 넣은 것은 없음 | 회원 콘텐츠는 약관으로 금지하고 신고·금지어로 거른다. 질문이 회원 콘텐츠까지 묻는다면 "드묾"으로 답한다 |
+
+### 스크린샷
+
+iPhone 전용이라 iPad 스크린샷은 없다. 6.9인치 iPhone 세로, 1320 × 2868(iPhone Pro Max 시뮬레이터에서 `⌘S`). 공개 서버에 운영자가 준비한 콘텐츠로만 찍고 다른 회원의 닉네임·댓글이 보이지 않게 한다.
+
+1. 앱 첫 화면: 라이브가 켜져 있는 노을 캠프장
+2. 라이브 시청과 댓글(다른 기기에서 콘텐츠 계정으로 방송을 켜고 찍는다)
+3. 다시 보기 목록
+4. 다시 보기 재생
+5. 신고·차단 메뉴(선택)
+
+### 심사 계정 준비
+
+심사자가 탈퇴를 시험하면 그 회원의 다시 보기와 댓글도 함께 지워지고, 자기 콘텐츠는 신고·차단할 수 없다. 그래서 **콘텐츠의 주인과 심사자가 로그인할 계정을 나눈다.** 방송자를 차단하면 그 회원의 댓글도 숨겨지므로, 다시 보기와 댓글의 주인도 나눈다. 같으면 방송자를 먼저 차단한 심사자가 댓글의 신고·차단을 해 볼 수 없다.
+
+| 계정 | 쓰는 사람 | 할 일 |
+|---|---|---|
+| 콘텐츠 계정(운영자의 일반 회원) | 운영자만 | 다시 보기를 올려 둔다. 심사자에게 알려 주지 않는다 |
+| 댓글 계정(운영자의 다른 일반 회원) | 운영자만 | 그 다시 보기에 댓글을 단다. 심사자에게 알려 주지 않는다 |
+| `appreview` | 심사자 | 로그인·방송·댓글·신고·차단 |
+| `appreview2` | 심사자 | 탈퇴 시험 전용. 지워져도 나머지 확인이 막히지 않는다 |
+
+- [ ] 공개 서버에 네 회원을 만든다. `appreview` 비밀번호는 로그인 정보 칸에, `appreview2` 비밀번호는 메모의 `<제출할 때 입력>` 자리에 App Store Connect에서만 적는다.
+- [ ] 콘텐츠 계정으로 직접 찍었거나 권리가 있는 영상을 다시 보기로 올리고, 댓글 계정으로 댓글을 몇 개 단다.
+- [ ] `appreview`로 로그인해 그 다시 보기와 댓글에 신고·차단 버튼이 보이는지 확인한다. 방송자를 차단해도 댓글이 남는지 본 뒤 차단을 해제해 둔다.
+- [ ] 심사 결과가 나올 때까지 네 계정과 콘텐츠를 지우지 않는다.
+- [ ] 반려되어 다시 낼 때는 심사자 계정 둘을 새 아이디로 만들고, 로그인 정보 칸과 메모의 아이디·비밀번호를 바꾼다. 같은 대상은 한 회원이 한 번만 신고할 수 있고 취소할 수 없어서, 앞 심사에서 쓴 계정으로는 "이미 신고한 대상"이라고 거절될 수 있다. 콘텐츠·댓글 계정은 그대로 쓰되, 다시 보기와 댓글이 남아 있는지 확인한다.
+
+### 심사 메모
+
+영어로만 낸다. 메모 칸은 4,000바이트까지인데 같은 내용을 한국어로 한 번 더 쓰면 안내를 고칠 여유가 없다. 화면 글자는 한국어라, 심사자가 누를 버튼은 한국어 글자와 영어 뜻을 함께 적는다. 연락처 이름·전화번호는 App Store Connect에만 적는다.
+
+```text
+Tadak Live is a live streaming and video replay service. With this iPhone app, users can watch and broadcast. The app is in Korean, so button names below are given in Korean with an English meaning.
+
+SIGN-IN
+Please use the demo account in the Sign-In Information section. On the first screen, tap "로그인" (Log in). Watching does not require an account. Broadcasting, commenting, uploading, reporting and blocking do.
+
+WATCH
+- Replay: choose a video under "다시 보기" (Replays) on the first screen. We have prepared one.
+- Live: a live broadcast appears on the first screen only while someone is broadcasting.
+
+BROADCAST (camera and microphone)
+Tap "불 피우기" (Light a fire) on the first screen. The app asks for the camera and microphone there and uses them to send live video and sound to viewers. We do not store live video or sound on our servers. iOS pauses the camera when the app goes to the background. The camera and microphone may also be used if the user records a video when uploading.
+
+REPORT AND BLOCK
+Open the prepared replay and tap "댓글·수정·삭제" (Comments, edit, delete) to open its page.
+- "방송 신고" (Report broadcast), "방송자 신고" (Report broadcaster), "방송자 차단" (Block broadcaster)
+- On each comment: "신고" (Report), "작성자 신고" (Report author), "작성자 차단" (Block author)
+- To unblock: "내 계정" (My account) on the first screen > "차단한 회원" (Blocked members) > "해제" (Unblock)
+
+ACCOUNT DELETION
+Deletion is immediate and permanent, so please switch to this second account first:
+ID: appreview2 / Password: <제출할 때 입력>
+1. On the first screen, tap "내 계정" (My account), then "로그아웃" (Log out) at the top of that page.
+2. Go back to the first screen, tap "로그인" (Log in) and sign in as appreview2.
+3. Tap "내 계정" (My account) > "회원 탈퇴" (Delete account), enter the password and tap "탈퇴하기" (Delete).
+
+HOW WE HANDLE USER-GENERATED CONTENT
+- We check reports within 24 hours, and can remove content and suspend accounts. Suspension applies to the account; version 1.0 does not prevent the same person from creating a new account.
+- Blocking hides a member's comments and their broadcasts in the web list, and prevents them from commenting on your broadcasts. In version 1.0 the app's own broadcast list does not yet apply blocks; this is planned for the next version.
+- Comments, titles and nicknames containing banned words are rejected.
+- Users must agree to our terms, which include a zero-tolerance policy, when signing up.
+- Contact: support@zoek.im
+
+HOW THE APP IS BUILT
+The broadcast list and the replay player are app screens. Sign-in, comments, broadcasting and live viewing open our own service's web screens inside the app, so that moderation and account features behave the same on every platform.
+
+PAYMENTS
+The app has no purchases or donations.
+```
 
 ## 4. 다운로드 페이지 iPhone 링크 (#89)
 
-<!-- #89에서 채운다: 설정 chzzk.mobile.ios-url 을 넣는 곳과 값을 바꾸는 방법(TestFlight → App Store) -->
+<!-- #89에서 채운다: 설정 chzzk.mobile.ios-url 을 넣는 곳과 공개한 날 App Store 링크를 켜는 방법 -->
 
-## 5. 제출 전 점검표와 외부 베타 심사 제출 (#90)
+## 5. 제출 전 점검표 (#90)
 
-<!-- #90에서 채운다: 스펙 Boundaries의 점검표와 각 항목 결과, 외부 그룹 "공개 베타", 베타 심사 정보, 제출일 -->
+<!-- #90에서 채운다: 스펙 Boundaries의 점검표와 각 항목 결과, 확인한 빌드 번호와 기기 -->
 
-## 6. 공개 링크와 App Store 정식 심사 제출 (#91)
+## 6. App Store 정식 심사 제출과 출시 (#91)
 
-<!-- #91에서 채운다: 베타 심사 결과, 공개 링크를 켠 날, 다른 기기 설치 확인, 정식 심사 제출일 -->
+<!-- #91에서 채운다: 정식 심사 제출일, 승인일, 출시 버튼을 누른 날, App Store 링크, 다른 기기 설치 확인 -->
 
 ## 7. 심사 결과와 반려 대응 (#92)
 

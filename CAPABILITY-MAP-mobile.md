@@ -8,7 +8,7 @@
 | `account-deletion` | 로그인한 회원이 웹 화면에서 스스로 탈퇴. 회원이 만든 방송·댓글·후원 기록의 처리 규칙 | — |
 | `ugc-moderation` | 방송·댓글·회원 신고, 회원 차단, 금지어 필터, 이용약관(무관용)과 가입 시 동의, 운영자 신고 처리·이용 정지 | `account-deletion`(세션 끊기 필터 #69를 이용 정지에 재사용) |
 | `mobile-app` | `desktop/`의 Tauri 앱을 iOS·Android 대상으로 확장. 창 하나에서 화면 이동, 모바일 권한(capabilities), 아이콘, 플랫폼별 식별자 | — (쓰는 API는 이미 있는 `broadcast-api`) |
-| `ios-release` | 서명, App Store Connect 등록 정보, 개인정보 라벨, 스크린샷, TestFlight 공개 베타, 정식 심사 제출 | `mobile-app`, `legal-pages`, `account-deletion`, `ugc-moderation` |
+| `ios-release` | 서명, App Store Connect 등록 정보, 개인정보 라벨, 스크린샷, 내부 TestFlight 점검, 정식 심사 제출 | `mobile-app`, `legal-pages`, `account-deletion`, `ugc-moderation` |
 | `android-apk` | 서명한 APK 빌드, GitHub Releases 업로드, 다운로드 페이지에 Android 링크 추가 | `mobile-app` |
 
 만드는 순서: `mobile-app` ∥ (`legal-pages`, `account-deletion`, `ugc-moderation`) → `android-apk` → `ios-release`
@@ -29,6 +29,8 @@
 | `ugc-moderation` | 12/13 | 12/17 |
 | `android-apk` | 12/17 | 12/19 |
 | `ios-release` | 12/13 | 아래 iOS 단계 |
+
+**2026-12-31 변경:** 외부 베타를 건너뛰고 내부 TestFlight 점검 뒤 바로 정식 심사로 간다(`SPEC-ios-release.md` 결정 5). 아래는 처음 계획의 기록이다.
 
 **iOS 단계(2026-12-11).** TestFlight 공개 링크(외부 테스터)도 Apple의 **베타 앱 심사**를 거쳐야 한다. 그래서 12월 최소 성공 기준인 TestFlight에도 심사 일정이 있다. 베타 심사에서도 UGC(신고·차단)와 계정 삭제를 볼 수 있으므로 서버 모듈을 먼저 끝낸다.
 
