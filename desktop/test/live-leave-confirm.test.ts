@@ -37,6 +37,7 @@ describe("불 피우기 화면을 떠날 때", () => {
 
   beforeEach(() => {
     vi.stubGlobal("isSecureContext", true);
+    vi.stubGlobal("scrollTo", () => {}); // jsdom 에는 없다
     const stream = { getTracks: () => [], getVideoTracks: () => [] };
     vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: async () => stream } });
     vi.stubGlobal("WebSocket", class { close() {} });

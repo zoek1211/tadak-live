@@ -32,6 +32,18 @@
         <p class="meta center">영상은 휴대폰에서 시청자에게 바로 가요.</p>
     </form>
 
+    <!--/* 시청자의 이야기(읽기만, #196). 방송하며 바로 볼 수 있게 미리보기 바로 아래에 둔다. 라이브 번호는 방송을 시작한 뒤에야 생겨,
+           서버가 목록까지 그리는 fragments/comments 를 쓰지 못하고 아래 스크립트가 채운다. 신고·차단은 이 화면을 떠나야 해서 넣지 않는다 */-->
+    <section id="live-comments" class="comments" aria-labelledby="live-comments-title" hidden>
+        <div class="panel-head">
+            <h2 id="live-comments-title">불가의 이야기 <span class="comment-count">0</span></h2>
+            <span class="meta" id="live-comments-note">5초마다 새로 와요</span>
+        </div>
+        <!--/* tabindex: 안에 누를 것이 없어도 키보드로 스크롤할 수 있게 한다 */-->
+        <ul class="comment-list" tabindex="0" aria-labelledby="live-comments-title"></ul>
+        <p class="empty comment-empty">아직 이야기가 없어요.</p>
+    </section>
+
     <div id="started" class="go-live-status" hidden>
         <p class="go-live-title" id="started-title"></p>
         <a id="watch-link" href="#">시청 화면 열기</a>
@@ -199,11 +211,14 @@
     var finished = false;
     var attempts = 0;
     var retryTimer = null;
+    // 다음에 이야기를 읽을 차례(startComments)
+    var commentTimer = null;
 
     // 방송 종료 뒤에는 시그널링 연결과 모든 시청자 피어 연결을 닫는다.
     function closeBroadcast() {
         finished = true;
         clearTimeout(retryTimer);
+        clearTimeout(commentTimer);
         Object.keys(peers).forEach(function (id) { removeViewer(id); });
         if (ws) {
             ws.onclose = null;
@@ -406,9 +421,74 @@
                 document.getElementById('start-button').disabled = true;
                 form.title.readOnly = true;
                 form.hidden = true;
+                startComments(body.id);
+                // 휴대폰에서 미리보기와 이야기가 한 화면에 들어오게, 머리글을 지나 미리보기부터 보이게 내린다
+                window.scrollTo(0, preview.getBoundingClientRect().top + window.scrollY - 8);
             });
         });
     });
+
+    // 시청자의 이야기를 5초마다 읽어 미리보기 아래에 그린다. 시청 화면(fragments/comments.html)과 같은 JSON 과 형식을 쓴다.
+    function startComments(id) {
+        var root = document.getElementById('live-comments');
+        var list = root.querySelector('.comment-list');
+        var last = null;
+        // sv-SE 로캘은 시청 화면과 같은 yyyy-MM-dd HH:mm 형식을 낸다
+        var fmt = new Intl.DateTimeFormat('sv-SE', {
+            timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', hour12: false
+        });
+        var timeOnly = new Intl.DateTimeFormat('ko-KR', {
+            timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false
+        });
+
+        function item(c) {
+            var li = document.createElement('li');
+            li.className = c.mine ? 'comment comment-mine' : 'comment';
+            var who = document.createElement('strong');
+            who.className = 'comment-author';
+            var time = document.createElement('time');
+            time.className = 'meta';
+            time.dateTime = c.createdAt;
+            time.textContent = fmt.format(new Date(c.createdAt))
+                + (c.updatedAt ? ' (수정됨 · ' + timeOnly.format(new Date(c.updatedAt)) + ')' : '');
+            var body = document.createElement('p');
+            body.className = 'comment-body';
+            // 남이 쓴 글이라 textContent 로만 넣는다(innerHTML 이면 글 속의 태그가 실행된다)
+            who.textContent = c.authorNickname;
+            body.textContent = c.body;
+            li.append(who, ' ', time, body);
+            return li;
+        }
+
+        function render(items) {
+            var sig = JSON.stringify(items);
+            if (sig === last) { return; } // 바뀐 것이 없으면 다시 그리지 않아 글자 선택과 스크롤이 그대로다
+            last = sig;
+            // 맨 아래(가장 새 이야기)를 보고 있었으면 새 이야기를 따라가고, 지난 이야기를 읽던 중이면 보던 자리에 둔다
+            var following = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+            var scrolled = list.scrollTop;
+            list.replaceChildren.apply(list, items.map(item));
+            root.querySelector('.comment-count').textContent = items.length;
+            root.querySelector('.comment-empty').hidden = items.length > 0;
+            list.scrollTop = following ? list.scrollHeight : scrolled;
+        }
+
+        // 응답을 받은 뒤에 다음 차례를 잡는다. 느린 네트워크에서 요청이 겹쳐 옛 목록이 새 목록을 덮지 않는다
+        function poll() {
+            if (finished) { return; }
+            fetch('/live/' + id + '/comments', { headers: { 'Accept': 'application/json' } })
+                .then(function (response) { return response.ok ? response.json() : null; })
+                .then(function (items) { if (items) { render(items); } })
+                .catch(function () { /* 다음 차례에 다시 읽는다 */ })
+                .then(function () {
+                    if (!finished) { commentTimer = setTimeout(poll, 5000); }
+                });
+        }
+
+        root.hidden = false;
+        poll();
+    }
 
     // 종료 뒤 화면 정리. 이 화면에서 종료했을 때와, 같은 계정의 다른 기기에서 종료해 서버가 알려 올 때 쓴다.
     function showEnded() {
@@ -421,6 +501,8 @@
         switchButton.hidden = true;
         document.getElementById('started').hidden = true;
         document.getElementById('live-badge').hidden = true;
+        // 받은 이야기는 남겨 두고, 더는 새로 오지 않으니 안내만 거둔다
+        document.getElementById('live-comments-note').hidden = true;
         document.getElementById('ended').hidden = false;
     }
 
