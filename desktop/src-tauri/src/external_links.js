@@ -16,9 +16,24 @@
 
   var LOCAL_HOST = "tauri.localhost"; // Windows·Android 앱 로컬 화면(macOS·iOS 는 tauri: 스킴이라 아래 스킴 검사에서 걸러진다)
 
+  // 브라우저로 넘기는 이동은 Rust 가 취소하므로 화면을 떠나는 것이 아니다. 하지만 WebView2 는 취소되기 전에 beforeunload 를
+  // 먼저 보내서, 방송 중(live/new.html)이면 떠날지 묻게 된다. 이 스크립트가 페이지보다 먼저 처리기를 달아 그때만 막는다
+  var openingExternal = false;
+  window.addEventListener(
+    "beforeunload",
+    function (event) {
+      if (openingExternal) event.stopImmediatePropagation();
+    },
+    true
+  );
+
   function openExternal(href) {
     try {
       var absolute = new URL(href, window.location.href).href;
+      openingExternal = true;
+      window.setTimeout(function () {
+        openingExternal = false; // 이동은 바로 시작된다. 그 뒤에 진짜로 떠날 때는 다시 묻는다
+      }, 500);
       window.location.href = "tadak-external:" + encodeURIComponent(absolute);
     } catch (e) {
       // 주소가 아니면 아무것도 하지 않는다(새 창 요청이 원래 그랬듯)

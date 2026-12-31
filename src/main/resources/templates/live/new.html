@@ -59,6 +59,20 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
     var liveId = null;
     var endButton = document.getElementById('end-button');
 
+    // 방송 중인가. 방송을 시작한 뒤부터 불을 끄거나 종료 알림을 받을 때까지다.
+    function onAir() {
+        return liveId !== null && !finished;
+    }
+    // 이 화면을 떠나면 방송이 끝나고 이어 갈 길이 없다. 뒤로 가기·링크·새로고침으로 실수로 떠나지 않게 방송 중에만 확인을 받는다.
+    // 브라우저가 자기 문구로 묻는다. macOS 앱은 leave_confirm.rs 가 창을 띄운다.
+    window.addEventListener('beforeunload', function (event) {
+        if (!onAir()) { return; }
+        event.preventDefault();
+        event.returnValue = ''; // preventDefault 만으로는 묻지 않는 옛 브라우저용
+    });
+    // 앱 창을 닫을 때는 beforeunload 가 오지 않아, 데스크톱 앱(desktop_window.rs)이 이 함수로 묻고 확인을 받는다.
+    window.tadakOnAir = onAir;
+
     function show(text) {
         message.textContent = text;
         message.hidden = false;

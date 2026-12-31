@@ -174,6 +174,23 @@ class AppClientWebTest {
         }
 
         @Test
+        void 폼_제출의_결과_화면에서는_브라우저로_열기가_다시_열_수_있는_화면을_가리킨다() throws Exception {
+            // 거절된 폼은 POST 주소(/reports, /broadcasts/{id}/comments)에서 그려진다. 브라우저는 그 주소를 GET 으로 열어 405 가 된다
+            MockHttpSession member = MemberSessions.signUpAs(mvc, "거절된회원");
+            String recorded = recorded();
+            String id = recorded.substring(recorded.lastIndexOf('/') + 1);
+            for (var request : List.of(
+                    post(recorded + "/comments").param("body", " "),
+                    post("/reports").param("type", "RECORDED").param("id", id),
+                    post("/signup").param("loginId", "x").param("password", "x").param("nickname", "x"))) {
+                var response = mvc.perform(request.session(member).header("User-Agent", MACOS_APP)).andReturn().getResponse();
+                assertThat(response.getStatus()).isEqualTo(400);
+                assertThat(response.getContentAsString()).contains(BACK_BAR)
+                        .containsPattern("<a [^>]*href=\"/broadcasts\" target=\"_blank\"[^>]*>" + OPEN_IN_BROWSER + "</a>");
+            }
+        }
+
+        @Test
         void 데스크톱_앱의_장작_넣기는_결제창_대신_그_방송을_브라우저로_연다() throws Exception {
             MockHttpSession viewer = MemberSessions.signUpAs(mvc, "데스크톱시청자");
             for (String path : List.of(recorded(), live())) {

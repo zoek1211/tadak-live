@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { openInApp, openInBrowser, ServerUnreachableError, type WebApi } from "../src/web";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openInApp, openInBrowser, ServerUnreachableError, tauriWeb, type WebApi } from "../src/web";
 
 /** 실제로 이동하거나 브라우저를 열지 않고 무엇을 불렀는지만 적어 두는 가짜. online 이 false 면 서버에 닿지 않는다. */
 function fakeApi(online = true): WebApi & { browser: string[]; navigated: string[] } {
@@ -60,6 +60,52 @@ describe("openInApp(앱 창은 하나)", () => {
     api.reachable = async () => true;
     await openInApp("https://tadak.example.test/live/3", api);
     expect(api.navigated).toEqual(["https://tadak.example.test/live/3"]);
+  });
+});
+
+describe("tauriWeb.reachable(실제 연결 확인)", () => {
+  const URL_LIVE = "https://tadak.example.test/live/3";
+
+  beforeEach(() => {
+    // macOS 11·12, iOS 15 의 WebKit 에는 AbortSignal.timeout 이 없다(Safari 16 부터). 지원하는 가장 낮은 판을 흉내 낸다
+    vi.stubGlobal("AbortSignal", Object.assign(function AbortSignal() {}, { timeout: undefined }));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("AbortSignal.timeout 이 없는 옛 WebKit 에서도 서버에 닿으면 true", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));
+    await expect(tauriWeb.reachable(URL_LIVE)).resolves.toBe(true);
+  });
+
+  it("서버에 닿지 않으면 false", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Load failed")));
+    await expect(tauriWeb.reachable(URL_LIVE)).resolves.toBe(false);
+  });
+
+  it("서버가 답하지 않으면 5초 뒤 요청을 끊고 false", async () => {
+    vi.useFakeTimers();
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: URL, init: RequestInit) => {
+        signal = init.signal!;
+        return new Promise((_resolve, reject) => signal!.addEventListener("abort", () => reject(new Error("aborted"))));
+      }),
+    );
+    const result = tauriWeb.reachable(URL_LIVE);
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(result).resolves.toBe(false);
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it("코드 오류(잘못된 주소)는 연결 실패로 숨기지 않고 던진다", async () => {
+    await expect(tauriWeb.reachable("주소 아님")).rejects.toThrow();
   });
 });
 

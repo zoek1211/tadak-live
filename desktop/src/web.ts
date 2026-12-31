@@ -64,15 +64,21 @@ export const tauriWeb: WebApi = {
     window.location.href = url;
   },
   async reachable(url) {
+    // AbortSignal.timeout 은 쓰지 않는다: Safari 16 부터라 최소 지원 버전(macOS 11, iOS 15)의 WebKit 에는 없다(#117)
+    const target = new URL("/api/broadcasts", url);
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), REACHABLE_TIMEOUT_MS);
     // 서버의 공개 목록 API 로 확인한다: 앱 화면(tauri://localhost)에서 부를 수 있게 CORS 가 열려 있다(SecurityConfig)
     try {
-      await fetch(new URL("/api/broadcasts", url), {
+      await fetch(target, {
         cache: "no-store",
-        signal: AbortSignal.timeout(REACHABLE_TIMEOUT_MS),
+        signal: abort.signal,
       });
       return true;
     } catch {
-      return false;
+      return false; // fetch 만 감싼다: 다른 코드 오류까지 "연결 실패"로 바꾸면 원인이 숨는다
+    } finally {
+      clearTimeout(timer);
     }
   },
 };

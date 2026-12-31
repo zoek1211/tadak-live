@@ -38,8 +38,9 @@
         <span aria-hidden="true">←</span> 앱 목록으로
     </a>
     <!--/* 데스크톱 앱만. 빈 href 는 "지금 화면의 주소"라 서버가 주소를 다시 만들 필요가 없고, target="_blank" 는 앱이 새 창 대신
-           기본 브라우저로 넘긴다(external_links.js, desktop_window.rs). 원격 화면에 앱 명령을 열어 주지 않고 여는 길이다 */-->
-    <a th:if="${appClient.desktop}" class="app-bar-browser" href="" target="_blank" rel="noopener">브라우저로 열기</a>
+           기본 브라우저로 넘긴다(external_links.js, desktop_window.rs). 원격 화면에 앱 명령을 열어 주지 않고 여는 길이다.
+           폼 제출(POST)의 결과 화면은 그 주소를 GET 으로 다시 열 수 없어 웹 목록을 연다(빈 href 뒤에 붙인다) */-->
+    <a th:if="${appClient.desktop}" class="app-bar-browser" href="" th:attrappend="href=${reopenable ? '' : '/broadcasts'}" target="_blank" rel="noopener">브라우저로 열기</a>
 </div>
 <header class="site-header">
     <!--/* 로고 = 목록으로(#116). 막대가 있는 앱이면 막대와 같은 앱 목록으로: 앱 안에서 웹 목록으로 가면 앱 목록과 두 목록이 생겨 헷갈린다.

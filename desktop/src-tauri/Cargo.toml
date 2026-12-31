@@ -33,6 +33,10 @@ objc2 = "0.6"
 # setCustomUserAgent: 에 넘길 NSString. objc2 0.6 과 짝인 판이고 이미 tauri 가 쓴다
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString"] }
 
+# macOS 확인 창(leave_confirm.rs)의 답을 WebKit 에 돌려주는 블록. objc2 0.6 과 짝인 판이고 이미 tauri 가 쓴다
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+
 # Windows 웹뷰(WebView2)의 User-Agent 를 바꾼다(app_marker.rs). 두 판 모두 tauri 가 쓰는 것과 같아야 with_webview 가 주는 객체와
 # 타입이 맞는다. tauri 를 올려 Windows 빌드가 타입 오류로 깨지면 Cargo.lock 의 tauri 쪽 판에 맞춘다
 [target.'cfg(windows)'.dependencies]

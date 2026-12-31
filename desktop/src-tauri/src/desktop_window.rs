@@ -5,8 +5,10 @@
 //! - Windows: `Alt+←`·`Alt+→`·마우스 뒤로 버튼을 WebView2 가 기본으로 처리해 붙일 것이 없다
 use crate::main_window::with_app_rules;
 use crate::nav_policy::new_window_target;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::webview::NewWindowResponse;
-use tauri::{App, WebviewWindowBuilder};
+use tauri::{App, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
 
 /// 데스크톱 main 창을 만든다. 크기·제목은 설정 파일(tauri.conf.json)의 값을 쓰고, 설정의 `"create": false` 가
@@ -40,11 +42,48 @@ pub fn create_main_window(app: &mut App) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     {
         enable_swipe_back(&window)?;
+        crate::leave_confirm::install(&window)?;
         add_history_menu(app)?;
     }
-    #[cfg(not(target_os = "macos"))]
-    let _ = window;
+    confirm_close_on_air(&window);
     Ok(())
+}
+
+/// 방송 중에 창을 닫으려 하면 페이지의 `confirm()` 으로 확인을 받는다. 창 닫기에는 `beforeunload` 가 오지 않기 때문이다.
+/// 방송 중인지는 앱이 페이지에 묻는다(live/new.html 의 `tadakOnAir`). 페이지가 앱을 부르는 길은 열지 않는다.
+fn confirm_close_on_air(window: &WebviewWindow) {
+    // 고정 문자열이다. "머무르기"라고 분명히 답할 때만 창을 두고, 오류나 다른 화면이면 닫는다
+    const ASK: &str = "typeof window.tadakOnAir === 'function' && window.tadakOnAir() \
+        && !window.confirm('방송 중이에요. 창을 닫으면 방송이 끝나요. 닫을까요?') ? 'stay' : 'close'";
+    let asking = Arc::new(AtomicBool::new(false));
+    let target = window.clone();
+    window.on_window_event(move |event| {
+        let WindowEvent::CloseRequested { api, .. } = event else {
+            return;
+        };
+        // 답을 기다리는 중에 또 닫으려 하면 그냥 닫는다: 페이지가 멈춰 답하지 못해도 창을 닫을 수 있게
+        if asking.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        api.prevent_close();
+        let (closing, answered) = (target.clone(), asking.clone());
+        let asked = target.eval_with_callback(ASK, move |answer| {
+            answered.store(false, Ordering::SeqCst);
+            if !answer.contains("stay") {
+                close_later(closing.clone());
+            }
+        });
+        if asked.is_err() {
+            close_later(target.clone());
+        }
+    });
+}
+
+/// 창을 닫는다(다시 묻지 않음). 웹뷰가 답을 전해 주는 도중에 그 웹뷰를 없애지 않도록 다음 차례로 미룬다.
+fn close_later(window: WebviewWindow) {
+    tauri::async_runtime::spawn(async move {
+        let _ = window.destroy();
+    });
 }
 
 /// 트랙패드 두 손가락 스와이프로 웹뷰 기록을 오간다. WKWebView 기본값은 꺼짐이고 Tauri 설정에 없어 직접 켠다.

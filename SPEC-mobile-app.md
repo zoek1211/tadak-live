@@ -86,7 +86,7 @@ desktop/
     src/nav_policy.rs          → 새로: 모바일 이동 규칙(허용 출처, 브라우저로 넘김, tadak-external: 풀기). cargo test
     src/external_links.js      → 새로: target="_blank"·window.open 을 tadak-external: 이동으로 바꾸는 초기화 스크립트
 src/main/resources/templates/  → 바뀜: 앱 표시를 보고 후원 영역 숨김, iOS "앱 목록으로" 막대, 새 error.html(오류 화면에도 막대)
-src/main/java/.../             → 바뀜: User-Agent 의 앱 표시를 화면 모델에 넣는 advice
+src/main/java/.../             → 바뀜: User-Agent 의 앱 표시를 화면에 넘기는 인터셉터(처음에는 advice 였으나 @ExceptionHandler 화면에 막대가 빠져 #117 에서 바꿈)
 ```
 
 ## Code Style

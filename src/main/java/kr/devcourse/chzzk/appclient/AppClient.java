@@ -45,9 +45,12 @@ public enum AppClient {
         };
     }
 
-    /** 플랫폼과 상관없이 타닥 라이브 앱(휴대폰·데스크톱)이 보낸 요청인가. */
+    /**
+     * 어느 플랫폼이든 타닥 라이브 앱인가. {@link #fromUserAgent}와 달리 표시의 앞부분만 본다:
+     * 새 플랫폼의 앱이 먼저 배포돼도 로그인 유지(ADR 0006)가 앱으로 알아보게 한다.
+     */
     public static boolean isApp(String userAgent) {
-        return fromUserAgent(userAgent) != null;
+        return userAgent != null && userAgent.contains("TadakLiveApp (");
     }
 
     /** "앱 목록으로" 막대와 로고가 돌아갈 앱 로컬 화면의 주소. 막대를 그리지 않는 앱(Android)이면 null. */

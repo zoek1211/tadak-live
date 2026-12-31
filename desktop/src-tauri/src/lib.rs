@@ -7,6 +7,8 @@ mod desktop_window;
 #[cfg(target_os = "ios")]
 mod ios_refresh;
 mod landscape_insets;
+#[cfg(target_os = "macos")]
+mod leave_confirm;
 mod main_window;
 mod nav_policy;
 mod user_agent;
