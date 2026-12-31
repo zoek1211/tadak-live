@@ -333,7 +333,7 @@ The app has no purchases or donations.
 2. `deploy/k3s/app.yaml`의 `CHZZK_MOBILE_IOS_URL` 값에 그 링크를 넣어 머지한다. 배포가 끝나면 반영된다.
 3. `https://tadak.zoek.im/download`에서 버튼을 눌러 App Store가 열리는지 확인한다.
 
-끌 때는 같은 값을 `""`로 되돌려 머지한다.
+값이 `https://apps.apple.com/…/id<숫자>` 형식이 아니면 서버가 시작되지 않아 배포가 이전 버전으로 되돌려진다. 끌 때는 같은 값을 `""`로 되돌려 머지한다.
 
 ## 5. 제출 전 점검표 (#90)
 

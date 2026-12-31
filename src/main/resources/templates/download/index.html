@@ -114,8 +114,9 @@
 
     <!--/* 휴대폰: App Store 주소(설정 chzzk.mobile.ios-url)가 있으면 iPhone 앱 링크를, 없으면 준비 중이라고 안내한다.
            Android 는 앱이 없어 두 경우 모두 휴대폰 브라우저로 이 사이트를 쓴다.
+           휴대폰 앱 안에서는 이미 앱을 쓰고 있으므로 이 구역을 보이지 않는다(주소로 바로 들어온 경우까지).
            옆에는 공개 사이트를 휴대폰 폭(390px)으로 찍은 화면 */-->
-    <section class="dl-phone" aria-labelledby="phone">
+    <section class="dl-phone" aria-labelledby="phone" th:if="${appClient == null or appClient.desktop}">
         <div class="wrap dl-phone__grid">
             <div class="dl-phone__text">
                 <h2 id="phone">휴대폰에서는</h2>

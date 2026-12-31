@@ -23,11 +23,19 @@ class DownloadPageWebTest {
 
     static final String DEFAULT_BASE = "https://github.com/zoek1211/tadak-live/releases/latest/download";
 
+    static final String IOS_APP = "Mozilla/5.0 (iPhone) TadakLiveApp (ios)";
+    static final String MACOS_APP = "Mozilla/5.0 (Macintosh) TadakLiveApp (macos)";
+
     @TempDir
     static Path dataDir;
 
     static String page(WebApplicationContext context) throws Exception {
-        MvcResult result = TestWeb.mvc(context).perform(get("/download")).andReturn();
+        return page(context, "/download", "Mozilla/5.0");
+    }
+
+    /** 앱 안 웹 화면은 User-Agent 의 앱 표시로 구분하므로, 어느 앱에서 열었는지 정해 연다. */
+    static String page(WebApplicationContext context, String path, String userAgent) throws Exception {
+        MvcResult result = TestWeb.mvc(context).perform(get(path).header("User-Agent", userAgent)).andReturn();
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
         return result.getResponse().getContentAsString();
     }
@@ -87,6 +95,18 @@ class DownloadPageWebTest {
             String html = page(context);
             assertThat(html).contains("iPhone 앱을 준비하고 있어요");
             assertThat(html).doesNotContain("App Store에서 받기");
+        }
+
+        @Test
+        void 휴대폰_앱_안에서는_휴대폰_앱_안내를_보이지_않는다() throws Exception {
+            assertThat(page(context, "/download", IOS_APP)).doesNotContain("준비하고 있어요", "휴대폰에서는");
+            assertThat(page(context, "/download", MACOS_APP)).contains("휴대폰에서는");
+        }
+
+        @Test
+        void 지원_페이지의_앱_받기_안내는_앱_밖에서만_보인다() throws Exception {
+            assertThat(page(context, "/support", "Mozilla/5.0")).contains("앱은 어디서 받나요?");
+            assertThat(page(context, "/support", IOS_APP)).doesNotContain("앱은 어디서 받나요?", "href=\"/download\"");
         }
 
         @Test
@@ -160,8 +180,14 @@ class DownloadPageWebTest {
         }
 
         @Test
+        void iPhone_앱_안에서는_App_Store_링크를_보이지_않는다() throws Exception {
+            assertThat(page(context, "/download", IOS_APP)).doesNotContain("App Store에서 받기");
+        }
+
+        @Test
         void Android는_그대로_브라우저로_쓰라고_안내한다() throws Exception {
-            assertThat(page(context)).contains("Android", "브라우저");
+            // "브라우저"만 보면 옆 사진의 alt 로도 통과하므로 안내 문장에만 있는 구절을 본다
+            assertThat(page(context)).contains("Android에서는 휴대폰 브라우저(Chrome)로");
         }
     }
 }
