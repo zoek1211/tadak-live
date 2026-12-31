@@ -67,6 +67,16 @@ public class RecordedBroadcastService {
     }
 
     /**
+     * 없을 수도 있는 녹화방송을 찾는다. 없는 것이 오류가 아닌 곳(예: 소유자가 이미 지운 방송의 신고)에서 쓴다.
+     * 다른 트랜잭션 안에서 {@link #find} 를 부르고 예외를 잡으면 안 된다: 예외가 이 서비스의 트랜잭션 경계를 넘는 순간
+     * 함께 쓰는 트랜잭션이 취소로 표시돼, 잡아도 커밋할 때 UnexpectedRollbackException 이 난다.
+     */
+    @Transactional(readOnly = true)
+    public Optional<RecordedBroadcast> findIfPresent(Long id) {
+        return broadcasts.findById(id);
+    }
+
+    /**
      * 이 녹화방송의 소유자 회원 id. 소유자 없는 방송(회원 기능 이전 데이터)이면 비어 있다.
      * 후원처럼 다른 모듈이 "누가 소유자인가"를 물을 때 쓴다.
      *
