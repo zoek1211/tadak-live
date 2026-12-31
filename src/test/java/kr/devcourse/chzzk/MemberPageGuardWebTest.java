@@ -88,6 +88,17 @@ class MemberPageGuardWebTest {
     }
 
     @Test
+    void ExceptionHandler_가_그린_화면에도_조각이_붙는다() throws Exception {
+        MockHttpSession me = signUp("guarderror");
+
+        // 영상 없이 등록해 거절된 화면(#190: 전에는 비로그인 화면으로 그려져 조각이 빠졌다)
+        String rejected = mvc.perform(post("/broadcasts").session(me).param("title", "영상 없는 방송"))
+                .andExpect(status().isBadRequest()).andReturn().getResponse().getContentAsString();
+
+        assertThat(rejected).contains(GUARD, LEAVE_TO);
+    }
+
+    @Test
     void 가입하면_바로_로그인되므로_CSRF_쿠키도_바뀐다() throws Exception {
         // 앞 회원의 세션이 만료된 브라우저에서 다른 사람이 가입해도 앞 회원의 화면이 되살아나면 안 된다.
         // 가입은 로그인 필터를 지나지 않아 AuthController 가 직접 바꾼다

@@ -2,6 +2,7 @@ package kr.devcourse.chzzk;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -32,6 +33,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
@@ -109,7 +111,8 @@ class MemberLockTimeoutWebTest {
                 .param("title", "잠긴 사이 올린 방송").session(session))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(content().string(containsString(MESSAGE)))
-                .andExpect(content().string(containsString("value=\"잠긴 사이 올린 방송\"")));
+                .andExpect(content().string(containsString("value=\"잠긴 사이 올린 방송\"")))
+                .andExpect(memberHeader("잠긴회원"));
 
         assertThat(recordedBroadcasts.list()).noneMatch(broadcast -> broadcast.isOwnedBy(memberId));
         try (var files = Files.walk(dataDir)) {
@@ -140,7 +143,9 @@ class MemberLockTimeoutWebTest {
         whileMemberLocked(post("/admin/reports/" + reportId + "/suspend-member").session(admin))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(content().string(containsString(MESSAGE)))
-                .andExpect(content().string(containsString("/admin/reports/" + reportId + "/suspend-member")));
+                .andExpect(content().string(containsString("/admin/reports/" + reportId + "/suspend-member")))
+                .andExpect(memberHeader("운영자"))
+                .andExpect(openReportBadge());
 
         assertThat(members.findById(memberId).orElseThrow().isSuspended()).isFalse();
     }
@@ -151,7 +156,9 @@ class MemberLockTimeoutWebTest {
         RequestBuilder delete = post("/admin/members/delete").session(admin).param("loginId", loginId).param("confirm", "true");
 
         whileMemberLocked(delete).andExpect(status().isServiceUnavailable())
-                .andExpect(content().string(containsString(MESSAGE)));
+                .andExpect(content().string(containsString(MESSAGE)))
+                .andExpect(memberHeader("운영자"))
+                .andExpect(openReportBadge());
 
         assertThat(members.findById(memberId).orElseThrow().isDeleted()).isFalse();
         mvc.perform(delete).andExpect(redirectedUrl("/admin/reports?memberDeleted"));
@@ -160,6 +167,32 @@ class MemberLockTimeoutWebTest {
     @Test
     void 잠긴_동안에도_화면은_열린다() throws Exception {
         whileMemberLocked(get("/account").session(session)).andExpect(status().isOk());
+    }
+
+    /** 오류 안내 화면이라도 비로그인이면 머리글은 그대로 로그인·회원가입이다. 가입 거절도 {@code @ExceptionHandler} 가 그린다. */
+    @Test
+    void 비로그인_오류_화면의_머리글은_로그인과_회원가입을_보인다() throws Exception {
+        mvc.perform(post("/signup").param("loginId", "x").param("password", "x").param("nickname", ""))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("class=\"button button-ghost\" href=\"/login\"")))
+                .andExpect(content().string(not(containsString("class=\"member-name\""))))
+                .andExpect(content().string(not(containsString("href=\"/admin/reports\""))));
+    }
+
+    /** 머리글이 이 회원으로 로그인한 모습인가(#190). */
+    private static ResultMatcher memberHeader(String nickname) {
+        return result -> assertThat(result.getResponse().getContentAsString())
+                .contains("class=\"member-name\" href=\"/account\">" + nickname + "<")
+                .doesNotContain("class=\"button button-ghost\" href=\"/login\"");
+    }
+
+    /** 머리글이 운영자에게 지금 열린 신고 수를 보이는가(#190). */
+    private ResultMatcher openReportBadge() {
+        return result -> {
+            Long open = jdbc.queryForObject("select count(*) from report where status = 'OPEN'", Long.class);
+            assertThat(result.getResponse().getContentAsString())
+                    .containsPattern("href=\"/admin/reports\">신고 <span class=\"badge[^\"]*\">" + open + "<");
+        };
     }
 
     /** 다른 연결이 회원 행을 잠근 채로 요청을 보낸다. 요청이 끝난 뒤에 잠금을 푼다. */
