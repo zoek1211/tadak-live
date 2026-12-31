@@ -45,9 +45,11 @@ class RememberedSessionFilter extends OncePerRequestFilter {
             // 앱의 로그인 확인은 Set-Cookie 를 버리므로 답만 비로그인으로 하고, 정리는 다음 화면 요청에 맡긴다(DeletedMemberFilter 와 같다)
             if (!SecurityConfig.LOGIN_STATUS.matches(request)) {
                 // SignalingConfig 는 세션에서 직접 로그인 정보를 읽으므로 이 요청의 컨텍스트만 비워서는 부족하다
-                removeFromSession(request.getSession(false), remembered);
-                // 되살아난 옛 화면이 로그인이 끝난 것을 알게 한다(#187)
-                csrfTokens.rotate(request, response);
+                // 그 사이 새로 로그인했으면 그 로그인이 이미 토큰을 바꿨다. 또 바꾸면 방금 받은 화면의 폼이 403 이 된다(#189)
+                if (removeFromSession(request.getSession(false), remembered)) {
+                    // 되살아난 옛 화면이 로그인이 끝난 것을 알게 한다(#187)
+                    csrfTokens.rotate(request, response);
+                }
             }
         }
         chain.doFilter(request, response);
@@ -56,11 +58,19 @@ class RememberedSessionFilter extends OncePerRequestFilter {
     /**
      * 세션의 로그인 정보가 아직 그 되살린 인증일 때만 뺀다. 이 요청이 시작된 뒤 같은 세션에서 비밀번호로 로그인했다면
      * (새 인증을 저장한 다음 옛 토큰을 지운다) 세션에는 이미 새 인증이 있고, 그것을 빼면 본인이 로그아웃된다.
+     *
+     * @return 되살린 로그인이 끝났으면 true. 세션이나 로그인 정보가 이미 없는 경우(동시에 온 다른 요청의 정리나 로그아웃)도 true 다:
+     *         로그인이 끝난 것은 같으므로 옛 화면이 알아야 한다. 세션에 다른 로그인이 있을 때만 false
      */
-    private static void removeFromSession(HttpSession session, RememberedAuthentication remembered) {
-        if (session != null && session.getAttribute(CONTEXT_KEY) instanceof SecurityContext stored
-                && remembered.equals(stored.getAuthentication())) {
-            session.removeAttribute(CONTEXT_KEY);
+    private static boolean removeFromSession(HttpSession session, RememberedAuthentication remembered) {
+        if (session == null || !(session.getAttribute(CONTEXT_KEY) instanceof SecurityContext stored)
+                || stored.getAuthentication() == null) {
+            return true;
         }
+        if (!remembered.equals(stored.getAuthentication())) {
+            return false;
+        }
+        session.removeAttribute(CONTEXT_KEY);
+        return true;
     }
 }
