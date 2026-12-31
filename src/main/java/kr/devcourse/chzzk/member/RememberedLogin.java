@@ -31,6 +31,13 @@ class RememberedLogin {
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
+    /**
+     * 같은 브라우저의 새 로그인이 이 토큰을 대신한 시각. 그런 적이 없으면 null. 대신할 때 만료도 함께 시키므로 로그인에는 쓸 수 없고,
+     * 겹쳐 온 요청이 "새 로그인으로 바뀜"과 "로그인이 끝남"을 구별하는 데만 쓴다(#189).
+     */
+    @Column(name = "replaced_at")
+    private Instant replacedAt;
+
     protected RememberedLogin() {
     }
 
