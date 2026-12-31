@@ -28,12 +28,14 @@ class ClusterStuckTransactionTest {
         try (var cluster = ClusterHarness.newCluster(dataDir)) {
             var a = cluster.start("A", "--chzzk.member.lock-holding-limit=1s");
             TestLogin.Http member = a.member();
+            // 기다리는 요청은 한도가 기본값인 인스턴스로 보낸다: 같은 1초를 받으면 잠금을 얻자마자 그쪽도 끊길 수 있다
+            TestLogin.Http waiting = cluster.start("B").withSession(member);
             Long memberId = onlyMemberId(a);
 
             assertThatThrownBy(() -> a.context().getBean(TransactionTemplate.class).executeWithoutResult(status -> {
                 a.context().getBean(MemberService.class).lock(memberId);
                 // 멈춘 쪽이 아무것도 하지 않아도, 기다리던 요청이 3초 한도 전에 잠금을 얻는다
-                assertThat(startLive(member)).isEqualTo(200);
+                assertThat(startLive(waiting)).isEqualTo(200);
             })).as("뒤늦게 깨어난 쪽의 커밋").isNotInstanceOf(AssertionError.class);
 
             // 끊긴 연결은 풀에서 빠지고 다음 요청은 새 연결을 쓴다
