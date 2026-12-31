@@ -264,18 +264,19 @@ iPhone 전용이라 iPad 스크린샷은 없다. 6.9인치 iPhone 세로, 1320 �
 
 ### 심사 계정 준비
 
-심사자가 탈퇴를 시험하면 그 회원의 다시 보기와 댓글도 함께 지워지고, 자기 콘텐츠는 신고·차단할 수 없다. 그래서 **콘텐츠의 주인과 심사자가 로그인할 계정을 나눈다.**
+심사자가 탈퇴를 시험하면 그 회원의 다시 보기와 댓글도 함께 지워지고, 자기 콘텐츠는 신고·차단할 수 없다. 그래서 **콘텐츠의 주인과 심사자가 로그인할 계정을 나눈다.** 방송자를 차단하면 그 회원의 댓글도 숨겨지므로, 다시 보기와 댓글의 주인도 나눈다. 같으면 방송자를 먼저 차단한 심사자가 댓글의 신고·차단을 해 볼 수 없다.
 
 | 계정 | 쓰는 사람 | 할 일 |
 |---|---|---|
-| 콘텐츠 계정(운영자의 일반 회원) | 운영자만 | 다시 보기와 댓글을 올려 둔다. 심사자에게 알려 주지 않는다 |
+| 콘텐츠 계정(운영자의 일반 회원) | 운영자만 | 다시 보기를 올려 둔다. 심사자에게 알려 주지 않는다 |
+| 댓글 계정(운영자의 다른 일반 회원) | 운영자만 | 그 다시 보기에 댓글을 단다. 심사자에게 알려 주지 않는다 |
 | `appreview` | 심사자 | 로그인·방송·댓글·신고·차단 |
 | `appreview2` | 심사자 | 탈퇴 시험 전용. 지워져도 나머지 확인이 막히지 않는다 |
 
-- [ ] 공개 서버에 세 회원을 만든다. `appreview` 비밀번호는 로그인 정보 칸에, `appreview2` 비밀번호는 메모의 `<제출할 때 입력>` 자리에 App Store Connect에서만 적는다.
-- [ ] 콘텐츠 계정으로 직접 찍었거나 권리가 있는 영상을 다시 보기로 올리고 댓글을 몇 개 단다.
-- [ ] `appreview`로 로그인해 그 다시 보기와 댓글에 신고·차단 버튼이 보이는지 확인한다.
-- [ ] 심사 결과가 나올 때까지 세 계정과 콘텐츠를 지우지 않는다. 반려되어 다시 낼 때는 `appreview2`가 남아 있는지 확인하고, 없으면 새로 만든다.
+- [ ] 공개 서버에 네 회원을 만든다. `appreview` 비밀번호는 로그인 정보 칸에, `appreview2` 비밀번호는 메모의 `<제출할 때 입력>` 자리에 App Store Connect에서만 적는다.
+- [ ] 콘텐츠 계정으로 직접 찍었거나 권리가 있는 영상을 다시 보기로 올리고, 댓글 계정으로 댓글을 몇 개 단다.
+- [ ] `appreview`로 로그인해 그 다시 보기와 댓글에 신고·차단 버튼이 보이는지 확인한다. 방송자를 차단해도 댓글이 남는지 본 뒤 차단을 해제해 둔다.
+- [ ] 심사 결과가 나올 때까지 네 계정과 콘텐츠를 지우지 않는다. 반려되어 다시 낼 때는 `appreview2`가 남아 있는지 확인하고, 없으면 새로 만든다.
 
 ### 심사 메모
 
@@ -298,10 +299,14 @@ REPORT AND BLOCK
 Open the prepared replay and tap "댓글·수정·삭제" (Comments, edit, delete) to open its page.
 - "방송 신고" (Report broadcast), "방송자 신고" (Report broadcaster), "방송자 차단" (Block broadcaster)
 - On each comment: "신고" (Report), "작성자 신고" (Report author), "작성자 차단" (Block author)
+- To unblock: "내 계정" (My account) on the first screen > "차단한 회원" (Blocked members) > "해제" (Unblock)
 
 ACCOUNT DELETION
-On the first screen, tap "내 계정" (My account) > "회원 탈퇴" (Delete account), then enter the password. Deletion is immediate and permanent, so please test it with this second account:
+Deletion is immediate and permanent, so please switch to this second account first:
 ID: appreview2 / Password: <제출할 때 입력>
+1. On the first screen, tap "내 계정" (My account), then "로그아웃" (Log out) at the top of that page.
+2. Go back to the first screen, tap "로그인" (Log in) and sign in as appreview2.
+3. Tap "내 계정" (My account) > "회원 탈퇴" (Delete account), enter the password and tap "탈퇴하기" (Delete).
 
 HOW WE HANDLE USER-GENERATED CONTENT
 - We check reports within 24 hours, and can remove content and suspend accounts. Suspension applies to the account; version 1.0 does not prevent the same person from creating a new account.
