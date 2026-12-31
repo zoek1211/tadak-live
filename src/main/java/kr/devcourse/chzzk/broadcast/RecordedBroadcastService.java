@@ -6,7 +6,9 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.Optional;
 import kr.devcourse.chzzk.member.Member;
+import kr.devcourse.chzzk.member.InactiveMemberException;
 import kr.devcourse.chzzk.member.MemberDeleting;
+import kr.devcourse.chzzk.member.MemberService;
 import kr.devcourse.chzzk.moderation.BannedWords;
 import kr.devcourse.chzzk.video.VideoStorage;
 import org.slf4j.Logger;
@@ -18,6 +20,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** 녹화방송 모듈의 공개 인터페이스: 목록·조회·등록·수정·삭제. 수정·삭제는 소유자만 할 수 있다. */
 @Service
@@ -34,15 +37,19 @@ public class RecordedBroadcastService {
     private final EntityManager entityManager;
     private final ApplicationEventPublisher events;
     private final BannedWords bannedWords;
+    private final MemberService members;
+    private final TransactionTemplate transaction;
 
     public RecordedBroadcastService(RecordedBroadcastRepository broadcasts, VideoStorage videoStorage,
                                     EntityManager entityManager, ApplicationEventPublisher events,
-                                    BannedWords bannedWords) {
+                                    BannedWords bannedWords, MemberService members, TransactionTemplate transaction) {
         this.broadcasts = broadcasts;
         this.videoStorage = videoStorage;
         this.entityManager = entityManager;
         this.events = events;
         this.bannedWords = bannedWords;
+        this.members = members;
+        this.transaction = transaction;
     }
 
     /** 최근 등록한 것이 먼저. */
@@ -75,6 +82,7 @@ public class RecordedBroadcastService {
      * @param upload 업로드 영상(없으면 null)
      * @param videoUrl 외부 영상 주소(없으면 null이나 빈 값)
      * @throws InvalidRegistrationException 제목·영상 규칙 위반(제목 금지어 포함)
+     * @throws InactiveMemberException 그 사이 탈퇴했거나 정지된 회원(#127). 보관한 영상 파일은 지운다
      */
     public RecordedBroadcast register(Long memberId, String title, String videoUrl, Upload upload)
             throws IOException {
@@ -89,15 +97,23 @@ public class RecordedBroadcastService {
         // 파일을 보관하기 전에 제목(길이·공백·금지어)부터 검사해 버려질 파일이 남지 않게 한다.
         String validTitle = RecordedBroadcast.validTitle(title);
         requireAllowedTitle(validTitle);
-        RecordedBroadcast broadcast;
-        if (hasFile) {
-            String storedName = videoStorage.store(upload.content(), upload.originalFilename());
-            broadcast = RecordedBroadcast.withUploadedVideo(validTitle, storedName);
-        } else {
-            broadcast = RecordedBroadcast.withExternalVideo(validTitle, videoUrl);
+        RecordedBroadcast broadcast = hasFile
+                ? RecordedBroadcast.withUploadedVideo(validTitle, videoStorage.store(upload.content(), upload.originalFilename()))
+                : RecordedBroadcast.withExternalVideo(validTitle, videoUrl);
+        try {
+            // 메서드 전체가 아니라 저장만 트랜잭션으로 묶는다: 큰 영상 파일을 복사하는 동안 회원 행 잠금과 DB 연결을 붙잡지 않게
+            return transaction.execute(status -> {
+                members.requireActive(memberId);
+                broadcast.assignOwner(entityManager.getReference(Member.class, memberId));
+                return broadcasts.save(broadcast);
+            });
+        } catch (InactiveMemberException e) {
+            // 방송이 저장되지 않아 이 파일을 가리키는 행이 없다. 지우지 않으면 탈퇴한 회원의 영상이 찌꺼기로 남는다
+            if (hasFile) {
+                discardVideoFile(broadcast.getVideoLocation());
+            }
+            throw e;
         }
-        broadcast.assignOwner(entityManager.getReference(Member.class, memberId));
-        return broadcasts.save(broadcast);
     }
 
     /**
@@ -176,10 +192,15 @@ public class RecordedBroadcastService {
      */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void deleteVideoFile(UploadedVideoDiscarded discarded) {
+        discardVideoFile(discarded.storedName());
+    }
+
+    /** 가리키는 방송이 없는 영상 파일을 지운다. 실패해도 던지지 않고 남은 파일 이름을 로그로 남긴다. */
+    private void discardVideoFile(String storedName) {
         try {
-            videoStorage.delete(discarded.storedName());
+            videoStorage.delete(storedName);
         } catch (RuntimeException e) {
-            log.warn("지운 녹화방송의 영상 파일을 삭제하지 못해 파일이 남았습니다: {}", discarded.storedName(), e);
+            log.warn("지운 녹화방송의 영상 파일을 삭제하지 못해 파일이 남았습니다: {}", storedName, e);
         }
     }
 
