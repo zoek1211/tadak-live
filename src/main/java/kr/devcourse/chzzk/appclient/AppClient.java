@@ -5,7 +5,8 @@ import java.util.regex.Pattern;
 
 /**
  * 웹 화면을 연 타닥 라이브 모바일 앱(SPEC-mobile-app.md 가정 9). 앱 웹뷰는 User-Agent 끝에 `TadakLiveApp (ios)` 같은 표시를 붙인다.
- * User-Agent 는 누구나 바꿀 수 있으므로 **화면 표시(후원 영역·"앱 받기" 숨김, "앱 목록으로" 막대)에만** 쓰고 보안 판단에는 쓰지 않는다.
+ * User-Agent 는 누구나 바꿀 수 있으므로 **화면 표시(후원 영역·"앱 받기" 숨김, "앱 목록으로" 막대)와 로그인 유지의 기본값(ADR 0006)에만**
+ * 쓰고 권한 판단에는 쓰지 않는다. 로그인 유지는 속여도 자기 로그인이 오래갈 뿐이라(웹에서 체크박스를 고른 것과 같다) 괜찮다.
  */
 public enum AppClient {
     IOS,
@@ -32,5 +33,13 @@ public enum AppClient {
      */
     public boolean isIos() {
         return this == IOS;
+    }
+
+    /**
+     * 어느 플랫폼이든 타닥 라이브 앱인가. {@link #fromUserAgent}와 달리 표시의 앞부분만 본다:
+     * 새 플랫폼의 앱이 먼저 배포돼도 로그인 유지(ADR 0006)가 앱으로 알아보게 한다.
+     */
+    public static boolean isApp(String userAgent) {
+        return userAgent != null && userAgent.contains("TadakLiveApp (");
     }
 }

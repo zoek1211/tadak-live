@@ -3,6 +3,7 @@ package kr.devcourse.chzzk.live;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Map;
+import kr.devcourse.chzzk.member.InactiveMemberException;
 import kr.devcourse.chzzk.member.MemberPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -117,6 +118,14 @@ public class LiveBroadcastController {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     @ResponseBody
     public Map<String, String> rejectStart(InvalidLiveStartException e) {
+        return Map.of("error", e.getMessage());
+    }
+
+    /** 요청을 처리하는 사이 탈퇴·정지된 회원(#127): 비로그인과 같은 401. 남은 세션은 다음 요청에서 DeletedMemberFilter 가 끊는다. */
+    @ExceptionHandler(InactiveMemberException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    @ResponseBody
+    public Map<String, String> rejectInactive(InactiveMemberException e) {
         return Map.of("error", e.getMessage());
     }
 

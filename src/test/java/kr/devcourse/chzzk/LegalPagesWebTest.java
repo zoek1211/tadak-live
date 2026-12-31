@@ -55,6 +55,7 @@ class LegalPagesWebTest {
             // 비밀번호는 원문이 아니라 해시만 저장한다는 사실을 적는다.
             assertThat(html).contains("BCrypt", "원문은 저장하지 않습니다");
             assertThat(html).contains("세션 쿠키", "JSESSIONID", "XSRF-TOKEN");
+            assertThat(html).contains("remember-me", "30일");
             // 라이브 영상은 서버에 남지 않는다(WebRTC P2P).
             assertThat(html).contains("라이브 영상·음성은 서버에 저장하지 않습니다");
             assertThat(html).contains("접속 기록(access log)을 따로 남기도록 설정하지 않습니다");

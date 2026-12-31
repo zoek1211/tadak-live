@@ -14,7 +14,7 @@
 
     <section aria-labelledby="items">
         <h2 id="items">1. 저장하는 정보</h2>
-        <!--/* 표의 각 줄은 엔티티·설정에 근거한다: Member, RecordedBroadcast·LiveBroadcast, Comment, DonationOrder, SecurityConfig */-->
+        <!--/* 표의 각 줄은 엔티티·설정에 근거한다: Member, RecordedBroadcast·LiveBroadcast, Comment, DonationOrder, SecurityConfig, RememberedLogin */-->
         <table>
             <thead><tr><th scope="col">구분</th><th scope="col">저장하는 것</th></tr></thead>
             <tbody>
@@ -36,7 +36,8 @@
             <tr><th scope="row">차단</th>
                 <td>차단한 회원, 차단된 회원, 차단 시각. 차단한 사실은 차단된 회원에게 알리지 않습니다.</td></tr>
             <tr><th scope="row">로그인 상태</th>
-                <td>세션 쿠키(JSESSIONID)와 요청 위조 방지 쿠키(XSRF-TOKEN). 로그인 세션은 서버에 저장됩니다.</td></tr>
+                <td>세션 쿠키(JSESSIONID)와 요청 위조 방지 쿠키(XSRF-TOKEN). 로그인 세션은 서버에 저장됩니다.<br>
+                    앱에서 로그인하거나 웹에서 "로그인 유지"를 고르면 로그인 유지 쿠키(remember-me)를 30일 동안 둡니다. 서버에는 그 쿠키를 확인할 해시와 회원, 만료 시각을 저장합니다.</td></tr>
             <tr><th scope="row">접속 기록</th>
                 <td>요청마다 남는 접속 기록(access log)을 따로 남기도록 설정하지 않습니다. 다만 서버 실행 기록(오류 등)은 남을 수 있습니다. 운영자가 이용 정지나 대리 탈퇴를 처리하면, 처리한 운영자와 대상 회원의 회원 번호, 처리 시각이 서버 실행 기록에 남습니다(아이디·닉네임은 남기지 않습니다).</td></tr>
             </tbody>
@@ -57,6 +58,7 @@
 
     <section aria-labelledby="retention">
         <h2 id="retention">3. 보유 기간과 삭제</h2>
+        <p>로그인 유지 정보는 로그아웃하거나 탈퇴하거나 이용이 정지되면 바로 지웁니다. 로그인한 지 30일이 지나면 쓸 수 없게 되고, 그 뒤 새 로그인을 저장할 때 함께 지웁니다.</p>
         <p>회원 정보는 탈퇴할 때까지 보관합니다.
             <!--/* 탈퇴 기능은 플래그(chzzk.account.deletion-enabled)로 켜지므로, 꺼진 동안은 계정 화면 대신 이메일 요청으로 안내한다 */-->
             <th:block th:if="${legal.deletionEnabled()}"><a th:href="@{/account}" href="/account">계정 화면</a>에서 탈퇴할 수 있습니다.</th:block>
