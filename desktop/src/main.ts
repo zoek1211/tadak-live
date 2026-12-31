@@ -98,7 +98,7 @@ function render(): void {
       onBack: () => nav.back(),
       onOpenWeb: (item) => openWeb(item.watchUrl),
       onOpenInBrowser: (item) => void openInBrowser(item.watchUrl),
-    });
+    }, currentPlatform() !== "desktop");
     return;
   }
   renderList(root(), state, handlers, canGoLive());
