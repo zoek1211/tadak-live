@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import kr.devcourse.chzzk.member.Member;
 import kr.devcourse.chzzk.member.InactiveMemberException;
+import kr.devcourse.chzzk.member.MemberLockTimeoutException;
 import kr.devcourse.chzzk.member.MemberDeleting;
 import kr.devcourse.chzzk.member.MemberService;
 import kr.devcourse.chzzk.member.MemberSuspended;
@@ -45,6 +46,7 @@ public class LiveBroadcastService {
      * 커밋 전에 풀리고 인스턴스가 여럿이면 서로 막지 못한다.
      *
      * @throws InactiveMemberException 그 사이 탈퇴했거나 정지된 회원
+     * @throws MemberLockTimeoutException 같은 회원의 다른 처리가 끝나지 않아 회원 행을 제때 잠그지 못함(#179)
      * @throws LiveConflictException 그 회원이 이미 방송 중인 라이브를 가지고 있음
      */
     @Transactional

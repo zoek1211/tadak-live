@@ -99,6 +99,7 @@ public class MemberService {
      * <strong>권한 검사는 부르는 쪽의 책임이다.</strong> 운영자 확인을 마친 신고 처리(report 모듈)만 불러야 한다.
      *
      * @return 정지된 상태가 됐으면 true(이미 정지된 회원 포함: 시각은 그대로 두고 이벤트만 다시 낸다). 없거나 탈퇴한 회원이면 false
+     * @throws MemberLockTimeoutException 같은 회원의 다른 처리가 끝나지 않아 회원 행을 제때 잠그지 못함(#179)
      */
     @Transactional
     public boolean suspend(Long memberId) {
@@ -123,6 +124,7 @@ public class MemberService {
      * 이어져, 그 사이에 온 탈퇴·정지는 기다렸다가 새 방송까지 정리한다. 트랜잭션이 없으면 잠금이 바로 풀려 뜻이 없으므로 MANDATORY 다.
      *
      * @throws InactiveMemberException 탈퇴했거나 정지된 회원, 또는 없는 회원
+     * @throws MemberLockTimeoutException 같은 회원의 다른 처리가 끝나지 않아 회원 행을 제때 잠그지 못함(#179)
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void requireActive(Long memberId) {
@@ -133,6 +135,8 @@ public class MemberService {
     /**
      * 회원 행을 잠근다(없는 회원이면 아무 일도 없다). 회원과 다른 행을 함께 잠그는 트랜잭션이 <strong>회원을 먼저</strong> 잠글 때 쓴다:
      * 탈퇴가 회원 → 신고 순서로 잠그므로, 반대로 잠그는 곳이 있으면 서로를 기다리다 교착한다(#127).
+     *
+     * @throws MemberLockTimeoutException 같은 회원의 다른 처리가 끝나지 않아 회원 행을 제때 잠그지 못함(#179)
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void lock(Long memberId) {

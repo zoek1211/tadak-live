@@ -15,6 +15,7 @@ import kr.devcourse.chzzk.comment.CommentService.CommentSummary;
 import kr.devcourse.chzzk.live.LiveBroadcast;
 import kr.devcourse.chzzk.live.LiveBroadcastService;
 import kr.devcourse.chzzk.member.Member;
+import kr.devcourse.chzzk.member.MemberLockTimeoutException;
 import kr.devcourse.chzzk.member.MemberService;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -244,6 +245,7 @@ public class ReportService {
      *         정지할 회원이 없어 신고만 닫았으면 비어 있다: 일어나지 않은 정지가 기록되지 않게 반환 타입으로 드러낸다
      * @throws ReportNotFoundException          없는 신고이거나 이미 처리함
      * @throws UnsupportedReportActionException 회원 신고가 아니거나, 대상이 운영자
+     * @throws MemberLockTimeoutException       같은 회원의 다른 처리가 끝나지 않아 회원 행을 제때 잠그지 못함(#179). 신고 행을 기다리는 데에는 이 한도가 없다
      */
     @Transactional
     Optional<Long> suspendMember(Long reportId) {

@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Map;
 import kr.devcourse.chzzk.member.InactiveMemberException;
+import kr.devcourse.chzzk.member.MemberLockTimeoutException;
 import kr.devcourse.chzzk.member.MemberPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -98,6 +99,14 @@ public class LiveBroadcastController {
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     @ResponseBody
     public Map<String, String> rejectInactive(InactiveMemberException e) {
+        return Map.of("error", e.getMessage());
+    }
+
+    /** 같은 회원의 다른 처리를 기다리다 시간 초과(#179): 503. 방송 시작 화면의 스크립트가 error 문구를 그대로 보여 준다. */
+    @ExceptionHandler(MemberLockTimeoutException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    @ResponseBody
+    public Map<String, String> rejectLockTimeout(MemberLockTimeoutException e) {
         return Map.of("error", e.getMessage());
     }
 
