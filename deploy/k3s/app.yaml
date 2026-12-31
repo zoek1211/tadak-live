@@ -93,7 +93,7 @@ spec:
             - name: TOSS_SECRET_KEY
               valueFrom:
                 secretKeyRef: { name: chzzk-secrets, key: TOSS_SECRET_KEY, optional: true }
-            # Cloudflare Realtime TURN 키. 둘 다 있어야 중계가 켜지고, 없으면 STUN 만 쓴다(docs/adr/0006)
+            # Cloudflare Realtime TURN 키. 둘 다 있어야 중계가 켜지고, 없으면 STUN 만 쓴다(docs/adr/0007)
             - name: CHZZK_TURN_KEY_ID
               valueFrom:
                 secretKeyRef: { name: chzzk-secrets, key: CHZZK_TURN_KEY_ID, optional: true }

@@ -106,7 +106,7 @@ jobs:
         env:
           TOSS_CLIENT_KEY: ${{ secrets.TOSS_CLIENT_KEY }}
           TOSS_SECRET_KEY: ${{ secrets.TOSS_SECRET_KEY }}
-          # Cloudflare Realtime TURN 키(선택). 둘 다 없으면 STUN 만으로 뜬다(docs/adr/0006)
+          # Cloudflare Realtime TURN 키(선택). 둘 다 없으면 STUN 만으로 뜬다(docs/adr/0007)
           CHZZK_TURN_KEY_ID: ${{ secrets.CHZZK_TURN_KEY_ID }}
           CHZZK_TURN_KEY_API_TOKEN: ${{ secrets.CHZZK_TURN_KEY_API_TOKEN }}
           # 운영자(회원 번호:로그인 아이디 쌍). 저장소에 적지 않으려고 비밀 값으로 둔다. 없으면 운영자 없이 뜬다.

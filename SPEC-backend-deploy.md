@@ -24,7 +24,7 @@ Status: implemented (2026-11-22) · 모듈 지도: `CAPABILITY-MAP.md` · 의도
 10. **메모리:** 앱 컨테이너 `mem_limit: 6g`. Dockerfile의 `-XX:MaxRAMPercentage=75` 로 힙 약 4.5GB. VM 12GB 중 나머지는 OS·Caddy·Docker 몫.
 11. **배포 중 잠깐 끊김은 받아들인다.** 인스턴스 하나라 컨테이너를 바꾸는 동안 수 초~수십 초 502가 날 수 있다. 무중단 배포는 하지 않는다.
 12. **실패하면 이전 이미지로 되돌린다.** 새 이미지로 띄운 뒤 2분 안에 `/actuator/health` 가 `UP` 이 아니면 `.env` 의 이미지 태그를 이전 값으로 되돌려 다시 띄우고 작업을 실패로 끝낸다.
-13. **TURN 서버는 이번 범위가 아니다.** STUN만으로는 서로 다른 네트워크(예: LTE 방송자 ↔ 집 Wi-Fi 시청자) 사이 라이브가 안 될 수 있다. 녹화방송은 영향 없음. (#113에서 Cloudflare TURN을 넣었다: [ADR 0006](docs/adr/0006-cloudflare-turn-with-per-live-credentials.md))
+13. **TURN 서버는 이번 범위가 아니다.** STUN만으로는 서로 다른 네트워크(예: LTE 방송자 ↔ 집 Wi-Fi 시청자) 사이 라이브가 안 될 수 있다. 녹화방송은 영향 없음. (#113에서 Cloudflare TURN을 넣었다: [ADR 0007](docs/adr/0007-cloudflare-turn-with-per-live-credentials.md))
 
 ## Tech Stack
 

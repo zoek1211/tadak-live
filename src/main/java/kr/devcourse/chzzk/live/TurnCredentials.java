@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * 라이브마다 TURN 자격 증명 하나를 발급해 방송자와 시청자가 함께 쓰게 하고, 라이브가 끝나면 무효로 만든다(ADR 0006).
+ * 라이브마다 TURN 자격 증명 하나를 발급해 방송자와 시청자가 함께 쓰게 하고, 라이브가 끝나면 무효로 만든다(ADR 0007).
  * 비로그인 시청자가 아무리 물어도 발급은 "방송 중인 라이브 수"만큼만 일어나고, 새어 나간 자격 증명도 방송이 끝나면 쓸 수 없다.
  * 클러스터 모드에서는 인스턴스마다 따로 쥔다. 인스턴스가 사라지면 그 자격 증명은 수명이 다할 때 만료된다.
  */

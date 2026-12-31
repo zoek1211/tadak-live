@@ -7,7 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Cloudflare Realtime TURN 키 설정. 키 ID 와 토큰이 둘 다 있을 때만 중계가 켜지고, 없으면 STUN 만으로 동작한다(ADR 0006).
+ * Cloudflare Realtime TURN 키 설정. 키 ID 와 토큰이 둘 다 있을 때만 중계가 켜지고, 없으면 STUN 만으로 동작한다(ADR 0007).
  * 이 설정은 여기서만 읽는다: 자격 증명 발급과 처리방침의 중계 서버 안내(legal)가 같은 빈을 봐서 서로 어긋나지 않는다.
  */
 @Component

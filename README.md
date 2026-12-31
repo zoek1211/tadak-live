@@ -262,7 +262,7 @@ kubectl -n tadak exec deploy/postgres -- psql -U chzzk -d chzzk -c "update membe
 
 확인: 방송 중인 라이브 번호로 `curl -s https://<주소>/live/<번호>/ice-servers` 를 부르면 `turn:turn.cloudflare.com` 주소가 나옵니다. 안 나오면 파드 로그에서 `TURN` 을 찾습니다.
 
-요금은 Cloudflare가 시청자·방송자에게 내보낸 중계 트래픽에 붙습니다(무료 구간 1,000GB를 넘으면 1GB에 0.05달러, [공식 FAQ](https://developers.cloudflare.com/realtime/turn/faq/) 2026-12-31 확인). 자격 증명은 방송마다 하나씩 발급하고 방송이 끝나면 무효로 만들지만, 방송 중에는 시청자가 꺼내 다른 데 쓸 수 있습니다. 남는 위험은 [ADR 0006](docs/adr/0006-cloudflare-turn-with-per-live-credentials.md)에 있습니다.
+요금은 Cloudflare가 시청자·방송자에게 내보낸 중계 트래픽에 붙습니다(무료 구간 1,000GB를 넘으면 1GB에 0.05달러, [공식 FAQ](https://developers.cloudflare.com/realtime/turn/faq/) 2026-12-31 확인). 자격 증명은 방송마다 하나씩 발급하고 방송이 끝나면 무효로 만들지만, 방송 중에는 시청자가 꺼내 다른 데 쓸 수 있습니다. 남는 위험은 [ADR 0007](docs/adr/0007-cloudflare-turn-with-per-live-credentials.md)에 있습니다.
 
 ### 비밀 값과 결제 정보
 
@@ -596,7 +596,7 @@ APPLE_DEVELOPMENT_TEAM=<팀 ID> pnpm tauri ios run "<iPhone 이름>"   # USB로 
   - [송출 키 대신 로그인한 소유자 검사](docs/adr/0002-live-owner-session-replaces-broadcast-key.md)
   - [토스 테스트 결제와 서버 승인 확인](docs/adr/0003-toss-test-payment-with-server-confirmation.md)
   - [클러스터 모드: 공유 저장소와 Redis 중계](docs/adr/0004-cluster-mode-with-shared-stores-and-redis-relay.md)
-  - [Cloudflare TURN 과 라이브별 단기 자격 증명](docs/adr/0006-cloudflare-turn-with-per-live-credentials.md)
+  - [Cloudflare TURN 과 라이브별 단기 자격 증명](docs/adr/0007-cloudflare-turn-with-per-live-credentials.md)
 - 용어: [GLOSSARY.md](GLOSSARY.md)
 
 ## 이 프로젝트의 출발점

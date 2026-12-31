@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <body>
-<!--/* 송출·시청 화면이 함께 쓰는 ICE 서버 목록 가져오기(ADR 0006). 피어 연결을 만들거나 ICE 를 다시 시작하기 직전마다 부른다.
+<!--/* 송출·시청 화면이 함께 쓰는 ICE 서버 목록 가져오기(ADR 0007). 피어 연결을 만들거나 ICE 를 다시 시작하기 직전마다 부른다.
      화면을 열 때 한 번 받아 두지 않는 이유: TURN 자격 증명은 잠깐만 유효해, 긴 방송에서 늦게 온 시청자에게는 이미 만료돼 있을 수 있다 */-->
 <script th:fragment="loader" th:inline="javascript">
 /**
