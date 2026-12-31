@@ -229,6 +229,16 @@ class RememberedLoginWebTest {
     }
 
     @Test
+    void 스스로_만료된_직후의_토큰도_새로_로그인하면_바뀐_것으로_본다() throws Exception {
+        Cookie old = logIn(BROWSER, true).getCookie(COOKIE);
+        expireTokens();
+        perform(post("/login").cookie(old).param("username", loginId).param("password", PASSWORD).param(COOKIE, "on"));
+
+        assertThat(perform(get("/broadcasts").cookie(old)).getCookie(COOKIE)).as("쿠키를 지우는 Set-Cookie").isNull();
+        assertThat(isLoggedIn(old)).isFalse();
+    }
+
+    @Test
     void 새_로그인으로_바뀐_표시는_한_시간_뒤_다음_로그인_때_지워진다() throws Exception {
         Cookie old = logIn(BROWSER, true).getCookie(COOKIE);
         perform(post("/login").cookie(old).param("username", loginId).param("password", PASSWORD));

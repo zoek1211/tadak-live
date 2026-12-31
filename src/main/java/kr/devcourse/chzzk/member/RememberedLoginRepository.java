@@ -22,10 +22,9 @@ interface RememberedLoginRepository extends JpaRepository<RememberedLogin, Strin
     @Query("delete from RememberedLogin r where r.memberId = :memberId")
     void deleteByMemberId(@Param("memberId") Long memberId);
 
-    /** 이 토큰을 새 로그인이 대신한 것으로 표시하고 바로 만료시킨다. 이미 끝난 토큰은 그대로 둔다. */
+    /** 이 토큰을 새 로그인이 대신한 것으로 표시하고 바로 만료시킨다. 방금 스스로 만료된 토큰도 표시한다: 겹쳐 온 요청에게는 똑같이 보인다. */
     @Modifying
-    @Query("update RememberedLogin r set r.replacedAt = :now, r.expiresAt = :now"
-            + " where r.tokenHash = :tokenHash and r.expiresAt > :now")
+    @Query("update RememberedLogin r set r.replacedAt = :now, r.expiresAt = :now where r.tokenHash = :tokenHash")
     void replaceByTokenHash(@Param("tokenHash") String tokenHash, @Param("now") Instant now);
 
     boolean existsByTokenHashAndReplacedAtIsNotNull(String tokenHash);

@@ -36,7 +36,7 @@ class RememberedSessionFilterTest {
         SecurityContext passwordLogin = new SecurityContextImpl(
                 UsernamePasswordAuthenticationToken.authenticated(ME, null, List.of()));
 
-        // 다른 요청의 로그인: 새 인증을 세션에 저장한 다음 옛 토큰을 지운다
+        // 다른 요청의 로그인: 새 인증을 세션에 저장한 다음 옛 토큰을 만료시킨다(세션 객체를 함께 쓰는 단독 모드)
         CsrfTokenRotation csrfTokens = filterEndedLogin(request, true, () -> request.getSession().setAttribute(KEY, passwordLogin));
 
         assertThat(request.getSession().getAttribute(KEY)).isSameAs(passwordLogin);
