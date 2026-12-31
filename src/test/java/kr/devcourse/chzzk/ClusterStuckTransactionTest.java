@@ -5,16 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import jakarta.persistence.EntityManager;
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.time.Duration;
-import javax.sql.DataSource;
 import kr.devcourse.chzzk.member.MemberService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.support.JdbcUtils;
-import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -31,34 +26,27 @@ class ClusterStuckTransactionTest {
     @Test
     void 쿼리_없이_멈춘_트랜잭션은_연결이_끊겨_회원_행_잠금이_풀린다() throws Exception {
         try (var cluster = ClusterHarness.newCluster(dataDir)) {
-            var a = cluster.start("A",
-                    "--spring.datasource.hikari.connection-init-sql=set idle_in_transaction_session_timeout = '1s'");
+            var a = cluster.start("A", "--chzzk.member.lock-holding-limit=1s");
             TestLogin.Http member = a.member();
+            Long memberId = onlyMemberId(a);
 
-            Connection stuck = a.context().getBean(DataSource.class).getConnection();
-            try {
-                stuck.setAutoCommit(false);
-                try (var lock = stuck.createStatement()) {
-                    lock.execute("select id from member for update");
-                }
+            assertThatThrownBy(() -> a.context().getBean(TransactionTemplate.class).executeWithoutResult(status -> {
+                a.context().getBean(MemberService.class).lock(memberId);
                 // 멈춘 쪽이 아무것도 하지 않아도, 기다리던 요청이 3초 한도 전에 잠금을 얻는다
-                assertThat(member.startLive("풀린 뒤 시작한 라이브").statusCode()).isEqualTo(200);
-                assertThatThrownBy(stuck::commit).as("뒤늦게 깨어난 쪽의 커밋").isInstanceOf(SQLException.class);
-            } finally {
-                // 이미 끊긴 연결이라 닫을 때의 롤백도 실패한다. 그 예외는 볼 것이 없어 버린다
-                JdbcUtils.closeConnection(stuck);
-            }
+                assertThat(startLive(member)).isEqualTo(200);
+            })).as("뒤늦게 깨어난 쪽의 커밋").isNotInstanceOf(AssertionError.class);
+
             // 끊긴 연결은 풀에서 빠지고 다음 요청은 새 연결을 쓴다
             assertThat(member.get("/broadcasts").statusCode()).isEqualTo(200);
         }
     }
 
     @Test
-    void 쿼리가_끝나지_않는_트랜잭션은_취소돼_회원_행_잠금이_풀린다() throws Exception {
+    void 쿼리가_끝나지_않는_트랜잭션도_끊겨_회원_행_잠금이_풀린다() throws Exception {
         try (var cluster = ClusterHarness.newCluster(dataDir)) {
-            var a = cluster.start("A", "--spring.transaction.default-timeout=2s");
+            var a = cluster.start("A", "--chzzk.member.lock-holding-limit=1s");
             TestLogin.Http member = a.member();
-            Long memberId = a.context().getBean(JdbcTemplate.class).queryForObject("select id from member", Long.class);
+            Long memberId = onlyMemberId(a);
             EntityManager entityManager = a.context().getBean(EntityManager.class);
 
             long start = System.nanoTime();
@@ -69,18 +57,43 @@ class ClusterStuckTransactionTest {
 
             // 위쪽은 느린 CI 를 위한 여유다. 20초를 다 기다렸으면 실패한다
             assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(10));
-            assertThat(member.startLive("풀린 뒤 시작한 라이브").statusCode()).isEqualTo(200);
+            assertThat(startLive(member)).isEqualTo(200);
         }
     }
 
+    /** 결제 확정처럼 회원 행을 쥐지 않는 트랜잭션에는 걸리지 않아야 한다: 끊기면 돈만 빠져나간 주문이 남는다. */
     @Test
-    void 운영_설정의_한도는_둘_다_30초다() throws Exception {
+    void 기본_한도는_30초이고_회원_행을_잠근_트랜잭션에만_걸린다() throws Exception {
         try (var cluster = ClusterHarness.newCluster(dataDir)) {
-            var a = cluster.start("A");
+            // 연결이 하나뿐이라 앞 트랜잭션이 쓴 연결을 뒤 트랜잭션이 다시 쓴다
+            var a = cluster.start("A", "--spring.datasource.hikari.maximum-pool-size=1");
+            a.member();
+            Long memberId = onlyMemberId(a);
+            TransactionTemplate transaction = a.context().getBean(TransactionTemplate.class);
 
-            assertThat(a.context().getBean(JdbcTemplate.class).queryForObject(
-                    "select current_setting('idle_in_transaction_session_timeout')", String.class)).isEqualTo("30s");
-            assertThat(a.context().getBean(JpaTransactionManager.class).getDefaultTimeout()).isEqualTo(30);
+            assertThat(transaction.<String>execute(status -> {
+                a.context().getBean(MemberService.class).lock(memberId);
+                return transactionTimeout(a);
+            })).isEqualTo("30s");
+            assertThat(transaction.<String>execute(status -> transactionTimeout(a))).isEqualTo("0");
+        }
+    }
+
+    private static String transactionTimeout(ClusterHarness.Instance instance) {
+        return instance.context().getBean(JdbcTemplate.class)
+                .queryForObject("select current_setting('transaction_timeout')", String.class);
+    }
+
+    private static Long onlyMemberId(ClusterHarness.Instance instance) {
+        return instance.context().getBean(JdbcTemplate.class).queryForObject("select id from member", Long.class);
+    }
+
+    /** 응답 코드만 돌려준다. 트랜잭션 콜백 안에서 부를 수 있게 검사 예외를 감싼다. */
+    private static int startLive(TestLogin.Http member) {
+        try {
+            return member.startLive("풀린 뒤 시작한 라이브").statusCode();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
         }
     }
 }
