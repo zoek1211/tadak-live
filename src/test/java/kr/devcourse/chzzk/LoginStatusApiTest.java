@@ -1,0 +1,89 @@
+package kr.devcourse.chzzk;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.file.Path;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.json.JsonCompareMode;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.context.WebApplicationContext;
+
+/** 앱 첫 화면 머리글이 쓰는 로그인 여부 API(#170): 참·거짓만 돌려주고, 캐시되지 않고, CORS 규칙을 넓히지 않는다. */
+@SpringBootTest
+class LoginStatusApiTest {
+
+    @TempDir
+    static Path dataDir;
+
+    @DynamicPropertySource
+    static void dataDir(DynamicPropertyRegistry registry) {
+        registry.add("chzzk.data-dir", dataDir::toString);
+    }
+
+    @Autowired
+    WebApplicationContext context;
+
+    MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        mvc = TestWeb.mvc(context);
+    }
+
+    @Test
+    void 비로그인이면_거짓을_주고_세션을_만들지_않는다() throws Exception {
+        mvc.perform(get("/api/login-status"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"loggedIn\":false}", JsonCompareMode.STRICT))
+                // 앱이 앞으로 올 때마다 묻는 주소라, 물을 때마다 빈 세션이 쌓이면 안 된다
+                .andExpect(result -> assertThat(result.getRequest().getSession(false)).isNull());
+    }
+
+    @Test
+    void 로그인했으면_참만_주고_회원_정보는_싣지_않는다() throws Exception {
+        MockHttpSession session = MemberSessions.signUpAs(mvc, "불씨");
+
+        // STRICT: 닉네임·번호 같은 다른 필드가 더해지면 실패한다
+        mvc.perform(get("/api/login-status").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"loggedIn\":true}", JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void 로그아웃한_세션이면_거짓이다() throws Exception {
+        MockHttpSession session = MemberSessions.signUpAs(mvc, "잔불");
+        mvc.perform(post("/logout").session(session));
+
+        // 로그아웃 뒤에도 앱에는 옛 JSESSIONID 쿠키가 남는다. 서버에는 그 세션이 없으므로 새 요청과 같다
+        mvc.perform(get("/api/login-status"))
+                .andExpect(content().json("{\"loggedIn\":false}", JsonCompareMode.STRICT));
+        assertThat(session.isInvalid()).isTrue();
+    }
+
+    @Test
+    void 응답은_어디에도_저장되지_않는다() throws Exception {
+        mvc.perform(get("/api/login-status"))
+                .andExpect(header().string("Cache-Control", containsString("no-store")));
+    }
+
+    @Test
+    void 다른_출처에는_자격_증명을_허용하지_않는다() throws Exception {
+        // 웹 페이지가 남의 로그인 여부를 읽을 수 없게: /api/** 의 쿠키 없는 CORS 규칙 그대로다
+        mvc.perform(get("/api/login-status").header("Origin", "https://evil.example"))
+                .andExpect(header().string("Access-Control-Allow-Origin", "*"))
+                .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
+    }
+}

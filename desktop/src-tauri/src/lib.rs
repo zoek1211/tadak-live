@@ -1,10 +1,15 @@
 //! 타닥 라이브 앱(데스크톱·모바일). 화면 로직은 프런트엔드(TypeScript)에 있고, 여기서는 플러그인을 붙이고
 //! 모바일 메인 창을 만든다(이동 규칙, 새 창 요청 우회, iOS 스와이프 뒤로 가기·당겨서 새로 고침, 앱 표시 User-Agent).
 //! 스펙: SPEC-mobile-app.md 가정 6·9.
+#[cfg(all(test, not(mobile)))]
+mod command_permissions_test;
+mod cookie_scope;
 #[cfg(target_os = "ios")]
 mod ios_refresh;
 mod landscape_insets;
+mod login_state;
 mod nav_policy;
+mod server;
 mod user_agent;
 
 /// 앱 진입점. 데스크톱은 설정 파일(tauri.conf.json)의 main 창을 쓰고, 모바일은 setup 에서 main 창을 직접 만든다.
@@ -13,9 +18,14 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_opener::init());
-    // 앱 명령은 모바일에만 있다. 부를 수 있는 화면은 capabilities/mobile.json 이 main 창의 앱 로컬 화면으로 좁힌다
+    // 앱 명령. 부를 수 있는 화면은 capabilities(default.json·mobile.json)가 main 창의 앱 로컬 화면으로 좁힌다
     #[cfg(mobile)]
-    let builder = builder.invoke_handler(tauri::generate_handler![mobile::set_app_user_agent]);
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        mobile::set_app_user_agent,
+        login_state::check_login
+    ]);
+    #[cfg(not(mobile))]
+    let builder = builder.invoke_handler(tauri::generate_handler![login_state::check_login]);
     builder
         .setup(|app| {
             #[cfg(mobile)]
@@ -35,9 +45,6 @@ mod mobile {
     use tauri::{App, WebviewUrl, WebviewWindowBuilder};
     use tauri_plugin_opener::OpenerExt;
 
-    /// 서버 주소 기본값. 프런트엔드(config.ts)와 같은 값이고, 빌드할 때 VITE_TADAK_API_BASE 로 바꾼다.
-    const DEFAULT_API_BASE: &str = "https://tadak.zoek.im";
-
     /// 앱 배경색(RGB). 웹뷰 바탕과 페이지 바깥(상태 표시줄·홈 바 쪽 띠, 당겼을 때 드러나는 곳)을 이 색으로 칠한다.
     /// 웹 화면의 바탕색(tokens.css `--color-paper`, 16진수로 #110905)과 같게 유지한다. 앱 화면(desktop/src/styles.css)은 이 토큰 파일을 그대로 불러온다
     const APP_BACKGROUND_RGB: (u8, u8, u8) = (0x11, 0x09, 0x05);
@@ -51,15 +58,9 @@ mod mobile {
 
     /// 웹뷰 안에서 이동해도 되는 출처: 서버, 앱 로컬 화면, 그리고 디버그 빌드에서만 개발 서버.
     fn allowed_origins(app: &App) -> Vec<Origin> {
-        // 함정: Vite 는 VITE_TADAK_API_BASE 를 .env* 파일에서도 읽지만, option_env! 는 컴파일할 때의 셸 환경 변수만 본다.
-        // 서버를 바꿀 때는 .env 파일이 아니라 셸 환경 변수로 넘겨야 두 값이 같다(CI 가 그렇게 한다). 다르면 웹 화면이 막힌다.
-        // 빈 값은 config.ts 의 `||` 처럼 기본값으로 본다
-        let api_base = option_env!("VITE_TADAK_API_BASE")
-            .filter(|base| !base.is_empty())
-            .unwrap_or(DEFAULT_API_BASE);
         // 릴리스 빌드에서는 아래 개발 서버 줄이 빠져 mut 가 필요 없다
         #[cfg_attr(not(debug_assertions), allow(unused_mut))]
-        let mut origins: Vec<Origin> = std::iter::once(api_base)
+        let mut origins: Vec<Origin> = std::iter::once(crate::server::api_base())
             .chain(LOCAL_ORIGINS)
             .filter_map(Origin::parse)
             .collect();

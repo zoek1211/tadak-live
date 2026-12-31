@@ -27,7 +27,7 @@ Windows·macOS용 **타닥 라이브 데스크톱 앱**을 만든다. 앱은 배
 8. **설치 파일:** Windows는 NSIS `.exe`(x64), macOS는 유니버설 `.dmg`(arm64+x64 한 파일). 코드 서명은 하지 않는다(유료). macOS는 **ad-hoc 서명**(`signingIdentity: "-"`)만 해서 Apple Silicon에서 "손상된 앱" 대신 "확인되지 않은 개발자" 경고가 뜨게 한다. 경고 우회 안내는 `download-page` 몫이고, 이 모듈은 README에 짧게 적는다.
 9. **버전과 배포:** `main` 푸시마다 `desktop/**` 이 바뀌었을 때만 빌드한다(경로 필터). 버전은 `0.1.<워크플로 실행 번호>`. GitHub Release `desktop-v0.1.N` 을 만들고 "latest"로 표시한다. 다운로드 페이지가 고정 주소로 가리키도록 파일 이름을 고정한다: `Tadak-Live-windows-x64-setup.exe`, `Tadak-Live-macos-universal.dmg` → `https://github.com/zoek1211/tadak-live/releases/latest/download/<파일>`.
 10. **PR에서는 빌드만 확인한다.** `desktop/**` 를 바꾸는 PR에서 테스트·타입 검사·화면 빌드(`pnpm build`)를 돌린다. Windows·macOS 앱 빌드(릴리스 없이)는 앱 껍데기에 영향을 주는 파일(`desktop/src-tauri/**`, `desktop/package.json`, `desktop/pnpm-lock.yaml`, 이 워크플로)이 바뀐 PR에서만 돌린다. 화면 코드는 Rust 빌드를 깨뜨릴 수 없고, macOS universal 빌드가 PR마다 5분 남짓 걸렸기 때문이다(#104). main 푸시는 항상 앱 빌드 후 Release를 만든다. 기존 `ci.yml`·`deploy.yml` 은 바꾸지 않고 새 워크플로를 둔다.
-11. **백엔드 변경 없음.** 필요한 API·CORS·Range는 `broadcast-api` 에서 끝났다.
+11. **백엔드 변경 없음.** 필요한 API·CORS·Range는 `broadcast-api` 에서 끝났다. (2026-12-31: 로그인 여부 API 하나를 더했다, Decisions 4)
 
 ## Tech Stack
 
@@ -82,7 +82,7 @@ export async function fetchBroadcasts(base: string, fetchImpl: typeof fetch = fe
 
 - 사용자 글은 `textContent` 로만. `innerHTML` 에 응답 값을 넣지 않는다.
 - 화면 문구는 한국어, 오류는 무엇을 하면 되는지 한 문장(CODING_STANDARDS).
-- Rust 쪽은 창 열기 외 로직을 두지 않는다(최소 셸).
+- Rust 쪽은 창 열기와 로그인 여부 확인(Decisions 4) 외 로직을 두지 않는다(최소 셸).
 
 ## Testing Strategy
 
@@ -137,7 +137,11 @@ export async function fetchBroadcasts(base: string, fetchImpl: typeof fetch = fe
 1. **웹 화면은 앱 안 새 창**(`WebviewWindow`), 창마다 "브라우저로 열기".
 2. **릴리스는 `desktop/**` 이 바뀐 `main` 푸시마다** 자동(`desktop-v0.1.<실행 번호>`, latest).
 3. **macOS는 유니버설 `.dmg` 하나.**
-4. **앱 상단 "로그인"·"회원가입" 버튼**(2026-11-22 #33 확인 중 사용자 요청, 방식 A. 회원가입은 같은 날 추가 요청): 웹 로그인·회원가입 화면(`/login`, `/signup`)을 앱 안 창으로 연다. 앱의 웹 창들은 로그인 쿠키를 함께 써서 이후 시청·댓글·장작 넣기 창도 로그인된 채로 열린다. 앱 자체 로그인 폼·로그인 API·닉네임 표시(방식 B)는 하지 않는다 — 백엔드 변경이 필요하고 의도 문서 "하지 않는 것"과 부딪힌다. 앱 목록 화면은 로그인 여부를 모른다.
+4. **앱 상단 "로그인"·"회원가입" 버튼**(2026-11-22 #33 확인 중 사용자 요청, 방식 A. 회원가입은 같은 날 추가 요청): 웹 로그인·회원가입 화면(`/login`, `/signup`)을 앱 안 창으로 연다. 앱의 웹 창들은 로그인 쿠키를 함께 써서 이후 시청·댓글·장작 넣기 창도 로그인된 채로 열린다. 앱 자체 로그인 폼·로그인 API·닉네임 표시(방식 B)는 하지 않는다 — 백엔드 변경이 필요하고 의도 문서 "하지 않는 것"과 부딪힌다. ~~앱 목록 화면은 로그인 여부를 모른다.~~
+   - **2026-12-31 갱신(#170): 머리글이 실제 로그인 상태를 따른다.** 로그인했으면 "로그인"·"회원가입" 대신 "내 계정" 하나를 두고, 누르면 서버의 내 정보 화면(`/account`)을 연다(로그아웃도 그 화면의 웹 머리글에 있다). 닉네임은 여전히 보이지 않는다.
+   - 확인 방법: Rust 명령 `check_login`(`login_state.rs`)이 웹뷰 쿠키 가운데 서버 주소에 맞는 것(도메인·경로·Secure, `cookie_scope.rs`)을 실어 `GET /api/login-status`(`SPEC-broadcast-api.md`)에 묻고, 화면에는 참·거짓만 돌려준다. 쿠키 값은 화면·로그에 넣지 않고 리다이렉트도 따라가지 않는다. 쿠키가 있는지로 판단하지 않는다: 로그아웃한 뒤에도 `JSESSIONID`는 남는다.
+   - 확인하는 때: 앱을 열 때, 그리고 첫 화면이 다시 앞으로 오거나 보이거나 뒤로 가기로 되살아날 때(`login-state.ts`). 확인하지 못하면(오프라인, 시간 초과) "로그인"·"회원가입"을 보이고, 목록은 기다리지 않는다.
+   - 권한 `allow-check-login`은 `main` 창의 앱 로컬 화면에만 준다. 원격 웹 화면은 부를 수 없다(`command_permissions_test.rs`).
 
 ## Open Questions
 

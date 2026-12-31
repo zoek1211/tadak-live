@@ -27,12 +27,23 @@ tauri-plugin-os = "2"
 url = "2"
 percent-encoding = "2"
 
-# iOS 메인 웹뷰에 스와이프 뒤로 가기를 켜고 User-Agent 를 바꿀 때 WKWebView 메서드를 부른다(Tauri 설정에 이 옵션이 없음)
-[target.'cfg(target_os = "ios")'.dependencies]
-objc2 = "0.6"
-# setCustomUserAgent: 에 넘길 NSString. objc2 0.6 과 짝인 판이고 이미 tauri 가 쓴다
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString"] }
+# 로그인 확인(login_state.rs)의 서버 요청. tauri 가 이미 쓰는 판에 TLS 만 더한다. native-tls 는 운영체제의 TLS(Apple Secure
+# Transport, Windows SChannel)를 써서 암호 라이브러리를 앱에 넣지 않는다. Android 는 OpenSSL 을 따로 빌드해야 해 뺀다(#99)
+[target.'cfg(not(target_os = "android"))'.dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls", "system-proxy"] }
 
+# WKWebView 를 직접 부르는 곳: iOS 스와이프 뒤로 가기·User-Agent(Tauri 설정에 이 옵션이 없음), macOS·iOS 쿠키 읽기(login_state.rs)
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+objc2 = "0.6"
+# WKHTTPCookieStore 의 getAllCookies: 에 넘길 완료 처리기(Objective-C 블록). objc2 0.6 과 짝인 판이고 이미 tauri 가 쓴다
+block2 = "0.6"
+# setCustomUserAgent: 에 넘길 NSString 과 쿠키 타입. objc2 0.6 과 짝인 판이고 이미 tauri 가 쓴다
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSHTTPCookie", "NSString"] }
+
+
+# 가짜 런타임으로 명령 권한(capabilities)을 확인하는 테스트용(command_permissions_test.rs)
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

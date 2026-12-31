@@ -67,6 +67,20 @@ Access-Control-Allow-Origin: *
 - 빈 목록은 `[]` (필드 자체는 항상 있음)
 - 필드 추가는 하위 호환으로 본다. 클라이언트는 모르는 필드를 무시해야 한다.
 
+### `GET /api/login-status` (2026-12-31 추가, #170)
+
+앱 첫 화면 머리글이 "로그인"을 보일지 정하려고 묻는다. 앱의 Rust 명령(`check_login`)이 웹뷰 쿠키를 실어 부른다(`SPEC-desktop-app.md` Decisions 4).
+
+```json
+{ "loggedIn": true }
+```
+
+- 로그인 여부 하나만 준다. 닉네임·회원 번호 등은 넣지 않는다. 비로그인도 401이 아니라 200과 `false`다.
+- 사람마다, 때마다 답이 다르므로 `Cache-Control: no-store`. 비로그인 요청에 세션을 만들지 않는다.
+- CORS는 `/api/**` 규칙 그대로(쿠키 불허)라, 다른 출처의 웹 페이지가 불러도 방문자의 로그인 여부를 알 수 없다.
+- 화면 표시용이다. 권한은 지금처럼 요청마다 서버가 검사한다.
+- 이 경로는 쿠키를 새로 주거나 바꾸지 않는다. 앱은 응답의 `Set-Cookie`를 웹뷰에 옮기지 않고 버린다. 요청마다 값이 바뀌는 자동 로그인 쿠키(#172)를 쓰게 되면 이 경로에서는 바꾸지 않아야 한다.
+
 ## Tech Stack
 
 기존 그대로: Spring Boot 4.1 MVC, Jackson 3(`tools.jackson`), Spring Security(경로는 이미 `anyRequest().permitAll()`), JUnit 5 + `@SpringBootTest(RANDOM_PORT)` + `java.net.http.HttpClient`(기존 `TestLogin.Http`). 새 의존성 없음.

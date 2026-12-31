@@ -52,4 +52,25 @@ describe("renderHeaderActions", () => {
     button("회원가입").click();
     expect(h.openWeb).toHaveBeenCalledWith("https://tadak.example.test/signup", "회원가입");
   });
+
+  describe("로그인한 상태", () => {
+    /** 로그인한 머리글을 그린다. canGoLive 가 false 면 휴대폰 앱 */
+    function loggedIn(canGoLive: boolean) {
+      const root = document.createElement("div");
+      const h = { openWeb: vi.fn() };
+      renderHeaderActions(root, "https://tadak.example.test", h, canGoLive, true);
+      return { root, h, texts: [...root.querySelectorAll("button")].map((b) => b.textContent) };
+    }
+
+    it("로그인·회원가입 대신 내 계정 하나를 둔다", () => {
+      expect(loggedIn(true).texts).toEqual(["불 피우기", "영상 올리기", "내 계정"]);
+      expect(loggedIn(false).texts).toEqual(["영상 올리기", "내 계정"]);
+    });
+
+    it("내 계정을 누르면 서버의 내 정보 화면을 연다(로그아웃도 그 화면에 있다)", () => {
+      const { root, h } = loggedIn(true);
+      root.querySelector<HTMLButtonElement>("button:last-child")!.click();
+      expect(h.openWeb).toHaveBeenCalledWith("https://tadak.example.test/account", "내 정보");
+    });
+  });
 });

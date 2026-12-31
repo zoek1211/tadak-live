@@ -17,7 +17,7 @@ Status: implemented(2026-12-13, iOS: 완료 기준 실기기 확인 [#59](https:
 2. **모바일 설정은 플랫폼별 파일로 덮어쓴다.** `tauri.conf.json`은 그대로 두고 `tauri.ios.conf.json`·`tauri.android.conf.json`에 모바일 값만 적는다. Tauri가 빌드 대상에 맞춰 이 파일을 기본 설정 위에 합친다.
 3. **모바일 식별자는 `im.zoek.tadaklive`.** 소유한 도메인 `zoek.im`을 거꾸로 쓴 형태다. 처음 정한 `im.zoek.tadak`은 개발 빌드를 무료 개인 팀으로 서명할 때 Xcode 자동 서명이 그 팀에 등록해 버려, 유료 팀에서 App ID로 쓸 수 없었다(2026-12-18, #86). 무료 개인 팀의 등록은 지울 화면이 없어 새 값으로 바꿨다. 데스크톱 식별자 `live.tadak.desktop`은 바꾸지 않는다(지도 공통 결정 2). **스토어에 한 번 올리면 바꿀 수 없다.** 2026-12-11 확정.
 4. **웹 화면은 같은 창 안에서 이동한다.** 모바일에는 `WebviewWindow`(새 창)가 없다. 그래서 `web.ts`가 플랫폼을 보고, 모바일이면 앱의 메인 웹뷰를 웹 주소로 이동시킨다. 데스크톱은 지금처럼 새 창을 연다. 로그인 쿠키는 메인 웹뷰 하나에 남으니, 한 번 로그인하면 이후 시청·댓글 화면도 로그인된 상태다.
-5. **원격 웹 화면에는 앱 권한이 없다.** 메인 웹뷰가 `https://tadak.zoek.im`으로 이동해도 capabilities에 원격 출처(`remote`)를 넣지 않으므로 그 페이지는 Tauri 명령을 부를 수 없다. 데스크톱의 보안 결정과 같다.
+5. **원격 웹 화면에는 앱 권한이 없다.** 메인 웹뷰가 `https://tadak.zoek.im`으로 이동해도 capabilities에 원격 출처(`remote`)를 넣지 않으므로 그 페이지는 Tauri 명령을 부를 수 없다. 데스크톱의 보안 결정과 같다. 앱 첫 화면이 머리글의 로그인 상태를 알려고 부르는 `check_login`(#170, 방법은 `SPEC-desktop-app.md` Decisions 4)도 앱 로컬 화면만 부를 수 있다. iOS에서는 Tauri의 `cookies_for_url`을 쓰지 않는다: 이벤트 루프가 중첩돼 앱이 종료되므로 `WKHTTPCookieStore.getAllCookies`를 직접 부른다. Android는 아직 지원하지 않아 늘 "로그인"·"회원가입"을 보인다(#99).
 6. **앱으로 돌아오는 길은 두 가지.** Android는 시스템 뒤로 가기 버튼이 웹뷰 기록을 되돌린다. iOS는 시스템 뒤로 가기가 없으므로, 앱에서 연 웹 화면 위에 서버가 **"앱 목록으로" 막대**를 보여 준다(아래 9번의 앱 표시를 보고). 막대는 앱의 로컬 주소로 돌아간다. **[탐색(#55, 2026-12-12)](https://github.com/zoek1211/tadak-live/issues/55#issuecomment-7649628611)에서 확인:** iOS 시뮬레이터의 `tauri://localhost` 빌드에서 `https://tadak.zoek.im` 페이지에서 `tauri://localhost/`로 바로 이동해 앱 첫 화면이 다시 그려진다. `location.href` 대입과, 서버 막대와 같은 **`<a href="tauri://localhost/">` 링크 클릭**(스크립트의 `click()`) 둘 다 확인했다. `history.back()`은 필요 없다. 사람이 손가락으로 누르는 경우는 2026-12-13 iPhone 실기기에서 서버 막대로 확인했다(#58).
    **막다른 화면을 만들지 않는다.** 막대는 서버 템플릿이 그리므로, 우리 템플릿이 아닌 화면에서는 돌아갈 길이 없어진다. 그래서 책임을 이렇게 나눈다.
    - **서버:** 404·500 오류 화면도 같은 레이아웃의 `error.html` 템플릿으로 그려 막대를 보여 준다. 지금은 `templates/error*`·`server.error` 설정이 없어 Spring 기본 오류 페이지라 막대가 없다(2026-12-11 확인).
@@ -110,7 +110,7 @@ export async function openInApp(url: string, title: string, api: WindowApi = tau
 - 플랫폼 판단은 `platform.ts` 한 곳에서만 한다. 다른 파일이 `navigator.userAgent`를 직접 보지 않는다. 가정 9의 "기본 UA를 Rust 명령에 넘기기"도 `platform.ts`의 함수 하나가 맡는다(UA를 읽는 곳은 여전히 이 파일뿐).
 - 플랫폼과 창 API는 **인자로 주입**한다(지금 `WindowApi`처럼). 그래야 Vitest에서 모바일 경로를 시뮬레이터 없이 테스트할 수 있다.
 - 사용자 글은 `textContent`로만, 화면 문구는 한국어(CODING_STANDARDS, 기존 규칙 그대로).
-- Rust 쪽은 플러그인 등록, 탐색 가로채기(다른 도메인은 브라우저로), 모바일 메인 창 생성과 새 창 요청 우회(초기화 스크립트 + `tadak-external:`), 앱 표시 UA 설정 명령 외 로직을 두지 않는다(최소 셸).
+- Rust 쪽은 플러그인 등록, 탐색 가로채기(다른 도메인은 브라우저로), 모바일 메인 창 생성과 새 창 요청 우회(초기화 스크립트 + `tadak-external:`), 앱 표시 UA 설정 명령, 로그인 여부 확인 명령(#170) 외 로직을 두지 않는다(최소 셸).
 
 ## Testing Strategy
 
