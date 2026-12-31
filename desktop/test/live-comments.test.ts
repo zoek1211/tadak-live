@@ -6,6 +6,10 @@ describe("불 피우기 화면의 이야기", () => {
   /** 서버가 돌려줄 이야기 목록. 테스트가 바꿔 끼운다. */
   let comments: unknown[] = [];
   let commentsStatus = 200;
+  /** true 면 이야기 요청이 끝나지 않는다. 화면이 끊으면(abort) 그때 실패한다. */
+  let hang = false;
+  /** 목록 크기가 바뀌었다고 알린다(화면 회전). */
+  let resized: () => void = () => {};
   const added: Array<[string, EventListener]> = [];
 
   const comment = (id: number, body: string, extra = {}) => ({
@@ -20,15 +24,21 @@ describe("불 피우기 화면의 이야기", () => {
     vi.useFakeTimers();
     comments = [];
     commentsStatus = 200;
+    hang = false;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resized = callback; }
+      observe() {}
+    });
     vi.stubGlobal("isSecureContext", true);
     vi.stubGlobal("scrollTo", vi.fn()); // jsdom 에는 없다
     const stream = { getTracks: () => [], getVideoTracks: () => [] };
     vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: async () => stream } });
     vi.stubGlobal("WebSocket", class { close() {} });
-    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
-      url.endsWith("/comments")
-        ? new Response(JSON.stringify(comments), { status: commentsStatus })
-        : new Response(JSON.stringify({ id: 7 }))));
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (!url.endsWith("/comments")) return new Response(JSON.stringify({ id: 7 }));
+      if (hang) return new Promise<Response>((_, reject) => init!.signal!.addEventListener("abort", () => reject(new Error("abort"))));
+      return new Response(JSON.stringify(comments), { status: commentsStatus });
+    }));
   });
 
   afterEach(() => {
@@ -116,9 +126,52 @@ describe("불 피우기 화면의 이야기", () => {
     expect(list.scrollTop).toBe(500);
 
     list.scrollTop = 50; // 올려 읽는 중
+    list.dispatchEvent(new Event("scroll"));
     comments = [comment(1, "하나"), comment(2, "둘"), comment(3, "셋")];
     await vi.advanceTimersByTimeAsync(5000);
     expect(list.scrollTop).toBe(50);
+  });
+
+  it("화면을 돌려 목록이 낮아져도 맨 아래를 보던 중이면 계속 따라간다", async () => {
+    comments = [comment(1, "하나")];
+    await goLive();
+    const list = section().querySelector<HTMLElement>(".comment-list")!;
+    let height = 260;
+    Object.defineProperty(list, "scrollHeight", { value: 500 });
+    Object.defineProperty(list, "clientHeight", { get: () => height });
+    list.scrollTop = 240; // 맨 아래
+    list.dispatchEvent(new Event("scroll"));
+
+    height = 125; // 사용자는 스크롤하지 않았다
+    resized();
+    expect(list.scrollTop).toBe(500);
+
+    list.scrollTop = 240; // 크기 알림보다 새 이야기가 먼저 와도 따라간다
+    comments = [comment(1, "하나"), comment(2, "둘")];
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(list.scrollTop).toBe(500);
+  });
+
+  it("요청이 끝나지 않으면 끊고 다음 차례에 다시 읽는다", async () => {
+    hang = true;
+    await goLive();
+    hang = false;
+    comments = [comment(1, "안녕")];
+    await vi.advanceTimersByTimeAsync(15_000); // 끊기까지 10초 + 다음 차례 5초
+    expect(bodies()).toEqual(["안녕"]);
+  });
+
+  it("이어서 세 번 읽지 못하면 알리고, 다시 읽히면 안내를 되돌린다", async () => {
+    const note = () => document.getElementById("live-comments-note")!.textContent;
+    commentsStatus = 503;
+    await goLive();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(note()).toBe("5초마다 새로 와요");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(note()).toContain("불러오지 못하고 있어요");
+    commentsStatus = 200;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(note()).toBe("5초마다 새로 와요");
   });
 
   it("불을 끄면 더 읽지 않고, 받은 이야기는 남긴다", async () => {

@@ -432,7 +432,21 @@
     function startComments(id) {
         var root = document.getElementById('live-comments');
         var list = root.querySelector('.comment-list');
+        var note = document.getElementById('live-comments-note');
+        var noteText = note.textContent;
+        var failures = 0;
         var last = null;
+        // 맨 아래(가장 새 이야기)를 보고 있었는지. 다시 그릴 때만 재면 화면을 돌려 목록이 낮아진 것과 사용자가 올려 본 것을 구분할 수 없어,
+        // 스크롤할 때마다 기억해 둔다(fragments/comments.html 과 같은 방식)
+        var following = true;
+        list.addEventListener('scroll', function () {
+            following = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+        }, { passive: true });
+        function follow() {
+            if (following) { list.scrollTop = list.scrollHeight; }
+        }
+        // 화면을 돌려 목록 높이가 바뀌어도, 맨 아래를 보던 사람은 맨 아래에 둔다
+        new ResizeObserver(follow).observe(list);
         // sv-SE 로캘은 시청 화면과 같은 yyyy-MM-dd HH:mm 형식을 낸다
         var fmt = new Intl.DateTimeFormat('sv-SE', {
             timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -465,23 +479,38 @@
             var sig = JSON.stringify(items);
             if (sig === last) { return; } // 바뀐 것이 없으면 다시 그리지 않아 글자 선택과 스크롤이 그대로다
             last = sig;
-            // 맨 아래(가장 새 이야기)를 보고 있었으면 새 이야기를 따라가고, 지난 이야기를 읽던 중이면 보던 자리에 둔다
-            var following = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+            // 다시 그리면 스크롤이 튄다. 지난 이야기를 읽던 중이면 보던 자리에 두고, 맨 아래를 보던 중이면 새 이야기를 따라간다
             var scrolled = list.scrollTop;
             list.replaceChildren.apply(list, items.map(item));
             root.querySelector('.comment-count').textContent = items.length;
             root.querySelector('.comment-empty').hidden = items.length > 0;
-            list.scrollTop = following ? list.scrollHeight : scrolled;
+            list.scrollTop = scrolled;
+            follow();
         }
 
         // 응답을 받은 뒤에 다음 차례를 잡는다. 느린 네트워크에서 요청이 겹쳐 옛 목록이 새 목록을 덮지 않는다
         function poll() {
             if (finished) { return; }
-            fetch('/live/' + id + '/comments', { headers: { 'Accept': 'application/json' } })
-                .then(function (response) { return response.ok ? response.json() : null; })
-                .then(function (items) { if (items) { render(items); } })
-                .catch(function () { /* 다음 차례에 다시 읽는다 */ })
+            // fetch 에는 시간 제한이 없다. 와이파이가 LTE 로 바뀌며 요청이 멈추면 다음 차례도 오지 않으므로 10초 뒤에 끊는다
+            var abort = new AbortController();
+            var limit = setTimeout(function () { abort.abort(); }, 10000);
+            fetch('/live/' + id + '/comments', { headers: { 'Accept': 'application/json' }, signal: abort.signal })
+                .then(function (response) {
+                    if (!response.ok) { throw new Error('comments ' + response.status); }
+                    return response.json();
+                })
+                .then(function (items) {
+                    render(items);
+                    failures = 0;
+                    note.textContent = noteText;
+                })
+                .catch(function () {
+                    // 한두 번은 조용히 다시 읽는다. 이어서 실패하면 이야기가 없는 것과 읽지 못하는 것을 구분할 수 있게 알린다
+                    failures += 1;
+                    if (failures >= 3) { note.textContent = '이야기를 불러오지 못하고 있어요. 다시 해 볼게요.'; }
+                })
                 .then(function () {
+                    clearTimeout(limit);
                     if (!finished) { commentTimer = setTimeout(poll, 5000); }
                 });
         }
