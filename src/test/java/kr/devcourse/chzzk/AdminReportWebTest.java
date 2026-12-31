@@ -327,6 +327,30 @@ class AdminReportWebTest {
         assertThat(isOpen(reportId)).isFalse();
     }
 
+    /**
+     * 없는 녹화방송을 예외로 알리는 조회를 신고 트랜잭션 안에서 부르면, 예외를 잡아도 트랜잭션이 취소로 표시돼
+     * 신고 하나 때문에 화면 전체가 500 이 됐다(2027-01-01 공개 서버). 목록과, 대상을 확인하는 두 처리를 함께 본다.
+     */
+    @Test
+    void 소유자가_먼저_지운_녹화방송_신고가_있어도_화면이_열리고_닫을_수_있다() throws Exception {
+        MockHttpSession owner = MemberSessions.signUpAs(mvc, "영상지운이");
+        MockHttpSession reporter = MemberSessions.signUpAs(mvc, "영상신고자");
+        Long dismissedTarget = recordedBy(owner, "문제 없음으로 닫을 영상");
+        Long goneTarget = recordedBy(owner, "한꺼번에 닫을 영상");
+        Long dismissed = report(reporter, "RECORDED", dismissedTarget, "지워진 영상 신고 A");
+        Long gone = report(reporter, "RECORDED", goneTarget, "지워진 영상 신고 B");
+        for (Long id : new Long[] {dismissedTarget, goneTarget}) {
+            mvc.perform(post("/broadcasts/" + id + "/delete").session(owner)).andExpect(status().is3xxRedirection());
+        }
+
+        assertThat(adminPage()).contains("지워진 영상 신고 A", "지워진 영상 신고 B", "이미 삭제됨");
+
+        mvc.perform(post("/admin/reports/" + dismissed + "/dismiss").session(admin)).andExpect(redirectedUrl("/admin/reports"));
+        assertThat(isOpen(dismissed)).isFalse();
+        mvc.perform(post("/admin/reports/close-gone").session(admin)).andExpect(redirectedUrl("/admin/reports"));
+        assertThat(isOpen(gone)).isFalse();
+    }
+
     @Test
     void 방송을_지운_뒤_남은_댓글_신고는_이미_삭제됨으로_보이고_한_번에_닫을_수_있다() throws Exception {
         MockHttpSession owner = MemberSessions.signUpAs(mvc, "한번에방송자");

@@ -328,13 +328,8 @@ public class ReportService {
         return switch (type) {
             case COMMENT -> comments.find(targetId)
                     .map(comment -> new Existing(comment.body(), broadcastPath(comment) + "#comments"));
-            case RECORDED -> {
-                try {
-                    yield Optional.of(new Existing(recordedBroadcasts.find(targetId).getTitle(), "/broadcasts/" + targetId));
-                } catch (RecordedBroadcastNotFoundException e) {
-                    yield Optional.empty();
-                }
-            }
+            case RECORDED -> recordedBroadcasts.findIfPresent(targetId)
+                    .map(broadcast -> new Existing(broadcast.getTitle(), "/broadcasts/" + targetId));
             case LIVE -> liveBroadcasts.find(targetId).map(live -> new Existing(live.getTitle(), "/live/" + targetId));
             case MEMBER -> members.findById(targetId).filter(member -> !member.isDeleted())
                     // 이미 정지된 회원을 또 신고한 경우(콘텐츠는 남아 있어 신고할 수 있다) 운영자가 알아보게 표시한다
