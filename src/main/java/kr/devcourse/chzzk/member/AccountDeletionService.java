@@ -46,7 +46,8 @@ public class AccountDeletionService {
      */
     @Transactional
     public void delete(Long memberId, String rawPassword) {
-        Member member = members.findById(memberId).orElseThrow(WrongPasswordException::new);
+        // execute 도 잠그지만 여기서부터 잠가 읽는다: 잠그지 않고 먼저 읽으면 execute 의 잠금이 그 옛 값을 돌려받는다(lockById 설명)
+        Member member = members.lockById(memberId).orElseThrow(WrongPasswordException::new);
         // 이미 탈퇴한 회원은 해시가 버린 값이라 원래 맞지 않지만, 두 번 익명화하지 않게 먼저 거른다
         if (member.isDeleted() || rawPassword == null || !passwordEncoder.matches(rawPassword, member.getPasswordHash())) {
             throw new WrongPasswordException();
@@ -61,7 +62,8 @@ public class AccountDeletionService {
      */
     @Transactional
     public void execute(Long memberId) {
-        if (members.findById(memberId).orElseThrow(() -> new IllegalStateException("탈퇴시킬 회원이 없습니다")).isDeleted()) {
+        // 리스너들이 방송 목록을 읽기 전에 회원 행을 잠근다: 동시에 만들던 방송은 이미 커밋돼 목록에 보이거나, 이 커밋을 기다렸다가 거절된다(#127)
+        if (members.lockById(memberId).orElseThrow(() -> new IllegalStateException("탈퇴시킬 회원이 없습니다")).isDeleted()) {
             return;
         }
         // 정리를 먼저: 리스너는 아직 원래 회원 행을 본다. 리스너가 예외를 내면 여기서 멈추고 트랜잭션 전체가 되돌려진다
