@@ -34,7 +34,12 @@
 
     <div id="started" class="go-live-status" hidden>
         <p class="go-live-title" id="started-title"></p>
-        <a id="watch-link" href="#">시청 화면 열기</a>
+        <!--/* 이 화면을 떠나면 방송이 끝난다. 브라우저는 새 탭으로 열고, 창이 하나인 앱은 여는 대신 주소를 복사해 다른 기기에서 보게 한다(#193) */-->
+        <a id="watch-link" href="#" target="_blank" rel="noopener" th:if="${appClient == null}">시청 화면 열기</a>
+        <th:block th:if="${appClient != null}">
+            <button type="button" class="button button-secondary" id="copy-watch-url">시청 주소 복사</button>
+            <p class="meta" id="copy-result" role="status"></p>
+        </th:block>
     </div>
     <button type="button" class="button button-secondary button-large" id="end-button" hidden>불 끄기</button>
     <p id="ended" class="meta" hidden>불이 꺼졌어요. 불씨만 남았어요. 이제 영상을 보내지 않아요.</p>
@@ -57,6 +62,9 @@
     var stream = null;
     var liveId = null;
     var endButton = document.getElementById('end-button');
+    // 시청 화면으로 가는 길은 둘 중 하나만 있다: 브라우저는 링크, 앱은 주소 복사 버튼
+    var watchLink = document.getElementById('watch-link');
+    var copyButton = document.getElementById('copy-watch-url');
 
     // 방송 중인가. 방송을 시작한 뒤부터 불을 끄거나 종료 알림을 받을 때까지다.
     function onAir() {
@@ -68,6 +76,16 @@
         if (!onAir()) { return; }
         event.preventDefault();
         event.returnValue = ''; // preventDefault 만으로는 묻지 않는 옛 브라우저용
+    });
+    // 정말 떠날 때 서버에 종료를 알린다(#193). 알리지 않으면 서버는 잠깐 끊긴 것으로 보고 접속 유예 시간(기본 30초)만큼 기다린다.
+    // beforeunload 에서 보내면 머무르기를 골라도 방송이 꺼지므로, 떠나기로 정해진 뒤에 오는 pagehide 에서 보낸다.
+    // 네트워크가 끊기거나 앱이 강제로 꺼지면 이 요청이 가지 못한다. 그때는 서버의 유예 시간이 방송을 끝낸다.
+    window.addEventListener('pagehide', function () {
+        if (!onAir()) { return; }
+        // 화면이 없어져 결과를 보여 줄 곳이 없다. 실패해도 위의 유예 시간이 있어 넘어간다
+        requestEnd().catch(function () {});
+        // 뒤로 가기로 이 화면이 되살아나도(bfcache) "타는 중"이 아니라 끝난 화면이게 한다
+        showEnded();
     });
     // 앱 창을 닫을 때는 beforeunload 가 오지 않아, 데스크톱 앱(desktop_window.rs)이 이 함수로 묻고 확인을 받는다.
     // 뒤로 가기로 되살아난 화면을 새로 고칠지도 이 함수로 정한다(fragments/layout.html 의 member-page-guard, #187).
@@ -399,7 +417,7 @@
                 liveId = body.id;
                 endButton.hidden = false;
                 switchButton.hidden = false;
-                document.getElementById('watch-link').href = '/live/' + body.id;
+                if (watchLink) { watchLink.href = '/live/' + body.id; }
                 document.getElementById('started-title').textContent = form.title.value.trim();
                 document.getElementById('started').hidden = false;
                 document.getElementById('live-badge').hidden = false;
@@ -410,7 +428,22 @@
         });
     });
 
-    // 종료 뒤 화면 정리. 이 화면에서 종료했을 때와, 같은 계정의 다른 기기에서 종료해 서버가 알려 올 때 쓴다.
+    if (copyButton) {
+        copyButton.addEventListener('click', function () {
+            var url = location.origin + '/live/' + liveId;
+            var result = document.getElementById('copy-result');
+            // then 안에서 불러, 클립보드가 없는 웹뷰(navigator.clipboard 가 undefined)의 오류도 아래 catch 로 간다
+            Promise.resolve().then(function () {
+                return navigator.clipboard.writeText(url);
+            }).then(function () {
+                result.textContent = '복사했어요. 다른 기기에서 열어 보세요.';
+            }).catch(function () {
+                result.textContent = '복사하지 못했어요. 이 주소를 직접 옮겨 주세요: ' + url;
+            });
+        });
+    }
+
+    // 종료 뒤 화면 정리. 이 화면에서 종료했을 때, 화면을 떠날 때, 같은 계정의 다른 기기에서 종료해 서버가 알려 올 때 쓴다.
     function showEnded() {
         closeBroadcast();
         if (stream) {
@@ -424,12 +457,18 @@
         document.getElementById('ended').hidden = false;
     }
 
+    // 서버에 방송 종료를 요청한다. keepalive: 화면을 떠나며 보내도 브라우저가 요청을 끊지 않는다.
+    function requestEnd() {
+        return fetch('/live/' + liveId + '/end', {
+            method: 'POST',
+            headers: csrfHeaders({}),
+            keepalive: true
+        });
+    }
+
     endButton.addEventListener('click', function () {
         endButton.disabled = true;
-        fetch('/live/' + liveId + '/end', {
-            method: 'POST',
-            headers: csrfHeaders({})
-        }).then(function (response) {
+        requestEnd().then(function (response) {
             if (!response.ok) {
                 endButton.disabled = false;
                 show('불을 끄지 못했어요. 다시 해 주세요.');
