@@ -141,6 +141,3 @@ pub unsafe fn enable(wk_webview: *mut AnyObject) {
         std::mem::forget(target);
     }
 }
-
-/// CI 검증용: iOS 대상 clippy 가 빨간불이 되는지 본 뒤 되돌린다(#148).
-const CI_SHOULD_FAIL_ON_THIS: u32 = "iOS 전용 컴파일 오류";
