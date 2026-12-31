@@ -3,7 +3,8 @@
 <head th:replace="~{fragments/layout :: head('불 피우기')}"></head>
 <body>
 <header th:replace="~{fragments/layout :: header}"></header>
-<main class="container narrow go-live">
+<!--/* data-app: 이 화면을 연 앱(MACOS 등, AppClient). 브라우저면 속성이 없다. 카메라가 막혔을 때의 안내가 이 값에 따라 다르다 */-->
+<main class="container narrow go-live" th:attr="data-app=${appClient?.name()}">
     <!--/* 다른 카드 화면처럼 윗변에 마스코트. 놀란 얼굴: 이제 막 불을 붙이려는 참 */-->
     <svg th:replace="~{fragments/layout :: mascotFace('page-mascot', 'wow')}"></svg>
     <h1 class="visually-hidden">불 피우기</h1>
@@ -92,19 +93,44 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
         startButton.disabled = true;
     }
 
-    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    // 카메라가 막혔을 때의 안내. 앱 창에는 주소창도 새로고침 버튼도 없어 브라우저와 고치는 방법이 다르다(#184).
+    var app = document.querySelector('.go-live').dataset.app;
+    // 데스크톱 앱에서 권한을 고칠 수 없을 때의 다른 길. "브라우저로 열기"는 데스크톱 앱의 막대에만 있다(layout.html)
+    var useBrowser = app === 'MACOS' || app === 'WINDOWS' ? '맨 위의 "브라우저로 열기"를 눌러' : 'Safari나 Chrome에서';
+
+    // 앱 창에는 새로고침 버튼이 없어 화면을 다시 열게 한다
+    var retry = app ? '이 화면을 다시 열어 주세요.' : '새로고침해 주세요.';
+
+    // 권한이 거절됐을 때. macOS 는 한 번 거절하면 다시 묻지 않으므로 시스템 설정의 위치를 알려 준다.
+    function deniedText() {
+        if (app === 'MACOS') {
+            return '카메라와 마이크 권한이 막혀 있어요. 시스템 설정 → 개인정보 보호 및 보안 → 카메라, 마이크에서 각각 Tadak Live를 켠 뒤 앱을 완전히 끄고 다시 열어 주세요.';
+        }
+        if (app) {
+            return '이 앱에서 카메라와 마이크 권한이 막혀 있어요. ' + useBrowser + ' 불을 피워 주세요.';
+        }
+        return '카메라와 마이크 권한이 막혀 있어요. 주소창 옆 자물쇠(사이트 설정)에서 카메라와 마이크를 허용한 뒤 새로고침해 주세요.';
+    }
+
+    if (!window.isSecureContext) {
         blockStart('카메라와 마이크는 HTTPS(또는 localhost) 주소에서만 쓸 수 있어요. HTTPS 주소로 다시 열어 주세요.');
+    } else if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        // 주소는 안전한데 기능 자체가 없다: 카메라 사용을 선언하지 않은 앱의 웹뷰이거나 옛 브라우저.
+        // 앱 표시를 붙이기 전(#117)의 macOS 앱은 브라우저로 보이므로 마지막 안내를 받는다
+        blockStart(app === 'MACOS'
+            ? '설치된 앱에서는 카메라와 마이크를 쓸 수 없어요. 새 버전을 받아 다시 설치하거나, ' + useBrowser + ' 불을 피워 주세요.'
+            : (app ? '이 앱에서는' : '여기서는') + ' 카메라와 마이크를 쓸 수 없어요. ' + useBrowser + ' 불을 피워 주세요.');
     } else {
         navigator.mediaDevices.getUserMedia({ video: videoConstraints(facing), audio: true }).then(function (s) {
             stream = s;
             preview.srcObject = s;
         }).catch(function (e) {
             if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
-                blockStart('카메라와 마이크 권한이 막혀 있어요. 주소창 옆 자물쇠(사이트 설정)에서 카메라와 마이크를 허용한 뒤 새로고침해 주세요.');
+                blockStart(deniedText());
             } else if (e && e.name === 'NotFoundError') {
-                blockStart('카메라나 마이크를 찾을 수 없어요. 기기 연결을 확인한 뒤 새로고침해 주세요.');
+                blockStart('카메라나 마이크를 찾을 수 없어요. 기기 연결을 확인한 뒤 ' + retry);
             } else {
-                blockStart('카메라를 켜지 못했어요. 다른 앱이 카메라를 쓰고 있지 않은지 확인한 뒤 새로고침해 주세요.');
+                blockStart('카메라를 켜지 못했어요. 다른 앱이 카메라를 쓰고 있지 않은지 확인한 뒤 ' + retry);
             }
         });
     }
