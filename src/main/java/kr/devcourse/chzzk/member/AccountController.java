@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.List;
 import kr.devcourse.chzzk.moderation.BlockService;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
@@ -48,11 +49,13 @@ class AccountController {
     private final AccountDeletionSettings deletion;
     private final AccountDeletionService accountDeletion;
     private final BlockService blocks;
+    private final MemberRememberMeServices rememberMe;
     private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
     AccountController(MemberService members, AccountDeletionSettings deletion, AccountDeletionService accountDeletion,
-                      BlockService blocks) {
+                      BlockService blocks, MemberRememberMeServices rememberMe) {
         this.blocks = blocks;
+        this.rememberMe = rememberMe;
         this.members = members;
         this.deletion = deletion;
         this.accountDeletion = accountDeletion;
@@ -125,8 +128,13 @@ class AccountController {
         return session.getAttribute(FAILURES_ATTRIBUTE) instanceof Integer count ? count : 0;
     }
 
-    /** POST /logout 과 같은 정리: 세션을 끝내고 보안 컨텍스트를 비운다. */
+    /**
+     * POST /logout 과 같은 정리: 로그인 유지 토큰을 지우고, 세션을 끝내고, 보안 컨텍스트를 비운다.
+     * 토큰을 남기면 비밀번호를 5번 틀려 로그아웃시켜도 다음 요청에서 바로 다시 로그인된다.
+     */
     private void logOut(HttpServletRequest request, HttpServletResponse response) {
-        logoutHandler.logout(request, response, SecurityContextHolder.getContext().getAuthentication());
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        rememberMe.logout(request, response, authentication);
+        logoutHandler.logout(request, response, authentication);
     }
 }

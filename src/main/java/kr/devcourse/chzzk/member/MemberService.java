@@ -25,13 +25,15 @@ public class MemberService {
     private static final int MAX_NICKNAME = 20;
 
     private final MemberRepository members;
+    private final RememberedLoginService rememberedLogins;
     private final PasswordEncoder passwordEncoder;
     private final BannedWords bannedWords;
     private final ApplicationEventPublisher events;
 
-    MemberService(MemberRepository members, PasswordEncoder passwordEncoder, BannedWords bannedWords,
-                  ApplicationEventPublisher events) {
+    MemberService(MemberRepository members, RememberedLoginService rememberedLogins, PasswordEncoder passwordEncoder,
+                  BannedWords bannedWords, ApplicationEventPublisher events) {
         this.members = members;
+        this.rememberedLogins = rememberedLogins;
         this.passwordEncoder = passwordEncoder;
         this.bannedWords = bannedWords;
         this.events = events;
@@ -92,7 +94,7 @@ public class MemberService {
 
     /**
      * 회원의 이용을 정지한다(SPEC-ugc-moderation.md 가정 7). 정지된 회원은 로그인할 수 없고(MemberDetailsService),
-     * 남은 세션은 다음 요청에서 끊긴다(DeletedMemberFilter). 방송 중이던 라이브는 {@link MemberSuspended} 이벤트를 받은
+     * 남은 세션은 다음 요청에서 끊기며(DeletedMemberFilter), 로그인 유지 토큰은 모두 지워진다(ADR 0006). 방송 중이던 라이브는 {@link MemberSuspended} 이벤트를 받은
      * 라이브 모듈이 같은 트랜잭션에서 끝낸다.
      * <strong>권한 검사는 부르는 쪽의 책임이다.</strong> 운영자 확인을 마친 신고 처리(report 모듈)만 불러야 한다.
      *
@@ -107,6 +109,8 @@ public class MemberService {
         }
         // 이미 정지된 회원이면 처음 정지한 시각은 그대로 둔다(Member.suspend)
         found.get().suspend();
+        // 정지를 풀었을 때 옛 쿠키가 되살아나지 않게, 막는 데 그치지 않고 지운다
+        rememberedLogins.forgetAll(memberId);
         // 이벤트는 이미 정지된 회원에게도 다시 낸다: 정지된 회원에게 방송 중인 라이브가 남아 있더라도(예: 행 잠금이 없던 때에 남은 것)
         // 운영자가 정지를 한 번 더 눌러 끝낼 수 있다. 듣는 쪽(라이브 종료)은 이미 끝난 방송에 아무 일도 하지 않아 해가 없다
         events.publishEvent(new MemberSuspended(memberId));

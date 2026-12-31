@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -412,6 +413,25 @@ class AdminReportWebTest {
         Matcher m = Pattern.compile("신고\\s*(<span[^>]*>\\d+</span>)").matcher(html);
         assertThat(m.find()).as("머리글의 신고 수").isTrue();
         return m.group(1);
+    }
+
+    // ---------- 로그인 유지로 되살린 로그인 (ADR 0006) ----------
+
+    @Test
+    void 로그인_유지로_되살린_운영자는_비밀번호로_다시_로그인해야_운영자_화면에_들어간다() throws Exception {
+        Cookie remembered = mvc.perform(post("/login").param("username", "adminone").param("password", PASSWORD)
+                .param("remember-me", "true")).andReturn().getResponse().getCookie("remember-me");
+        MockHttpSession restored = (MockHttpSession) mvc.perform(get("/account").cookie(remembered))
+                .andExpect(status().isOk()).andReturn().getRequest().getSession(false);
+
+        // 403 으로 막다른 길을 만들지 않고 로그인 화면으로 보낸다
+        mvc.perform(get("/admin/reports").session(restored)).andExpect(redirectedUrl("/login"));
+        mvc.perform(post("/admin/members/delete").session(restored)).andExpect(redirectedUrl("/login"));
+
+        String next = mvc.perform(post("/login").session(restored).cookie(remembered)
+                .param("username", "adminone").param("password", PASSWORD)).andReturn().getResponse().getRedirectedUrl();
+        assertThat(next).contains("/admin/reports");
+        mvc.perform(get("/admin/reports").session(restored)).andExpect(status().isOk());
     }
 
     // ---------- 이용 정지 ----------

@@ -43,4 +43,13 @@ class AppClientTest {
         assertThat(AppClient.IOS.isIos()).isTrue();
         assertThat(AppClient.ANDROID.isIos()).isFalse();
     }
+
+    @Test
+    void 모르는_플랫폼이라도_앱_표시의_앞부분이_있으면_앱이다() {
+        // 로그인 유지(ADR 0006)는 어느 앱인지가 아니라 앱인지만 본다: 새 플랫폼 표시가 생겨도 고치지 않게
+        assertThat(AppClient.isApp("Mozilla/5.0 TadakLiveApp (macos)")).isTrue();
+        assertThat(AppClient.isApp("Mozilla/5.0 TadakLiveApp (ios)")).isTrue();
+        assertThat(AppClient.isApp(IOS_WEBVIEW)).isFalse();
+        assertThat(AppClient.isApp(null)).isFalse();
+    }
 }
