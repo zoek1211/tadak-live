@@ -5,10 +5,13 @@ import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter;
+import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
@@ -21,6 +24,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * 비로그인 요청을 /login으로 보내고, 나머지는 공개다. 소유자·작성자 여부는 각 서비스가 검사한다(JSON·fetch 경로는
  * 컨트롤러가 401로 거절). CSRF는 모든 변경 요청에 켠다. CSRF 토큰은 쿠키(XSRF-TOKEN)에 두고 폼은 _csrf 필드, fetch는 X-XSRF-TOKEN 헤더로 보낸다.
  * WebSocket 시그널링 경로(/ws/**)는 CSRF 대상에서 뺀다. 탈퇴했거나 이용이 정지된 회원의 남은 세션은 DeletedMemberFilter 가 요청마다 끊는다.
+ * 세션이 없어도 로그인 유지 쿠키(remember-me)가 있으면 그 요청에서 로그인을 되살려 세션에 저장한다(ADR 0006).
  * 클라이언트용 공개 읽기 API(/api/**)만 다른 출처의 GET을 허용한다(CORS, 모든 출처, 쿠키 없음). 화면 경로는 CORS를 열지 않는다.
  */
 @Configuration
@@ -32,7 +36,8 @@ class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, MemberRepository members) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, MemberRepository members,
+                                            MemberRememberMeServices rememberMe) throws Exception {
         http
                 // 세션에서 로그인 정보를 읽은 바로 뒤에서 탈퇴한 회원의 남은 세션을 끊는다(SPEC-account-deletion.md 가정 4)
                 // 탈퇴 기능 설정(chzzk.account.deletion-enabled)과 관계없이 항상 건다: 켰다가 다시 끄면 이미 탈퇴한 회원이 DB 에 있는데,
@@ -66,11 +71,31 @@ class SecurityConfig {
                         .defaultSuccessUrl("/")
                         .failureUrl("/login?error")
                         .permitAll())
+                // 로그아웃 때 토큰을 지우는 일도 이 설정이 연결한다(MemberRememberMeServices 는 LogoutHandler 이기도 하다)
+                .rememberMe(remember -> remember
+                        .rememberMeServices(rememberMe)
+                        .key(rememberMe.getKey())
+                        .addObjectPostProcessor(keepCsrfToken()))
                 .logout(logout -> logout
                         .logoutUrl("/logout")
                         .logoutSuccessUrl("/")
                         .permitAll());
         return http.build();
+    }
+
+    /**
+     * 로그인을 되살릴 때는 세션 번호만 바꾸고(세션 고정 방지) CSRF 토큰은 그대로 둔다.
+     * 기본 동작은 새 로그인처럼 토큰도 바꾸는데, 그러면 세션이 끝난 사이 열어 둔 화면이 들고 있던 토큰으로 보낸
+     * 두 번째 요청이나, 앱을 켠 직후 겹친 요청이 받은 화면의 요청이 403 이 된다. 같은 회원으로 이어지는 것이라 바꿀 이유가 없다.
+     */
+    private static ObjectPostProcessor<RememberMeAuthenticationFilter> keepCsrfToken() {
+        return new ObjectPostProcessor<>() {
+            @Override
+            public <O extends RememberMeAuthenticationFilter> O postProcess(O filter) {
+                filter.setSessionAuthenticationStrategy(new ChangeSessionIdAuthenticationStrategy());
+                return filter;
+            }
+        };
     }
 
     /** /api/** 에만 적용: 데스크톱 앱 웹뷰(tauri://localhost 등) 같은 다른 출처의 GET. 자격 증명(쿠키)은 허용하지 않는다. */

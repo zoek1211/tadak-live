@@ -26,12 +26,15 @@ public class AccountDeletionService {
     private static final int MAX_ATTEMPTS = 2;
 
     private final MemberRepository members;
+    private final RememberedLoginService rememberedLogins;
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher events;
     private final SecureRandom random = new SecureRandom();
 
-    AccountDeletionService(MemberRepository members, PasswordEncoder passwordEncoder, ApplicationEventPublisher events) {
+    AccountDeletionService(MemberRepository members, RememberedLoginService rememberedLogins,
+                           PasswordEncoder passwordEncoder, ApplicationEventPublisher events) {
         this.members = members;
+        this.rememberedLogins = rememberedLogins;
         this.passwordEncoder = passwordEncoder;
         this.events = events;
     }
@@ -63,6 +66,8 @@ public class AccountDeletionService {
         }
         // 정리를 먼저: 리스너는 아직 원래 회원 행을 본다. 리스너가 예외를 내면 여기서 멈추고 트랜잭션 전체가 되돌려진다
         events.publishEvent(new MemberDeleting(memberId));
+        // 모든 기기의 로그인 유지 토큰을 지운다(ADR 0006). 같은 모듈의 데이터라 이벤트를 거치지 않는다
+        rememberedLogins.forgetAll(memberId);
         // 리스너의 일괄 갱신이 영속성 컨텍스트를 비웠을 수 있어 다시 읽는다: 앞에서 읽은 엔티티가 분리됐다면 익명화가 저장되지 않는다
         Member member = members.findById(memberId).orElseThrow();
         member.anonymize(newAnonymousLoginId(), passwordEncoder.encode(randomSecret()));
