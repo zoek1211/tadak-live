@@ -195,6 +195,11 @@ jobs:
           test -n "$src"
           cp "$src" "../out/$dest"
           ls -l ../out
+      - name: 카메라·마이크 선언 확인(macOS)
+        # 사용자가 받을 .dmg 를 열어 안의 앱을 본다. dmg 만 만들면 Tauri 가 중간의 .app 은 지운다.
+        # 선언이 들어 있는지만 본다: 권한 창과 방송은 카메라와 사람이 있어야 해서 CI 에서 확인하지 못한다
+        if: matrix.os == 'macos-latest'
+        run: bash scripts/check-macos-media.sh "../out/$MACOS_FILE"
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.os }}

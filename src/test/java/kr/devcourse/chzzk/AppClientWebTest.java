@@ -125,6 +125,17 @@ class AppClientWebTest {
             return "/live/" + JsonPath.read(json, "$.id");
         }
 
+        /** 불 피우기 화면은 이 값으로 카메라가 막혔을 때의 안내를 고른다(#184). 문구는 live-camera-blocked.test.ts 가 본다. */
+        @Test
+        void 불_피우기_화면은_어느_앱인지_적고_브라우저면_적지_않는다() throws Exception {
+            MockHttpSession member = MemberSessions.signUpAs(mvc, "불피우는이");
+
+            assertThat(page("/live/new", MACOS_APP, member)).contains("data-app=\"MACOS\"");
+            assertThat(page("/live/new", WINDOWS_APP, member)).contains("data-app=\"WINDOWS\"");
+            assertThat(page("/live/new", IOS_APP, member)).contains("data-app=\"IOS\"");
+            assertThat(page("/live/new", MAC_BROWSER, member)).doesNotContain("data-app=");
+        }
+
         @Test
         void User_Agent_가_없으면_후원_영역이_있고_막대는_없다() throws Exception {
             String html = page(recorded(), null);

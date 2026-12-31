@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  macOS 앱 Info.plist 에 더할 값(#184). tauri.conf.json 의 bundle.macOS.infoPlist 가 가리키고, `tauri build` 가 번들을 만들 때 합친다.
+
+  이름을 Info.plist 로 바꾸지 않는다: Tauri CLI 는 src-tauri/Info.plist 를 iOS 빌드에도 합친다. 그러면 시청만 하는 iOS 앱이
+  쓰지 않는 카메라·마이크 권한을 선언하게 된다(SPEC-mobile-app.md 가정 8). 대신 `tauri dev` 는 이 파일을 읽지 않으므로
+  불 피우기는 빌드한 앱에서 확인한다.
+
+  두 설명이 없으면 WKWebView 에 navigator.mediaDevices 가 아예 없어 불 피우기 화면이 카메라를 열 수 없다.
+  글은 macOS 가 권한 창에 그대로 보여 준다. 권한 창이 뜨려면 Entitlements.macos.plist 도 함께 있어야 한다.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSCameraUsageDescription</key>
+	<string>불 피우기(라이브 방송)에서 시청자에게 영상을 보낼 때 카메라를 써요.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>불 피우기(라이브 방송)에서 시청자에게 소리를 보낼 때 마이크를 써요.</string>
+</dict>
+</plist>
