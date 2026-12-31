@@ -5,7 +5,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import kr.devcourse.chzzk.member.Member;
+import kr.devcourse.chzzk.member.InactiveMemberException;
 import kr.devcourse.chzzk.member.MemberDeleting;
+import kr.devcourse.chzzk.member.MemberService;
 import kr.devcourse.chzzk.member.MemberSuspended;
 import kr.devcourse.chzzk.moderation.BannedWords;
 import org.springframework.context.ApplicationEventPublisher;
@@ -26,26 +28,34 @@ public class LiveBroadcastService {
     private final ApplicationEventPublisher events;
     private final EntityManager entityManager;
     private final BannedWords bannedWords;
+    private final MemberService members;
 
     public LiveBroadcastService(LiveBroadcastRepository broadcasts, ApplicationEventPublisher events,
-                                EntityManager entityManager, BannedWords bannedWords) {
+                                EntityManager entityManager, BannedWords bannedWords, MemberService members) {
         this.broadcasts = broadcasts;
         this.events = events;
         this.entityManager = entityManager;
         this.bannedWords = bannedWords;
+        this.members = members;
     }
 
     /**
      * 회원이 새 라이브 방송을 방송 중으로 시작한다. 시작한 회원이 소유자가 된다.
+     * 회원 행을 잠그므로 같은 회원의 시작·탈퇴·정지는 순서대로 실행된다(#127). 자바 synchronized 는 쓰지 않는다:
+     * 커밋 전에 풀리고 인스턴스가 여럿이면 서로 막지 못한다.
      *
+     * @throws InactiveMemberException 그 사이 탈퇴했거나 정지된 회원
      * @throws LiveConflictException 그 회원이 이미 방송 중인 라이브를 가지고 있음
      */
-    public synchronized StartedLive start(String title, Long ownerId) {
+    @Transactional
+    public StartedLive start(String title, Long ownerId) {
         String validTitle = LiveBroadcast.validTitle(title);
         // 금지어는 엔티티의 길이 규칙과 달리 목록(스프링 빈)이 필요해 서비스에서 검사한다.
         if (bannedWords.containsIn(validTitle)) {
             throw new InvalidLiveStartException(bannedWords.rejectionMessage());
         }
+        // 아래 "이미 방송 중" 확인보다 먼저 잠근다: 동시에 온 두 번째 시작이 첫 번째의 커밋을 기다렸다가 그 라이브를 보게 된다
+        members.requireActive(ownerId);
         if (broadcasts.existsByOwnerIdAndStatus(ownerId, LiveStatus.ON_AIR)) {
             throw new LiveConflictException("이미 방송 중인 라이브가 있습니다. 종료한 뒤 다시 시작해 주세요.");
         }

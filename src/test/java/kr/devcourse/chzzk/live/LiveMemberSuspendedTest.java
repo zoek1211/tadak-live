@@ -72,6 +72,8 @@ class LiveMemberSuspendedTest {
     @Autowired
     LiveBroadcastService lives;
     @Autowired
+    LiveBroadcastRepository repository;
+    @Autowired
     PlatformTransactionManager transactionManager;
 
     Long memberId;
@@ -95,9 +97,9 @@ class LiveMemberSuspendedTest {
     void 이미_정지된_회원을_다시_정지하면_처음_정지한_시각은_그대로이고_그_사이_남은_방송을_끝낸다() {
         members.suspend(memberId);
         var firstSuspendedAt = members.findById(memberId).orElseThrow().getSuspendedAt();
-        // 정지와 거의 동시에 시작해 정리를 피한 방송을 흉내 낸다: 세션 필터를 이미 지난 "방송 시작" 요청이 정지 커밋 뒤에 방송을 만든 경우다.
-        // (서비스는 정지 여부를 다시 보지 않는다. 막는 것은 요청이 시작될 때의 필터다)
-        Long leftoverLiveId = lives.start("정지 뒤에 남은 라이브", memberId).id();
+        // 정지 때의 정리를 피한 방송을 흉내 낸다(예: 행 잠금이 없던 때(#127 이전)에 남은 것). 서비스는 정지된 회원의 시작을 거절하므로 직접 저장한다
+        Long leftoverLiveId = repository.save(new LiveBroadcast("정지 뒤에 남은 라이브",
+                members.findById(memberId).orElseThrow())).getId();
 
         assertThat(members.suspend(memberId)).isTrue();
 
