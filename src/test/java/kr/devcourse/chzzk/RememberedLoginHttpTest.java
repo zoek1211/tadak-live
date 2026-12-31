@@ -99,6 +99,21 @@ class RememberedLoginHttpTest {
         assertThat(restarted.get("/account").statusCode()).isEqualTo(200);
     }
 
+    @Test
+    void 토큰이_지워지면_되살린_세션으로는_방송자로_접속할_수_없다() throws Exception {
+        TestLogin.Http owner = restartedApp();
+        String liveId = owner.startedLiveId("로그아웃 뒤의 접속");
+        // 복사한 쿠키로 한 번 요청해 세션을 얻고, 그 뒤로는 세션 쿠키만 쓰는 사람
+        String sessionCookie = owner.get("/account").headers().allValues("Set-Cookie").stream()
+                .filter(c -> c.startsWith("JSESSIONID=")).findFirst().orElseThrow();
+        TestLogin.Http copied = new TestLogin.Http(port, sessionCookie.substring(0, sessionCookie.indexOf(';')));
+        SignalingClient.broadcaster(port, liveId, copied).close();
+
+        owner.post("/logout");
+
+        assertThat(SignalingClient.rejectedStatus(() -> SignalingClient.broadcaster(port, liveId, copied))).isEqualTo(401);
+    }
+
     /**
      * 앱에서 가입(바로 로그인)한 뒤 앱을 껐다 켠 회원: 세션 쿠키 없이 로그인 유지 쿠키만 보낸다.
      * 이 클라이언트는 응답 쿠키를 저장하지 않으므로 요청마다 다시 로그인이 되살아난다.

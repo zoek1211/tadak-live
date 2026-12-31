@@ -13,11 +13,14 @@ import java.util.List;
 import kr.devcourse.chzzk.member.MemberService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -34,6 +37,8 @@ import org.springframework.web.context.WebApplicationContext;
  * 동시 요청·CSRF 쿠키·WebSocket 은 실제 포트가 필요해 {@link RememberedLoginHttpTest}에 있다.
  */
 @SpringBootTest(properties = "chzzk.account.deletion-enabled=true")
+// 토큰 저장 실패를 기록하는지 읽으려고 출력을 붙잡는다
+@ExtendWith(OutputCaptureExtension.class)
 class RememberedLoginWebTest {
 
     private static final String COOKIE = "remember-me";
@@ -159,8 +164,7 @@ class RememberedLoginWebTest {
     @Test
     void 삼십일이_지난_쿠키로는_로그인되지_않고_다음_로그인_때_기록이_지워진다() throws Exception {
         Cookie cookie = logIn(BROWSER, true).getCookie(COOKIE);
-        jdbc.update("update remembered_login set expires_at = ? where member_id = ?",
-                Timestamp.from(Instant.now().minusSeconds(1)), memberId());
+        expireTokens();
 
         assertThat(isLoggedIn(cookie)).isFalse();
 
@@ -185,6 +189,83 @@ class RememberedLoginWebTest {
                 "select token_hash from remembered_login where member_id = ?", String.class, memberId());
 
         assertThat(stored).hasSize(1).doesNotContain(cookie.getValue());
+    }
+
+    @Test
+    void 유지_쿠키를_들고_로그인에_실패하면_서버의_토큰도_지워진다() throws Exception {
+        Cookie cookie = logIn(BROWSER, true).getCookie(COOKIE);
+
+        MockHttpServletResponse response = perform(post("/login").cookie(cookie)
+                .param("username", loginId).param("password", "wrong-password"));
+
+        assertThat(response.getRedirectedUrl()).isEqualTo("/login?error");
+        assertThat(response.getCookie(COOKIE).getMaxAge()).isZero();
+        assertThat(isLoggedIn(cookie)).isFalse();
+    }
+
+    // ---------- 되살린 세션은 토큰보다 오래가지 않는다 ----------
+
+    @Test
+    void 주인이_로그아웃하면_복사한_쿠키로_만들어_둔_세션도_끝난다() throws Exception {
+        Cookie cookie = logIn(IOS_APP, false).getCookie(COOKIE);
+        MockHttpSession copied = restoredSession(cookie);
+
+        perform(post("/logout").cookie(cookie));
+
+        assertThat(isLoggedIn(copied)).isFalse();
+        // 비로그인으로 이어질 뿐이라 공개 화면은 그대로 열린다
+        assertThat(perform(get("/broadcasts").session(copied)).getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void 삼십일이_지나면_되살린_세션을_계속_쓰고_있었어도_끝난다() throws Exception {
+        MockHttpSession restored = restoredSession(logIn(IOS_APP, false).getCookie(COOKIE));
+
+        expireTokens();
+
+        assertThat(isLoggedIn(restored)).isFalse();
+    }
+
+    @Test
+    void 되살린_세션에서_비밀번호로_다시_로그인하면_그_세션은_남고_복사한_세션만_끝난다() throws Exception {
+        Cookie cookie = logIn(BROWSER, true).getCookie(COOKIE);
+        MockHttpSession mine = restoredSession(cookie);
+        MockHttpSession copied = restoredSession(cookie);
+
+        // 유지를 고르지 않아 앞의 토큰은 지워지고 새 토큰은 없다
+        perform(post("/login").session(mine).cookie(cookie).param("username", loginId).param("password", PASSWORD));
+
+        assertThat(isLoggedIn(mine)).isTrue();
+        assertThat(isLoggedIn(copied)).isFalse();
+    }
+
+    @Test
+    void 비밀번호로_로그인한_세션은_토큰이_만료돼도_끝나지_않는다() throws Exception {
+        MockHttpSession session = (MockHttpSession) mvc.perform(post("/login").param("username", loginId)
+                .param("password", PASSWORD).param("remember-me", "true")).andReturn().getRequest().getSession(false);
+
+        expireTokens();
+
+        assertThat(isLoggedIn(session)).isTrue();
+    }
+
+    // ---------- 토큰을 저장하지 못할 때 ----------
+
+    @Test
+    void 토큰을_저장하지_못해도_로그인과_가입은_되고_유지만_되지_않는다(CapturedOutput output) throws Exception {
+        String newcomer = TestLogin.newLoginId();
+        // 표를 잠시 치워 실제 DB 오류를 낸다
+        jdbc.execute("alter table remembered_login rename to remembered_login_away");
+        try {
+            assertThat(logIn(IOS_APP, false).getCookie(COOKIE)).isNull();
+            MockHttpServletResponse signedUp = signUp(newcomer, IOS_APP);
+            assertThat(signedUp.getRedirectedUrl()).isEqualTo("/");
+            assertThat(signedUp.getCookie(COOKIE)).isNull();
+        } finally {
+            jdbc.execute("alter table remembered_login_away rename to remembered_login");
+        }
+        assertThat(members.findByLoginId(newcomer)).isPresent();
+        assertThat(output).contains("로그인 유지 토큰을 저장하지 못했습니다");
     }
 
     // ---------- 탈퇴, 정지, 탈퇴 비밀번호 5번 ----------
@@ -229,8 +310,7 @@ class RememberedLoginWebTest {
     @Test
     void 탈퇴_비밀번호를_다섯_번_틀리면_로그인_유지도_끝난다() throws Exception {
         Cookie cookie = logIn(BROWSER, true).getCookie(COOKIE);
-        MockHttpSession session = (MockHttpSession) mvc.perform(get("/account").cookie(cookie))
-                .andReturn().getRequest().getSession(false);
+        MockHttpSession session = restoredSession(cookie);
 
         for (int i = 0; i < 5; i++) {
             perform(post("/account/delete").session(session).cookie(cookie).param("password", "wrong-password"));
@@ -267,6 +347,24 @@ class RememberedLoginWebTest {
     private boolean isLoggedIn(Cookie cookie) throws Exception {
         assertThat(cookie).as("로그인 유지 쿠키").isNotNull();
         return perform(get("/account").cookie(cookie)).getStatus() == 200;
+    }
+
+    private boolean isLoggedIn(MockHttpSession session) throws Exception {
+        return perform(get("/account").session(session)).getStatus() == 200;
+    }
+
+    /** 이 쿠키로 되살린 새 세션. 같은 쿠키로 여러 번 부르면 서로 다른 브라우저(쿠키를 복사한 쪽)처럼 세션이 따로 생긴다. */
+    private MockHttpSession restoredSession(Cookie cookie) throws Exception {
+        MockHttpSession session = (MockHttpSession) mvc.perform(get("/account").cookie(cookie))
+                .andReturn().getRequest().getSession(false);
+        assertThat(isLoggedIn(session)).isTrue();
+        return session;
+    }
+
+    /** 이 회원의 토큰이 만들어진 지 30일이 지난 것처럼 만든다. */
+    private void expireTokens() {
+        jdbc.update("update remembered_login set expires_at = ? where member_id = ?",
+                Timestamp.from(Instant.now().minusSeconds(1)), memberId());
     }
 
     private Long memberId() {

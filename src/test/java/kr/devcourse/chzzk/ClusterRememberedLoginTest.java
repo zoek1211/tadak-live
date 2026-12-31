@@ -38,6 +38,8 @@ class ClusterRememberedLoginTest {
 
             b.withSession(remembered).post("/logout");
             assertThat(remembered.get("/account").statusCode()).isEqualTo(302);
+            // Redis 에 남아 있던 되살린 세션도 토큰이 없어졌으므로 어느 인스턴스에서든 끝난다
+            assertThat(a.withSession(restored).get("/account").statusCode()).isEqualTo(302);
         }
     }
 

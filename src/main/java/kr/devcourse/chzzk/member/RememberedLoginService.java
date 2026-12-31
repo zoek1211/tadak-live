@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class RememberedLoginService {
 
-    /** 로그인한 때부터 센다. 써도 늘어나지 않아, 훔친 쿠키도 이 기간을 넘기지 못한다. */
+    /** 로그인한 때부터 센다. 써도 늘어나지 않고 되살린 세션도 토큰과 함께 끝나므로, 훔친 쿠키도 이 기간을 넘기지 못한다. */
     static final Duration VALIDITY = Duration.ofDays(30);
     /** 256비트 무작위 값. 추측할 수 없으므로 비밀번호와 달리 느린 해시(BCrypt)가 필요 없다. */
     private static final int TOKEN_BYTES = 32;
@@ -69,6 +69,11 @@ class RememberedLoginService {
         return member.map(MemberPrincipal::new);
     }
 
+    /** 이 해시의 토큰이 아직 쓸 수 있는지: 지워지지 않았고 만료되지 않았다. 되살린 세션을 계속 믿어도 되는지 묻는 데 쓴다. */
+    boolean isActive(String tokenHash) {
+        return logins.existsByTokenHashAndExpiresAtAfter(tokenHash, Instant.now());
+    }
+
     /** 이 토큰 하나를 못 쓰게 한다(그 기기의 로그아웃). 모르는 토큰이면 아무 일도 하지 않는다. */
     @Transactional
     void forget(String token) {
@@ -81,7 +86,8 @@ class RememberedLoginService {
         logins.deleteByMemberId(memberId);
     }
 
-    private static String hash(String token) {
+    /** 토큰 원문의 SHA-256(16진수). DB 와 세션에는 이 값만 둔다. */
+    static String hash(String token) {
         try {
             MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
             return HexFormat.of().formatHex(sha256.digest(token.getBytes(StandardCharsets.UTF_8)));

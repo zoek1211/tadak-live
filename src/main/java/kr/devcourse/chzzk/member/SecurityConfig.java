@@ -37,12 +37,14 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, MemberRepository members,
-                                            MemberRememberMeServices rememberMe) throws Exception {
+                                            MemberRememberMeServices rememberMe, RememberedLoginService rememberedLogins) throws Exception {
         http
                 // 세션에서 로그인 정보를 읽은 바로 뒤에서 탈퇴한 회원의 남은 세션을 끊는다(SPEC-account-deletion.md 가정 4)
                 // 탈퇴 기능 설정(chzzk.account.deletion-enabled)과 관계없이 항상 건다: 켰다가 다시 끄면 이미 탈퇴한 회원이 DB 에 있는데,
                 // 그때 필터까지 꺼지면 그 회원의 남은 세션이 되살아난다. 대가는 로그인된 요청마다 기본 키 exists 조회 한 번
                 .addFilterAfter(new DeletedMemberFilter(members), SecurityContextHolderFilter.class)
+                // 로그인 유지 토큰으로 되살린 세션은 그 토큰이 지워지거나 만료되면 함께 끝낸다(ADR 0006)
+                .addFilterAfter(new RememberedSessionFilter(rememberedLogins), DeletedMemberFilter.class)
                 .cors(cors -> cors.configurationSource(apiCors()))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/live/new").authenticated()
@@ -60,7 +62,9 @@ class SecurityConfig {
                         // 차단·해제도 로그인한 회원만(SPEC-ugc-moderation.md 가정 3)
                         .requestMatchers("/blocks", "/blocks/**").authenticated()
                         // 운영자 화면: 로그인 필수. 운영자인지는 컨트롤러가 검사해 403(SPEC-ugc-moderation.md 가정 6)
-                        .requestMatchers("/admin/**").authenticated()
+                        // 되살린 로그인(remember-me)으로는 들어갈 수 없다: 남의 글을 지우고 회원을 탈퇴시키는 곳이라,
+                        // 오래가는 쿠키가 새어도 쓸 수 없게 비밀번호로 로그인한 세션만 받는다(ADR 0006)
+                        .requestMatchers("/admin/**").fullyAuthenticated()
                         .anyRequest().permitAll())
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
