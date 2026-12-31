@@ -7,13 +7,18 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import java.time.Instant;
 import kr.devcourse.chzzk.member.Member;
 
 /** 라이브 방송: 방송자가 지금 내보내는 방송. 소유자(회원)는 회원 기능 이전에 만들어진 방송에서는 없다. */
 @Entity
+@Table(name = "live_broadcast",
+        // 내 라이브 기록(#146): 거르는 열(owner_id, status) 다음에 정렬하는 열을 두어, DB 가 테이블 전체를 훑지 않게 한다
+        indexes = @Index(name = "ix_live_broadcast_owner_history", columnList = "owner_id, status, startedAt"))
 public class LiveBroadcast {
 
     @Id
