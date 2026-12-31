@@ -73,7 +73,7 @@ desktop/
     Entitlements.macos.plist → macOS 서명에 넣는 카메라·마이크 권한(hardened runtime 이 막는 것을 연다)
     src/main_window.rs       → 메인 창의 공통 규칙(이동 규칙·초기화 스크립트·바탕색)
     src/desktop_window.rs    → 데스크톱 메인 창(새 창 요청, 스와이프·⌘[ 뒤로 가기)
-    src/leave_confirm.rs     → 방송 중 떠나기 확인 창(macOS. wry 가 만들지 않는 `beforeunload`·`confirm()` 창)
+    src/leave_confirm.rs     → 방송 중 떠나기 확인 창(macOS. wry 가 만들지 않는 `beforeunload`·`confirm()` 창, WebKit 이 묻지 않는 앱 목록으로의 이동)
     src/app_marker.rs        → 앱 표시 User-Agent 를 붙이는 명령
 .github/workflows/desktop.yml → PR: 테스트·화면 빌드(+ src-tauri·의존성 변경 시 앱 빌드) / main 푸시(desktop/** 변경): 빌드·Release
 .dockerignore                 → desktop/ 추가

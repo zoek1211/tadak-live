@@ -24,6 +24,10 @@ pub fn with_app_rules<'a, R: Runtime, M: Manager<R>>(
         .background_color(tauri::window::Color(r, g, b, 0xff))
         .initialization_script(include_str!("external_links.js"))
         .on_navigation(move |url| match decide(url, &allowed) {
+            // macOS 는 다른 사이트로 떠날 때 방송 중인지 WebKit 이 묻지 않아 여기서 묻는다(#195)
+            #[cfg(target_os = "macos")]
+            Decision::Allow => crate::leave_confirm::may_leave(url),
+            #[cfg(not(target_os = "macos"))]
             Decision::Allow => true,
             Decision::OpenExternal(target) => {
                 // 열지 못해도 웹뷰는 지금 페이지에 머문다(막다른 화면이 생기지 않음)
