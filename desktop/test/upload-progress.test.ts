@@ -24,8 +24,8 @@ describe("다시 보기 올리기의 진행 표시", () => {
 
   afterEach(() => { vi.unstubAllGlobals(); assign.mockReset(); });
 
-  /** 화면을 그리고 올리기를 누른다. 브라우저의 원래 폼 전송이 막혔는지 돌려준다. size 는 파일 크기(바이트), 한도는 2GB 다. */
-  function submit(withFile = true, { title = "눈 오는 날", url = "", size = 1 } = {}): boolean {
+  /** 화면을 그리고 올리기를 누른다. 브라우저의 원래 폼 전송이 막혔는지 돌려준다. size 는 파일 크기(바이트), limit 은 서버가 채우는 한도다. */
+  function submit(withFile = true, { title = "눈 오는 날", url = "", size = 1, limit = 2 * GB } = {}): boolean {
     FakeXhr.count = 0;
     vi.stubGlobal("XMLHttpRequest", FakeXhr);
     vi.stubGlobal("location", { assign });
@@ -34,7 +34,7 @@ describe("다시 보기 올리기의 진행 표시", () => {
     page.querySelectorAll("script").forEach((s) => s.remove());
     document.body.innerHTML = page.body.innerHTML;
     $("upload-error").scrollIntoView = $("upload-status").scrollIntoView = vi.fn(); // jsdom 에 없다
-    $("upload-form").dataset.maxBytes = String(2 * GB); // 서버가 채우는 값
+    $("upload-form").dataset.maxBytes = String(limit);
     document.querySelector<HTMLInputElement>('[name="title"]')!.value = title;
     document.querySelector<HTMLInputElement>('[name="videoUrl"]')!.value = url;
     const files = withFile ? [{ size }] : [];
@@ -84,6 +84,13 @@ describe("다시 보기 올리기의 진행 표시", () => {
     submit(true, input);
     expect(FakeXhr.count).toBe(0);
     expect($("upload-error").textContent).toContain(text);
+  });
+
+  it("서버 한도가 -1(제한 없음)이면 큰 파일도 보내고, 거절돼도 없는 한도를 말하지 않는다", () => {
+    submit(true, { size: 5 * GB, limit: -1 });
+    expect(FakeXhr.count).toBe(1);
+    Object.assign(FakeXhr.last, { status: 413, responseText: "" }).onload();
+    expect($("upload-error").textContent).toBe("영상이 너무 커요.");
   });
 
   it.each([

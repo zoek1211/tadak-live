@@ -76,15 +76,19 @@
         return gb >= 1 ? Math.floor(gb) + 'GB' : Math.floor(bytes / Math.pow(1024, 2)) + 'MB';
     }
 
+    // 서버의 업로드 한도. Spring 설정에서 음수(-1)는 "제한 없음"이라 크기와 그대로 비교하면 모든 파일이 막힌다
+    var maxBytes = Number(form.dataset.maxBytes);
+
     function tooBig() {
-        return '영상이 너무 커요. ' + sizeText(Number(form.dataset.maxBytes)) + '까지 올릴 수 있어요.';
+        // 한도가 없는데도 413 이 오면 앞단 서버가 막은 것이라 크기를 말해 줄 수 없다
+        return '영상이 너무 커요.' + (maxBytes > 0 ? ' ' + sizeText(maxBytes) + '까지 올릴 수 있어요.' : '');
     }
 
     // 큰 파일을 다 보낸 뒤에야 거절되지 않게 미리 알 수 있는 것만 본다. 규칙을 지키는 곳은 서버(RecordedBroadcastService)이고 문구도 거기와 같다
     function problem(file) {
         if (form.elements.title.value.trim() === '') { return '제목을 입력해 주세요.'; }
         if (form.elements.videoUrl.value.trim() !== '') { return '영상 파일과 영상 주소 중 하나만 입력해 주세요.'; }
-        if (file.size > Number(form.dataset.maxBytes)) { return tooBig(); }
+        if (maxBytes > 0 && file.size > maxBytes) { return tooBig(); }
         return null;
     }
 
