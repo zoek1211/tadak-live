@@ -32,7 +32,7 @@ describe("다시 보기 올리기의 진행 표시", () => {
     const script = page.querySelector("main ~ script, main + script")!.textContent!;
     page.querySelectorAll("script").forEach((s) => s.remove());
     document.body.innerHTML = page.body.innerHTML;
-    $("upload-error").scrollIntoView = vi.fn(); // jsdom 에 없다
+    $("upload-error").scrollIntoView = $("upload-status").scrollIntoView = vi.fn(); // jsdom 에 없다
     const files = withFile ? [new File(["x"], "a.mov")] : [];
     Object.defineProperty(document.querySelector('[name="videoFile"]')!, "files", { value: files });
     new Function(script)();

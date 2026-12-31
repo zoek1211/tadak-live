@@ -31,11 +31,11 @@
             </label>
         </fieldset>
 
-        <button type="submit" class="button" id="upload-button">올리기</button>
         <div id="upload-status" hidden>
             <progress id="upload-progress" max="100" value="0" aria-label="올린 정도"></progress>
             <p class="meta" id="upload-text" role="status"></p>
         </div>
+        <button type="submit" class="button" id="upload-button">올리기</button>
     </form>
 </main>
 <script>
@@ -70,6 +70,7 @@
         status.hidden = false;
         bar.value = 0;
         text.textContent = '올리는 중… 0%';
+        status.scrollIntoView({ block: 'center' }); // 휴대폰에서는 버튼 근처가 화면 밖일 수 있다
 
         var xhr = new XMLHttpRequest();
         xhr.upload.onprogress = function (e) {
