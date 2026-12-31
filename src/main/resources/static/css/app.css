@@ -493,6 +493,9 @@ h3 { font-size: 1.1875rem; line-height: 1.3; }
 /* 불이 꺼진 무대: 졸린 마스코트 아래에 안내 한 줄 */
 .stage-ended { display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); }
 .stage-ended .stage-mascot { width: 88px; height: 88px; }
+/* 영상 연결 실패: 버튼까지 세 줄이라, 휴대폰의 낮은 무대에서 버튼이 가장자리에 닿지 않게 여백과 마스코트를 줄인다 */
+.stage-failed p { margin: 0; }
+@media (max-width: 640px) { .stage-failed .stage-mascot { width: 56px; height: 56px; } }
 .stage-badge { position: absolute; z-index: 2; top: var(--space-md); left: var(--space-md); }
 .stage-button {
     position: absolute;

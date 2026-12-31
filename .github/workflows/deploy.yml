@@ -106,9 +106,9 @@ jobs:
         env:
           TOSS_CLIENT_KEY: ${{ secrets.TOSS_CLIENT_KEY }}
           TOSS_SECRET_KEY: ${{ secrets.TOSS_SECRET_KEY }}
-          CHZZK_TURN_URL: ${{ secrets.CHZZK_TURN_URL }}
-          CHZZK_TURN_USERNAME: ${{ secrets.CHZZK_TURN_USERNAME }}
-          CHZZK_TURN_CREDENTIAL: ${{ secrets.CHZZK_TURN_CREDENTIAL }}
+          # Cloudflare Realtime TURN 키(선택). 둘 다 없으면 STUN 만으로 뜬다(docs/adr/0007)
+          CHZZK_TURN_KEY_ID: ${{ secrets.CHZZK_TURN_KEY_ID }}
+          CHZZK_TURN_KEY_API_TOKEN: ${{ secrets.CHZZK_TURN_KEY_API_TOKEN }}
           # 운영자(회원 번호:로그인 아이디 쌍). 저장소에 적지 않으려고 비밀 값으로 둔다. 없으면 운영자 없이 뜬다.
           # 형식이 틀리면 앱이 뜨지 않는다. 이때 자동으로 되돌려지지 않는다: deploy.sh 는 롤아웃 전에 Secret 을 먼저 덮어쓰고,
           # rollout undo 는 파드 템플릿(이미지)만 되돌린다. 환경변수는 파드가 뜰 때마다 Secret 에서 다시 읽으므로
@@ -127,7 +127,7 @@ jobs:
           fi
           # 비밀 값은 명령 줄이 아니라 표준 입력으로 넘긴다. 빈 값은 보내지 않는다(Secret chzzk-secrets 에서 지워짐)
           secrets() {
-            for key in TOSS_CLIENT_KEY TOSS_SECRET_KEY CHZZK_TURN_URL CHZZK_TURN_USERNAME CHZZK_TURN_CREDENTIAL CHZZK_ADMINS; do
+            for key in TOSS_CLIENT_KEY TOSS_SECRET_KEY CHZZK_TURN_KEY_ID CHZZK_TURN_KEY_API_TOKEN CHZZK_ADMINS; do
               if [ -n "${!key}" ]; then printf '%s=%s\n' "$key" "${!key}"; fi
             done
           }

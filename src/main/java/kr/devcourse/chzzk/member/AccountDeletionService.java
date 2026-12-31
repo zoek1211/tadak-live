@@ -43,6 +43,7 @@ public class AccountDeletionService {
      * 비밀번호를 다시 확인한 뒤 탈퇴시킨다. 실패하면 아무것도 바꾸지 않는다.
      *
      * @throws WrongPasswordException 비밀번호가 맞지 않음(이미 탈퇴한 회원도 같다)
+     * @throws MemberLockTimeoutException 같은 회원의 다른 처리가 끝나지 않아 회원 행을 제때 잠그지 못함(#179)
      */
     @Transactional
     public void delete(Long memberId, String rawPassword) {
@@ -59,6 +60,8 @@ public class AccountDeletionService {
      * 비밀번호를 확인하지 않고 탈퇴시킨다: 다른 도메인에 정리를 알리고(MemberDeleting) 회원을 익명화한다.
      * <strong>권한 검사는 부르는 쪽의 책임이다.</strong> 본인 탈퇴는 {@link #delete}를 쓰고, 이 메서드를 직접 부르는 곳은
      * 운영자 확인을 마친 대리 탈퇴(ugc-moderation)뿐이어야 한다.
+     *
+     * @throws MemberLockTimeoutException 같은 회원의 다른 처리가 끝나지 않아 회원 행을 제때 잠그지 못함(#179)
      */
     @Transactional
     public void execute(Long memberId) {

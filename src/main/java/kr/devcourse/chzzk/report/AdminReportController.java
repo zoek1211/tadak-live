@@ -2,6 +2,7 @@ package kr.devcourse.chzzk.report;
 
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import kr.devcourse.chzzk.member.MemberLockTimeoutException;
 import kr.devcourse.chzzk.member.MemberPrincipal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -86,6 +87,15 @@ class AdminReportController {
     @ExceptionHandler(UnsupportedReportActionException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     String unsupported(UnsupportedReportActionException e, Model model) {
+        model.addAttribute("error", e.getMessage());
+        model.addAttribute("reports", reports.open());
+        return "moderation/admin-reports";
+    }
+
+    /** 그 회원의 다른 처리(탈퇴 등)를 기다리다 시간 초과(#179): 아무것도 처리하지 않았으므로 목록을 다시 보여 주며 503 으로 알린다. */
+    @ExceptionHandler(MemberLockTimeoutException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    String lockTimeout(MemberLockTimeoutException e, Model model) {
         model.addAttribute("error", e.getMessage());
         model.addAttribute("reports", reports.open());
         return "moderation/admin-reports";

@@ -104,7 +104,7 @@ class LegalPagesWebTest {
 
         @Test
         void TURN을_설정하지_않으면_중계_서버를_적지_않는다() throws Exception {
-            assertThat(page(context, "/privacy")).doesNotContain("TURN");
+            assertThat(page(context, "/privacy")).doesNotContain("TURN", "Cloudflare");
         }
 
         @Test
@@ -165,7 +165,8 @@ class LegalPagesWebTest {
             registry.add("chzzk.legal.contact-email", () -> "help@example.com");
             registry.add("chzzk.legal.effective-date", () -> "2027-01-02");
             registry.add("chzzk.account.deletion-enabled", () -> "true");
-            registry.add("chzzk.ice.turn-url", () -> "turn:turn.example.com:3478");
+            registry.add("chzzk.turn.key-id", () -> "test-key-id");
+            registry.add("chzzk.turn.api-token", () -> "test-token");
         }
 
         @Autowired
@@ -212,7 +213,7 @@ class LegalPagesWebTest {
 
         @Test
         void TURN을_설정하면_영상이_중계_서버를_거칠_수_있다고_적는다() throws Exception {
-            assertThat(page(context, "/privacy")).contains("중계 서버(TURN)를 거쳐 전달됩니다", "라이브 중계");
+            assertThat(page(context, "/privacy")).contains("Cloudflare의 중계 서버(TURN)를 거쳐 전달됩니다", "라이브 중계", "Cloudflare(Realtime TURN)");
         }
     }
 }

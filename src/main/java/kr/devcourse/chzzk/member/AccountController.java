@@ -90,6 +90,7 @@ class AccountController {
 
     /**
      * 비밀번호를 확인하고 탈퇴시킨 뒤 로그아웃한다. 틀리면 같은 화면에 400 과 오류를 보이고 아무것도 바꾸지 않는다.
+     * 같은 회원의 다른 처리를 기다리다 시간 초과되면 같은 화면에 503 과 안내를 보인다(#179).
      * 같은 세션에서 다섯 번째로 틀리면 세션을 끝내 로그인 화면으로 보낸다: 세션을 훔친 사람이 비밀번호를 무한히 맞혀 보며
      * 되돌릴 수 없는 탈퇴를 일으키지 못하게 한다. 같은 세션의 동시 요청이 겹치면 몇 번 더 시도될 수 있다(정확한 5번이 요건은 아님).
      */
@@ -110,6 +111,11 @@ class AccountController {
             response.setStatus(HttpStatus.BAD_REQUEST.value());
             model.addAttribute("error", e.getMessage() + " " + (MAX_PASSWORD_FAILURES - failures)
                     + "번 더 틀리면 로그아웃됩니다.");
+            return "member/account-delete";
+        } catch (MemberLockTimeoutException e) {
+            // 비밀번호를 확인하기 전에 멈췄으므로 틀린 횟수로 세지 않는다(#179)
+            response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
+            model.addAttribute("error", e.getMessage());
             return "member/account-delete";
         }
         // 회원은 이미 익명화됐다. 이 세션도 끝내고(다른 기기의 세션은 DeletedMemberFilter, #69) 목록에서 탈퇴 안내를 보인다
