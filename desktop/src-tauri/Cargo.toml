@@ -23,7 +23,7 @@ tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-os = "2"
-# 모바일 이동 규칙(nav_policy.rs): 주소 해석과 tadak-external: 안의 주소 풀기. 둘 다 이미 tauri 가 쓰는 판이다
+# 이동 규칙(nav_policy.rs): 주소 해석과 tadak-external: 안의 주소 풀기. 둘 다 이미 tauri 가 쓰는 판이다
 url = "2"
 percent-encoding = "2"
 
@@ -32,14 +32,19 @@ percent-encoding = "2"
 [target.'cfg(not(target_os = "android"))'.dependencies]
 reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls", "system-proxy"] }
 
-# WKWebView 를 직접 부르는 곳: iOS 스와이프 뒤로 가기·User-Agent(Tauri 설정에 이 옵션이 없음), macOS·iOS 쿠키 읽기(login_state.rs)
+# iOS·macOS 에서 WKWebView 메서드를 직접 부르는 곳: 스와이프 뒤로 가기·User-Agent(Tauri 설정에 이 옵션이 없음), 쿠키 읽기(login_state.rs)
 [target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
 objc2 = "0.6"
-# WKHTTPCookieStore 의 getAllCookies: 에 넘길 완료 처리기(Objective-C 블록). objc2 0.6 과 짝인 판이고 이미 tauri 가 쓴다
+# Objective-C 블록: getAllCookies: 의 완료 처리기(login_state.rs)와 macOS 확인 창의 답(leave_confirm.rs). objc2 0.6 과 짝인 판이고 이미 tauri 가 쓴다
 block2 = "0.6"
 # setCustomUserAgent: 에 넘길 NSString 과 쿠키 타입. objc2 0.6 과 짝인 판이고 이미 tauri 가 쓴다
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSHTTPCookie", "NSString"] }
 
+# Windows 웹뷰(WebView2)의 User-Agent 를 바꾼다(app_marker.rs). 두 판 모두 tauri 가 쓰는 것과 같아야 with_webview 가 주는 객체와
+# 타입이 맞는다. tauri 를 올려 Windows 빌드가 타입 오류로 깨지면 Cargo.lock 의 tauri 쪽 판에 맞춘다
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = "0.62"
 
 # 가짜 런타임으로 명령 권한(capabilities)을 확인하는 테스트용(command_permissions_test.rs)
 [dev-dependencies]

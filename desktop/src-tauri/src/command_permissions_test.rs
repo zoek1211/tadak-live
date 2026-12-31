@@ -39,6 +39,7 @@ const LOCAL: &str = if cfg!(windows) {
 };
 
 /// 이 저장소의 설정으로 만든 가짜 앱. 데스크톱 빌드라 capabilities 가운데 default.json 만 적용돼 있다.
+/// 두 파일에 remote 항목이 없는지는 test/capabilities.test.ts 도 본다.
 fn app() -> tauri::App<tauri::test::MockRuntime> {
     mock_builder()
         .invoke_handler(tauri::generate_handler![check_login])
@@ -50,12 +51,11 @@ fn app() -> tauri::App<tauri::test::MockRuntime> {
 fn 데스크톱은_앱_로컬_화면만_부를_수_있고_원격_웹_화면은_부를_수_없다() {
     let app = app();
     assert!(allowed(&app, "main", LOCAL));
-    // main 창이 서버 화면으로 이동해도(#117) 그 화면에는 권한이 없다
+    // 웹 화면도 main 창에서 열리지만(#117) 그 화면에는 권한이 없다
     assert!(!allowed(&app, "main", "https://tadak.zoek.im/account"));
-    assert!(!allowed(&app, "web-login", "https://tadak.zoek.im/login"));
 }
 
-/// 모바일은 main 창이 실제로 서버 화면으로 이동하므로 이 경계가 가장 중요하다. Tauri 는 빌드 대상의 platforms 로 capability 를
+/// 모바일 설정도 같은 경계를 지키는지 본다. Tauri 는 빌드 대상의 platforms 로 capability 를
 /// 거르고 CI 는 macOS 에서만 이 테스트를 돌리므로, mobile.json 의 platforms 를 떼고 가짜 앱에 직접 더해 확인한다.
 #[test]
 fn 모바일도_앱_로컬_화면만_부를_수_있고_원격_웹_화면은_부를_수_없다() {
@@ -79,18 +79,4 @@ fn 모바일도_앱_로컬_화면만_부를_수_있고_원격_웹_화면은_부�
         "mobile-main",
         "https://tadak.zoek.im/account"
     ));
-    assert!(!allowed(&app, "web-login", "https://tadak.zoek.im/login"));
-}
-
-/// 위 테스트는 주소 몇 개만 보므로, 어떤 원격 출처도 열려 있지 않은지는 설정 파일에서 바로 확인한다.
-#[test]
-fn 어느_capability_에도_원격_출처가_없다() {
-    for file in [
-        include_str!("../capabilities/default.json"),
-        include_str!("../capabilities/mobile.json"),
-    ] {
-        let capability: serde_json::Value = serde_json::from_str(file).unwrap();
-        assert!(capability.get("remote").is_none());
-        assert_eq!(capability["windows"], serde_json::json!(["main"]));
-    }
 }

@@ -22,6 +22,13 @@
             비밀번호
             <input type="password" name="password" required autocomplete="current-password">
         </label>
+        <!--/* 로그인 유지(ADR 0006): 웹은 공용 컴퓨터일 수 있어 직접 고르게 하고(꺼짐이 기본), 앱은 늘 유지하므로 안내만 한다.
+             이름 remember-me 는 Spring Security 가 읽는 기본 이름이다 */-->
+        <label class="checkbox" th:unless="${alwaysRemembered}">
+            <input type="checkbox" name="remember-me" value="true">
+            <span>30일 동안 로그인 유지</span>
+        </label>
+        <p class="meta" th:if="${alwaysRemembered}">앱을 껐다 켜도 30일 동안 로그인이 유지돼요.</p>
         <button type="submit" class="button">로그인</button>
     </form>
     <p class="page-aside">아직 회원이 아니에요? <a th:href="@{/signup}">회원가입</a></p>

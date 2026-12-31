@@ -1,12 +1,15 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <body>
+<!--/* payInBrowser: 데스크톱 앱이면 결제창(토스)이 앱의 이동 규칙에 막히므로, 금액 폼과 토스 스크립트 대신
+       이 방송을 기본 브라우저로 여는 버튼을 둔다. 후원 합계와 목록은 그대로 보인다(SPEC-desktop-app.md 결정 5) */-->
 <!-- 사용: <section th:replace="~{fragments/donations :: donations(${donationRecordedKind}, ${broadcast.id})}"></section> (kind: DonationKind) -->
 <section th:fragment="donations(kind, broadcastId)" id="donations" class="donations"
          th:with="donationList=${@donationService.list(kind, broadcastId)},
                   donationTotal=${@donationService.total(kind, broadcastId)},
                   donationEnabled=${@donationAvailability.enabled},
-                  canDonate=${donationEnabled and @donationService.canDonate(kind, broadcastId, currentMember?.memberId())}"
+                  canDonate=${donationEnabled and @donationService.canDonate(kind, broadcastId, currentMember?.memberId())},
+                  payInBrowser=${appClient != null and appClient.desktop}"
          th:attr="data-kind=${kind.name()},data-broadcast-id=${broadcastId},data-orders-url=@{/donations}">
     <div class="panel-head">
         <h2>장작 넣기</h2>
@@ -16,7 +19,15 @@
 
     <p class="meta donation-disabled" th:unless="${donationEnabled}">결제 키가 설정되지 않아 지금은 후원을 받을 수 없어요.</p>
 
-    <div th:if="${canDonate}" class="donation-form">
+    <!--/* 브라우저의 로그인은 앱과 따로라, 앱에서 로그인하지 않았어도 버튼을 보인다. target="_blank" 를 앱이 브라우저로 넘긴다 */-->
+    <th:block th:if="${payInBrowser and donationEnabled and (currentMember == null or canDonate)}">
+        <a class="button button-ember donation-browser"
+           th:href="${kind.name() == 'LIVE'} ? @{/live/{id}#donations(id=${broadcastId})} : @{/broadcasts/{id}#donations(id=${broadcastId})}"
+           target="_blank" rel="noopener">브라우저에서 장작 넣기</a>
+        <p class="meta">결제는 브라우저에서 해요. 브라우저에 로그인돼 있지 않으면 로그인부터 해 주세요.</p>
+    </th:block>
+
+    <div th:if="${canDonate and !payInBrowser}" class="donation-form">
         <div class="donation-amounts" role="group" aria-label="장작 금액">
             <button type="button" class="amount-button" data-amount="1000" aria-pressed="false">1,000원</button>
             <button type="button" class="amount-button" data-amount="5000" aria-pressed="true">5,000원</button>
@@ -34,7 +45,7 @@
         <button type="button" class="button button-ember donation-submit">5,000원 장작 넣기</button>
         <p class="meta donation-error" role="alert" hidden></p>
     </div>
-    <p class="meta" th:if="${donationEnabled and currentMember == null}">
+    <p class="meta" th:if="${donationEnabled and currentMember == null and !payInBrowser}">
         <a th:href="@{/login}">로그인하면</a> 장작을 넣을 수 있어요.
     </p>
     <p class="meta" th:if="${donationEnabled and currentMember != null and !canDonate}">이 방송에는 장작을 넣을 수 없어요.</p>
@@ -49,7 +60,7 @@
     </ul>
     <p class="empty" th:if="${#lists.isEmpty(donationList)}">아직 넣은 장작이 없어요.</p>
 
-    <th:block th:if="${canDonate}">
+    <th:block th:if="${canDonate and !payInBrowser}">
         <script src="https://js.tosspayments.com/v2/standard"></script>
         <script th:inline="none">
             (function () {

@@ -1,4 +1,4 @@
-//! 앱이 붙는 서버의 주소. 이동 규칙(lib.rs)과 로그인 확인(login_state.rs)이 같은 값을 쓰게 한 곳에 둔다.
+//! 앱이 붙는 서버의 주소. 이동 규칙(main_window.rs)과 로그인 확인(login_state.rs)이 같은 값을 쓰게 한 곳에 둔다.
 
 /// 서버 주소 기본값. 프런트엔드(config.ts)와 같은 값이고, 빌드할 때 VITE_TADAK_API_BASE 로 바꾼다.
 const DEFAULT_API_BASE: &str = "https://tadak.zoek.im";

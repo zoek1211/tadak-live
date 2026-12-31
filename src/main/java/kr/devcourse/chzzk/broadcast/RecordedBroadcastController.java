@@ -3,6 +3,7 @@ package kr.devcourse.chzzk.broadcast;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import kr.devcourse.chzzk.member.InactiveMemberException;
 import kr.devcourse.chzzk.member.MemberPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -81,6 +82,12 @@ public class RecordedBroadcastController {
         model.addAttribute("title", request.getParameter("title"));
         model.addAttribute("videoUrl", request.getParameter("videoUrl"));
         return "broadcasts/new";
+    }
+
+    /** 요청을 처리하는 사이 탈퇴·정지된 회원(#127): 비로그인과 같이 로그인 화면으로 보낸다. 남은 세션은 그 요청에서 DeletedMemberFilter 가 끊는다. */
+    @ExceptionHandler(InactiveMemberException.class)
+    public String rejectInactive() {
+        return "redirect:/login";
     }
 
     /** 수정 규칙 위반: 수정 화면을 다시 보여 준다. */

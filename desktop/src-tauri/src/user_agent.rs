@@ -1,37 +1,47 @@
-//! 모바일 웹뷰 User-Agent 끝에 붙이는 앱 표시(`TadakLiveApp (ios)` 등). 스펙 SPEC-mobile-app.md 가정 9, 이슈 #110.
-//! 서버(#58)는 이 표시를 보고 후원 영역·"앱 받기"를 숨긴다. 기본 UA 는 웹 화면(JS)이 넘겨주므로 믿지 않고 검사한다.
-//! 문자열을 만드는 순수 함수라 `cargo test` 로 확인하고, 웹뷰에 넣는 일은 lib.rs 의 명령이 한다.
-#![cfg_attr(not(mobile), allow(dead_code))]
+//! 앱 웹뷰 User-Agent 끝에 붙이는 앱 표시(`TadakLiveApp (ios)`·`(macos)` 등). 스펙 SPEC-mobile-app.md 가정 9, 이슈 #110·#117.
+//! 서버는 이 표시를 보고 "앱 목록으로" 막대를 그리고 "앱 받기"를 숨긴다. 기본 UA 는 웹 화면(JS)이 넘겨주므로 믿지 않고 검사한다.
+//! 문자열을 만드는 순수 함수라 `cargo test` 로 확인하고, 웹뷰에 넣는 일은 app_marker.rs 의 명령이 한다.
 
 /// 받은 기본 UA 의 길이 상한(바이트). 보통 UA 는 200자 안팎이라 넉넉하고, 헤더를 부풀리는 값은 막는다.
 pub const MAX_BASE_LEN: usize = 512;
 
-/// 앱 표시를 붙일 모바일 플랫폼.
+/// 앱 표시를 붙일 플랫폼. 데스크톱을 macOS·Windows 로 나누는 이유: 앱 로컬 화면의 주소가 달라 서버의 막대가 갈 곳이 다르다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppPlatform {
     Ios,
     Android,
+    Macos,
+    Windows,
 }
 
 impl AppPlatform {
     /// 모든 플랫폼. 기존 표시를 뗄 때 이 목록을 돈다.
-    const ALL: [AppPlatform; 2] = [AppPlatform::Ios, AppPlatform::Android];
+    const ALL: [AppPlatform; 4] = [
+        AppPlatform::Ios,
+        AppPlatform::Android,
+        AppPlatform::Macos,
+        AppPlatform::Windows,
+    ];
 
-    /// 이 플랫폼의 앱 표시. 서버(#58)와 약속한 문자열이라 바꾸면 서버도 같이 바꿔야 한다.
+    /// 이 플랫폼의 앱 표시. 서버(AppClient.java)와 약속한 문자열이라 바꾸면 서버도 같이 바꿔야 한다.
     pub fn marker(self) -> &'static str {
         match self {
             AppPlatform::Ios => "TadakLiveApp (ios)",
             AppPlatform::Android => "TadakLiveApp (android)",
+            AppPlatform::Macos => "TadakLiveApp (macos)",
+            AppPlatform::Windows => "TadakLiveApp (windows)",
         }
     }
 
-    /// 이 빌드가 도는 모바일 플랫폼. 웹 화면이 알려 주는 값이 아니라 컴파일 대상으로 정한다(원격에서 바꿀 수 없음).
-    #[cfg(mobile)]
-    pub fn current() -> Self {
-        if cfg!(target_os = "ios") {
-            AppPlatform::Ios
-        } else {
-            AppPlatform::Android
+    /// 이 빌드가 도는 플랫폼. 웹 화면이 알려 주는 값이 아니라 컴파일 대상으로 정한다(원격에서 바꿀 수 없음).
+    /// 지원하지 않는 대상(Linux)이면 None: 서버가 모르는 표시를 만들지 않는다.
+    pub fn current() -> Option<Self> {
+        match std::env::consts::OS {
+            "ios" => Some(AppPlatform::Ios),
+            "android" => Some(AppPlatform::Android),
+            "macos" => Some(AppPlatform::Macos),
+            "windows" => Some(AppPlatform::Windows),
+            _ => None,
         }
     }
 }
@@ -97,6 +107,27 @@ mod tests {
             with_app_marker("Mozilla/5.0", AppPlatform::Android).unwrap(),
             "Mozilla/5.0 TadakLiveApp (android)"
         );
+    }
+
+    #[test]
+    fn 데스크톱은_macos_와_windows_표시를_따로_붙인다() {
+        assert_eq!(
+            with_app_marker("Mozilla/5.0", AppPlatform::Macos).unwrap(),
+            "Mozilla/5.0 TadakLiveApp (macos)"
+        );
+        assert_eq!(
+            with_app_marker("Mozilla/5.0", AppPlatform::Windows).unwrap(),
+            "Mozilla/5.0 TadakLiveApp (windows)"
+        );
+    }
+
+    #[test]
+    fn 테스트가_도는_플랫폼을_컴파일_대상으로_안다() {
+        // cargo test 는 CI 에서 macOS·Windows 로 돈다(desktop.yml)
+        #[cfg(target_os = "macos")]
+        assert_eq!(AppPlatform::current(), Some(AppPlatform::Macos));
+        #[cfg(windows)]
+        assert_eq!(AppPlatform::current(), Some(AppPlatform::Windows));
     }
 
     #[test]

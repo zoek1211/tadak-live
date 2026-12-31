@@ -503,8 +503,10 @@ class AccountDeletionWebTest {
             Long memberId = member(loginId).getId();
             MockHttpSession donor = signUp(mvc, newLoginId(), "늦은후원자2");
             mvc.perform(deleteWith(me, PASSWORD)).andExpect(status().is3xxRedirection());
-            // 방송 정리를 빠져나간 방송(예: 탈퇴와 거의 동시에 등록된 것)을 흉내 낸다: 탈퇴 뒤 그 회원 이름으로 방송을 직접 만든다
-            Long leftover = recordedBroadcasts.register(memberId, "남은 방송", "https://example.com/v.mp4", null).getId();
+            // 방송 정리를 빠져나간 방송(예: 행 잠금이 없던 때(#127 이전)에 남은 것)을 흉내 낸다. 서비스는 탈퇴한 회원의 등록을 거절하므로,
+            // 다른 회원이 등록한 방송의 소유자를 DB 에서 바꿔 만든다
+            Long leftover = recordedBy(signUp(mvc, newLoginId(), "원래주인"));
+            assertThat(jdbc.update("update recorded_broadcast set owner_id = ? where id = ?", memberId, leftover)).isOne();
 
             // 주문 생성이 수신자가 탈퇴했는지를 따로 확인해 거절한다(방어선 두 겹)
             mvc.perform(post("/donations").session(donor).contentType(MediaType.APPLICATION_JSON)

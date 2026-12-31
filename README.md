@@ -19,15 +19,16 @@
   <img src="https://img.shields.io/badge/Java_25-ED8B00?style=flat-square&logo=openjdk&logoColor=white" alt="Java 25"> <img src="https://img.shields.io/badge/Spring_Boot_4.1-6DB33F?style=flat-square&logo=springboot&logoColor=white" alt="Spring Boot 4.1"> <img src="https://img.shields.io/badge/Thymeleaf-005F0F?style=flat-square&logo=thymeleaf&logoColor=white" alt="Thymeleaf"> <img src="https://img.shields.io/badge/WebRTC-333333?style=flat-square&logo=webrtc&logoColor=white" alt="WebRTC"> <img src="https://img.shields.io/badge/Tauri_2-24C8D8?style=flat-square&logo=tauri&logoColor=black" alt="Tauri 2"> <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript"> <img src="https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite"> <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker"> <img src="https://img.shields.io/badge/Caddy-1F88C0?style=flat-square&logo=caddy&logoColor=white" alt="Caddy"> <img src="https://img.shields.io/badge/Oracle_Cloud-F80000?style=flat-square" alt="Oracle Cloud"> <img src="https://img.shields.io/badge/Cloudflare-F38020?style=flat-square&logo=cloudflare&logoColor=white" alt="Cloudflare"> <img src="https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white" alt="GitHub Actions">
 </p>
 
-- **라이브 방송:** 휴대폰 카메라·마이크로 송출하고 다른 화면에서 실시간으로 봅니다. 영상은 WebRTC로 기기끼리 직접 오가고, 서버는 연결(시그널링)만 이어 줍니다. 끝난 라이브는 다시 볼 수 없어 방송 목록에 보이지 않고, 방송한 사람만 머리글 닉네임 → 내 정보 → 내 라이브 기록(`/account/lives`)에서 찾아 지울 수 있습니다.
+- **라이브 방송:** 휴대폰 카메라·마이크로 송출하고 다른 화면에서 실시간으로 봅니다. 영상은 WebRTC로 기기끼리 직접 오가고, 서버는 연결(시그널링)만 이어 줍니다. 끝난 라이브는 다시 볼 수 없어 방송 목록에 보이지 않고, 방송한 사람만 머리글 닉네임 → 내 정보 → 내 라이브 기록(`/account/lives`, 최신순 20개씩)에서 찾아 지울 수 있습니다.
 - **다시 보기:** 영상 파일을 올리거나 영상 주소를 넣어 녹화방송을 등록하고 바로 재생합니다.
 - **회원과 댓글:** 회원가입·로그인한 사람만 방송을 만들고 댓글을 씁니다. 방송은 만든 사람만, 댓글은 쓴 사람만 고치고 지울 수 있고, 권한은 서버가 매번 검사합니다. 목록·시청·댓글 읽기는 로그인 없이 공개입니다.
-- **회원 탈퇴:** 머리글 닉네임 → 내 정보 → 회원 탈퇴에서 비밀번호를 다시 넣어 탈퇴합니다. 내 방송·댓글은 지워지고, 후원 기록은 "탈퇴한 회원"으로 남습니다(회원 행은 익명화, [ADR 0005](docs/adr/0005-anonymize-member-on-deletion.md)). 탈퇴 비밀번호는 세션당 5번까지 틀릴 수 있고(계정 단위가 아니라 세션 단위), 로그인 자체의 시도 횟수 제한은 아직 없습니다. 다른 기기에 로그인해 있던 세션은 다음 요청에서 끊깁니다. 설정 `chzzk.account.deletion-enabled`(기본 꺼짐)로 켜고 끄며, 공개 서버는 [deploy/k3s/app.yaml](deploy/k3s/app.yaml)에서 켭니다. 지원 페이지(`/support`)에서도 계정 화면으로 안내합니다.
+- **로그인 유지:** 앱에서는 로그인하면 껐다 켜도 30일 동안 유지됩니다. 웹에서는 로그인 화면의 "30일 동안 로그인 유지"를 고른 경우에만 유지됩니다(공용 컴퓨터를 생각해 꺼짐이 기본). 로그아웃하면 서버의 토큰도 지워져 복사한 쿠키와 그 쿠키로 만든 세션도 더는 로그인되지 않습니다. 운영자 화면(`/admin/**`)은 비밀번호로 로그인한 세션만 들어갈 수 있습니다([ADR 0006](docs/adr/0006-remember-login-with-stable-db-token.md)).
+- **회원 탈퇴:** 머리글 닉네임 → 내 정보 → 회원 탈퇴에서 비밀번호를 다시 넣어 탈퇴합니다. 내 방송·댓글은 지워지고, 후원 기록은 "탈퇴한 회원"으로 남습니다(회원 행은 익명화, [ADR 0005](docs/adr/0005-anonymize-member-on-deletion.md)). 탈퇴 비밀번호는 세션당 5번까지 틀릴 수 있고(계정 단위가 아니라 세션 단위), 로그인 자체의 시도 횟수 제한은 아직 없습니다. 다른 기기에 로그인해 있던 세션은 다음 요청에서 끊기고, 로그인 유지도 모두 끝납니다. 설정 `chzzk.account.deletion-enabled`(기본 꺼짐)로 켜고 끄며, 공개 서버는 [deploy/k3s/app.yaml](deploy/k3s/app.yaml)에서 켭니다. 지원 페이지(`/support`)에서도 계정 화면으로 안내합니다.
 - **후원(장작 넣기):** 토스페이먼츠 테스트 결제로 방송한 사람에게 후원합니다. 서버가 토스에 승인을 다시 확인한 뒤에만 합계에 더합니다.
 - **데스크톱 앱:** Windows·macOS 앱이 공개 서버의 방송 목록을 받아 보여 주고, 녹화방송을 앱 안에서 재생합니다.
 
 <!-- 홈(방송 목록) 전체 화면. 로컬 서버에서 테스트 계정으로 라이브를 하나 켜고 찍었다. 디자인을 바꾸면 다시 찍어 이 파일을 바꾼다 -->
-![타닥 라이브 홈: 별과 숲 앞의 큰 라이브 화면, 장작 위 타닥이와 옆에 앉기, 다시 보기 카드](docs/images/main-page.webp)
+![타닥 라이브 홈: 노을 진 숲 앞의 라이브 화면, 장작에 앉은 타닥이와 옆에 앉기 버튼, 다시 보기 카드](docs/images/main-page.webp)
 
 ## 공개 주소
 
@@ -63,6 +64,7 @@
 - [후원 켜기](#후원-켜기)
 - [배포 구성](#배포-구성)
   - [서버 배포 설정](#서버-배포-설정)
+  - [운영 DB 스키마 확인](#운영-db-스키마-확인)
   - [클라이언트 빌드·패키징 설정](#클라이언트-빌드패키징-설정)
   - [다운로드 페이지](#다운로드-페이지)
   - [개인정보처리방침·지원](#개인정보처리방침지원)
@@ -174,6 +176,25 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
 
 배포는 롤링 업데이트(새 파드가 준비된 뒤 옛 파드를 내림)라 끊기지 않습니다. DB·세션·영상은 백엔드 파드 밖(Postgres·Redis·영상 볼륨)에 있어 재배포해도 남습니다. **백업은 아직 없습니다.** 수동 재배포는 `gh workflow run deploy.yml` 입니다.
 
+### 운영 DB 스키마 확인
+
+스키마는 `ddl-auto=update` 로 관리합니다. 인덱스를 만들지 못해도 경고 로그만 남고 서버는 그대로 뜰 수 있어, 엔티티에 인덱스나 열을 더한 배포 뒤에는 실제로 생겼는지 봅니다. enum 에 값을 더했을 때는 CHECK 제약도 봅니다: 열을 만들 때 허용 값 목록이 제약으로 들어갔다면 `update` 가 그 목록을 고치지 않아, 새 값을 처음 저장할 때 실패할 수 있습니다. 이 확인은 **미리 묻지 않고 해도 되는 예외**입니다. 조건은 두 가지입니다.
+
+- **스키마 정보만 봅니다:** `pg_indexes`, `information_schema.tables`, `information_schema.columns`, `pg_constraint`(제약의 정의). 회원·방송 같은 테이블의 행은 읽지 않습니다. `pg_stats`(열의 실제 값 표본)와 `pg_stat_activity`(실행 중인 쿼리)에는 데이터가 섞여 있어 이 예외에 들어가지 않습니다.
+- **연결을 읽기 전용으로 엽니다:** 아래의 `PGOPTIONS` 를 빼지 않습니다. 명령을 잘못 써도 데이터가 바뀌지 않게 하려는 것입니다.
+
+```bash
+# VM 에서. live_broadcast 를 확인할 테이블 이름으로 바꾼다
+# 인덱스
+kubectl -n tadak exec deploy/postgres -- env PGOPTIONS='-c default_transaction_read_only=on' psql -U chzzk -d chzzk -c "select indexname, indexdef from pg_indexes where tablename = 'live_broadcast'"
+# 열
+kubectl -n tadak exec deploy/postgres -- env PGOPTIONS='-c default_transaction_read_only=on' psql -U chzzk -d chzzk -c "select column_name, data_type, is_nullable from information_schema.columns where table_name = 'live_broadcast' order by ordinal_position"
+# 제약(CHECK 의 허용 값 포함)
+kubectl -n tadak exec deploy/postgres -- env PGOPTIONS='-c default_transaction_read_only=on' psql -U chzzk -d chzzk -c "select conname, pg_get_constraintdef(oid) from pg_constraint where conrelid = 'live_broadcast'::regclass"
+```
+
+기본 키 인덱스는 늘 나오므로, 인덱스나 열이 0행이면 빠진 것이 아니라 테이블 이름을 잘못 썼을 가능성이 큽니다.
+
 ### 클라이언트 빌드·패키징 설정
 
 | 파일 | 하는 일 |
@@ -220,7 +241,7 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
 공개 서버에 운영자를 넣는 순서:
 
 1. 공개 서버에서 운영자로 쓸 계정을 가입합니다.
-2. 회원 번호는 화면에 나오지 않으므로 VM에서 DB를 한 번 조회합니다. **운영 DB 직접 조회는 이 경우와 아래의 정지 해제만 허용한 예외**입니다(스펙 Boundaries).
+2. 회원 번호는 화면에 나오지 않으므로 VM에서 DB를 한 번 조회합니다. **운영 DB의 행을 직접 다루는 것은 이 경우와 아래의 정지 해제만 허용한 예외**입니다(스펙 Boundaries). 행을 읽지 않는 [스키마 확인](#운영-db-스키마-확인)은 따로 허용합니다.
    ```bash
    # VM 에서. <내 아이디> 는 방금 가입한 로그인 아이디
    kubectl -n tadak exec deploy/postgres -- psql -U chzzk -d chzzk -c "select id, login_id from member where login_id = '<내 아이디>'"
@@ -237,7 +258,7 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
 | 처리 | 대상 | 결과 |
 | --- | --- | --- |
 | 콘텐츠 삭제 | 댓글·녹화방송·라이브 신고 | 콘텐츠를 지웁니다(녹화방송은 영상 파일도, 라이브는 끝낸 뒤). 같은 대상의 신고가 함께 닫힙니다 |
-| 이용 정지 | 회원 신고 | 그 회원은 로그인할 수 없고, 남은 세션이 끊기고, 방송 중이던 라이브가 끝납니다. 콘텐츠는 남습니다. 운영자는 정지할 수 없습니다 |
+| 이용 정지 | 회원 신고 | 그 회원은 로그인할 수 없고, 남은 세션과 로그인 유지가 끊기고, 방송 중이던 라이브가 끝납니다. 콘텐츠는 남습니다. 운영자는 정지할 수 없습니다 |
 | 문제 없음 | 모두 | 아무것도 바꾸지 않고 같은 대상의 신고를 닫습니다 |
 | 이미 삭제된 신고 모두 닫기 | 대상이 사라진 신고 | 방송을 지우면 그 방송의 댓글 신고가 "이미 삭제됨"으로 남습니다. 한 번에 닫습니다 |
 
@@ -443,7 +464,7 @@ deploy/oci/verify.sh --app                           # 앱·헬스·쿠키·목�
 
 `desktop/` 을 바꾼 커밋이 `main` 에 들어가면 `desktop.yml` 이 설치 파일을 Release에 올립니다(iOS·Android 전용 파일이나 테스트만 바뀌면 올리지 않음, 처음 한 번은 `gh workflow run desktop.yml`). 그 뒤 `/download` 의 받기 버튼이 그 파일을 내려줍니다.
 
-**6. 손으로 확인**: 공개 주소에서 회원가입·로그인, 녹화방송 업로드·재생, 댓글, 다른 계정으로 장작 넣기(토스 테스트 결제), 휴대폰으로 불 피우기. 데스크톱 앱을 받아 목록·재생·웹 창이 되는지.
+**6. 손으로 확인**: 공개 주소에서 회원가입·로그인, 녹화방송 업로드·재생, 댓글, 다른 계정으로 장작 넣기(토스 테스트 결제), 휴대폰으로 불 피우기. 데스크톱 앱을 받아 목록·재생·웹 화면이 되는지.
 
 ## 방송 목록 API
 
@@ -487,7 +508,12 @@ curl -s https://tadak.zoek.im/api/broadcasts | jq
 
 ## 데스크톱 앱
 
-Windows·macOS용 앱입니다. 공개 서버의 [방송 목록 API](#방송-목록-api)로 "지금 타는 중"·"다시 보기"를 보여 주고, 녹화방송은 앱 안에서 바로 재생합니다(앞뒤로 넘기기 가능). 라이브 시청·로그인·댓글·장작 넣기는 웹 화면을 **앱 안 새 창**으로 열어 씁니다. 상단 **로그인**·**회원가입**도 웹 화면을 앱 창으로 열고, 앱의 웹 창들은 로그인 상태를 함께 씁니다. 앱 창에서 막히는 일이 있으면 라이브 카드와 플레이어의 **브라우저로 열기**를 쓰세요. 로그인하면 두 메뉴 대신 **내 계정**이 보이고, 눌러서 연 내 정보 화면에서 로그아웃합니다.
+Windows·macOS용 앱입니다. 공개 서버의 [방송 목록 API](#방송-목록-api)로 "지금 타는 중"·"다시 보기"를 보여 주고, 녹화방송은 앱 안에서 바로 재생합니다(앞뒤로 넘기기 가능). 라이브 시청·로그인·회원가입·댓글은 웹 화면을 **같은 창에서** 엽니다. 창은 늘 하나이고, 한 번 로그인하면 화면을 오가거나 앱을 껐다 켜도 로그인이 유지됩니다(30일). 로그인하면 상단의 **로그인**·**회원가입** 대신 **내 계정**이 보이고, 눌러서 연 내 정보 화면에서 로그아웃합니다.
+
+- **목록으로 돌아가기:** 웹 화면 맨 위의 **"앱 목록으로"** 막대나 로고를 누릅니다. 뒤로 가기는 macOS `⌘[`·트랙패드 스와이프, Windows `Alt+←`, 마우스 뒤로 버튼입니다.
+- **브라우저로 열기:** 막대 오른쪽에 있습니다. 앱 창에서 막히는 일이 있으면 지금 화면을 기본 브라우저로 엽니다. 라이브 카드와 플레이어에도 같은 버튼이 있습니다.
+- **장작 넣기:** 결제는 앱 안에서 하지 않습니다. **브라우저에서 장작 넣기**를 누르면 그 방송이 기본 브라우저에서 열립니다(브라우저에서 로그인이 필요할 수 있습니다).
+- 예전에 설치한 앱은 웹 화면을 새 창으로 엽니다. 새 설치 파일을 받아 다시 설치하면 위 방식으로 바뀝니다.
 
 | 운영체제 | 파일 |
 | --- | --- |
@@ -507,15 +533,16 @@ VITE_TADAK_API_BASE=http://localhost:8080 pnpm tauri dev         # 로컬 서버
 pnpm tauri build --target universal-apple-darwin --bundles dmg   # macOS 설치 파일
 ```
 
+개발 모드(`pnpm tauri dev`)의 앱 화면은 `http://localhost:1420` 이라 서버가 그리는 "앱 목록으로" 막대의 주소(`tauri://localhost/`)와 다릅니다. 막대는 빌드한 앱에서 확인하고, 개발 모드에서는 뒤로 가기로 돌아오세요.
+
 ## 모바일 앱(개발 중)
 
 데스크톱 앱과 같은 코드(`desktop/`)로 만드는 iOS·Android 앱입니다. 아직 스토어에 올리지 않았고, iOS는 개발 빌드로 iPhone에서 확인하고 있습니다. Android는 대상 생성부터 남아 있습니다([#99](https://github.com/zoek1211/tadak-live/issues/99)). 계약: [SPEC-mobile-app.md](SPEC-mobile-app.md) · 출시 기록: [docs/release/ios.md](docs/release/ios.md)
 
 데스크톱 앱과 다른 점:
 
-- 웹 화면(라이브 시청·로그인·회원가입)을 새 창이 아니라 **같은 화면에서 이동**해 엽니다. 다른 사이트 링크와 메일 주소는 Safari(메일 앱)로 넘깁니다.
 - 목록으로 돌아가는 길: iOS는 웹 화면 맨 위의 **"앱 목록으로"** 막대와 왼쪽 가장자리 스와이프입니다. Android는 시스템 뒤로 가기 버튼으로 돌아가도록 설계했고, Android 대상을 만든 뒤 확인합니다([#99](https://github.com/zoek1211/tadak-live/issues/99)).
-- **현재 iOS 앱만** User-Agent 끝에 앱 표시(`TadakLiveApp (ios)`)를 붙이고, 서버는 이것을 보고 앱 안에서는 **장작 넣기(후원)와 머리글의 "앱 받기"를 숨깁니다.** Android 앱은 아직 표시를 붙이지 않아 후원이 보입니다([#99](https://github.com/zoek1211/tadak-live/issues/99)에서 붙일 예정). 후원은 웹 브라우저에서 그대로 쓸 수 있습니다. 앱 표시는 화면 표시에만 쓰고 권한 판단에는 쓰지 않습니다.
+- iOS 앱은 User-Agent 끝에 앱 표시(`TadakLiveApp (ios)`, 데스크톱은 `(macos)`·`(windows)`)를 붙이고, 서버는 이것을 보고 휴대폰 앱 안에서는 **장작 넣기(후원)와 머리글의 "앱 받기"를 숨깁니다.** Android 앱은 아직 표시를 붙이지 않아 후원이 보입니다([#99](https://github.com/zoek1211/tadak-live/issues/99)에서 붙일 예정). 후원은 웹 브라우저에서 그대로 쓸 수 있습니다. 앱 표시는 화면 표시에만 쓰고 권한 판단에는 쓰지 않습니다.
 
 **iOS 개발 실행**(필요한 것: macOS, Xcode와 iOS 플랫폼, CocoaPods, 위 데스크톱 준비물):
 
@@ -555,7 +582,7 @@ APPLE_DEVELOPMENT_TEAM=<팀 ID> pnpm tauri ios run "<iPhone 이름>"   # USB로 
 | `TOSS_CLIENT_KEY` / `TOSS_SECRET_KEY` | (없음) | 토스페이먼츠 테스트 키. 둘 다 있어야 후원이 켜짐 |
 | `TOSS_CONNECT_TIMEOUT` / `TOSS_READ_TIMEOUT` | `5s` / `10s` | 토스 API 제한 시간 |
 | `CHZZK_DESKTOP_DOWNLOAD_BASE` | `https://github.com/zoek1211/tadak-live/releases/latest/download` | 앱 받기 페이지(`/download`)의 설치 파일 주소 앞부분. 파일 이름(`Tadak-Live-windows-x64-setup.exe`, `Tadak-Live-macos-universal.dmg`)은 고정 |
-| `CHZZK_COOKIE_SECURE` | `false` | `true` 면 로그인 세션 쿠키에 Secure를 붙임. HTTPS 프록시 뒤 배포에서만 켬(공개 서버는 배포가 켬. 로컬 `http://localhost` 에서 켜면 로그인이 유지되지 않음) |
+| `CHZZK_COOKIE_SECURE` | `false` | `true` 면 로그인 세션 쿠키와 로그인 유지 쿠키에 Secure를 붙임. HTTPS 프록시 뒤 배포에서만 켬(공개 서버는 배포가 켬. 로컬 `http://localhost` 에서 켜면 로그인이 유지되지 않음) |
 | `CHZZK_ACCOUNT_DELETION_ENABLED` | `false` | `true` 면 회원 탈퇴(내 정보 화면의 탈퇴, 운영자 대리 탈퇴)가 켜짐. 공개 서버는 배포가 켬 |
 | `CHZZK_ADMINS` | (없음) | 운영자. `회원 번호:로그인 아이디` 쌍을 쉼표로. 둘 다 맞아야 운영자이고, 형식이 틀리면 앱이 뜨지 않음([운영자 설정](#운영자-설정과-신고-처리)) |
 | `CHZZK_LEGAL_CONTACT_EMAIL` | `support@zoek.im` | 처리방침·지원 페이지에 공개되는 연락 이메일 |

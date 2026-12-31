@@ -247,6 +247,10 @@ public class ReportService {
      */
     @Transactional
     Optional<Long> suspendMember(Long reportId) {
+        // 신고보다 회원 행을 먼저 잠근다: 탈퇴가 회원 → 신고 순서로 잠그므로, 반대로 잠그면 같은 회원의 탈퇴와 겹칠 때 교착한다(#127).
+        // 대상은 신고가 생긴 뒤 바뀌지 않아 잠그기 전에 읽어도 된다
+        reports.findById(reportId).filter(found -> found.getTargetType() == ReportTargetType.MEMBER)
+                .ifPresent(found -> members.lock(found.getTargetId()));
         List<Report> sameTarget = lockOpenSameTarget(reportId);
         Report report = sameTarget.get(0);
         if (report.getTargetType() != ReportTargetType.MEMBER) {
