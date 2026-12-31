@@ -6,10 +6,24 @@ import template from "../../src/main/resources/templates/live/new.html?raw"; // 
  * 앱 창에는 주소창이 없어 브라우저와 고치는 방법이 다르다. 어느 앱인지는 서버가 data-app 에 적는다(AppClientWebTest).
  */
 describe("카메라를 쓸 수 없을 때", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  /** 화면이 만든 WebSocket. 테스트가 onclose 를 불러 연결이 끊긴 것을 흉내 낸다. */
+  type FakeSocket = { onclose: (() => void) | null };
 
-  /** 화면을 그리고 스크립트를 실행한 뒤 안내 문구를 돌려준다. app 은 서버가 적을 data-app(브라우저면 없음). */
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** 카메라를 쓸 수 없는 화면을 열고 안내 문구를 돌려준다. */
   async function messageFor(app: string | null, mediaDevices: unknown, secure = true): Promise<string> {
+    await openPage(app, mediaDevices, secure);
+    expect(document.querySelector<HTMLElement>("#message")!.hidden).toBe(false);
+    expect(document.querySelector<HTMLButtonElement>("#start-button")!.disabled).toBe(true);
+    return document.querySelector("#message")!.textContent!;
+  }
+
+  /** 화면을 그리고 스크립트를 실행한다. app 은 서버가 적을 data-app(브라우저면 없음). */
+  async function openPage(app: string | null, mediaDevices: unknown, secure = true): Promise<void> {
     vi.stubGlobal("isSecureContext", secure);
     vi.stubGlobal("navigator", { mediaDevices });
     const page = new DOMParser().parseFromString(template, "text/html");
@@ -18,9 +32,48 @@ describe("카메라를 쓸 수 없을 때", () => {
     document.body.innerHTML = page.body.innerHTML;
     if (app) document.querySelector<HTMLElement>(".go-live")!.dataset.app = app;
     new Function(script)();
-    await new Promise((resolve) => setTimeout(resolve, 0)); // getUserMedia 의 거절이 처리될 때까지
-    expect(document.querySelector<HTMLElement>("#message")!.hidden).toBe(false);
-    expect(document.querySelector<HTMLButtonElement>("#start-button")!.disabled).toBe(true);
+    await flush(); // getUserMedia 의 결과가 처리될 때까지
+  }
+
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  /** 카메라가 켜진 화면에서 방송을 시작한다. 처음 한 번만 카메라를 주고, 그 뒤의 요청(전환)은 실패한다. */
+  async function goLive(app: string | null): Promise<FakeSocket[]> {
+    const sockets: FakeSocket[] = [];
+    vi.stubGlobal("WebSocket", class implements FakeSocket {
+      onclose: (() => void) | null = null;
+      constructor() { sockets.push(this); }
+      close() {}
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ id: 7, onAir: true }))));
+    const stream = { getTracks: () => [], getVideoTracks: () => [] };
+    const getUserMedia = vi.fn().mockRejectedValue(new DOMException("", "NotReadableError")).mockResolvedValueOnce(stream);
+    await openPage(app, { getUserMedia });
+    const form = document.querySelector<HTMLFormElement>("#start-form")!;
+    // 브라우저는 form.title 로 name="title" 입력 칸을 주지만 jsdom 은 title 속성(빈 글자)을 준다
+    Object.defineProperty(form, "title", { value: form.querySelector('[name="title"]') });
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    await flush();
+    return sockets;
+  }
+
+  /** 방송 중 카메라 전환과 이전 카메라로 되돌리기가 모두 실패했을 때의 안내. */
+  async function switchFailure(app: string | null): Promise<string> {
+    await goLive(app);
+    document.querySelector<HTMLButtonElement>("#switch-camera-button")!.click();
+    await flush();
+    return document.querySelector("#message")!.textContent!;
+  }
+
+  /** 서버와 끊긴 뒤 20번 다시 접속해도 안 됐을 때의 안내. */
+  async function reconnectGivenUp(app: string | null): Promise<string> {
+    const sockets = await goLive(app);
+    vi.useFakeTimers(); // 재시도 간격(최대 5초)을 기다리지 않는다
+    for (let i = 0; i < 21; i++) {
+      sockets.at(-1)!.onclose!();
+      await vi.advanceTimersByTimeAsync(5000);
+    }
+    expect(sockets).toHaveLength(21); // 처음 접속과 재시도 20번. 그 뒤로는 멈춘다
     return document.querySelector("#message")!.textContent!;
   }
 
@@ -30,6 +83,7 @@ describe("카메라를 쓸 수 없을 때", () => {
   it("macOS 앱에서 거절하면 시스템 설정의 위치를 알려 준다", async () => {
     const text = await messageFor("MACOS", failing("NotAllowedError"));
     expect(text).toContain("시스템 설정 → 개인정보 보호 및 보안");
+    expect(text).toContain("시스템 환경설정 → 보안 및 개인 정보 보호"); // macOS 12 이하의 이름(minimumSystemVersion 은 11.0)
     expect(text).toContain("Tadak Live"); // 시스템 설정 목록에 보이는 이름(tauri.conf.json productName)
     expect(text).not.toContain("주소창");
   });
@@ -64,5 +118,22 @@ describe("카메라를 쓸 수 없을 때", () => {
   it("앱에는 새로고침 버튼이 없으므로 화면을 다시 열라고 한다", async () => {
     expect(await messageFor("MACOS", failing("NotFoundError"))).toContain("이 화면을 다시 열어");
     expect(await messageFor(null, failing("NotFoundError"))).toContain("새로고침");
+  });
+
+  it("방송 중 카메라 전환이 실패하면 앱에서는 방송을 끊지 않는 방법부터 알려 준다", async () => {
+    const text = await switchFailure("MACOS");
+    expect(text).toContain("카메라 전환 버튼을 다시 눌러");
+    expect(text).not.toContain("새로고침");
+    expect(await switchFailure(null)).toContain("새로고침한 뒤 방송을 다시 시작해");
+  });
+
+  it("다시 접속하기를 포기하면 앱에서는 떠나기 전에 방송이 보이는지 확인하게 한다", async () => {
+    const text = await reconnectGivenUp("MACOS");
+    expect(text).toContain("이 화면을 떠나면 방송이 꺼지니");
+    expect(text).not.toContain("새로고침");
+  });
+
+  it("다시 접속하기를 포기하면 브라우저에서는 새로고침을 안내한다", async () => {
+    expect(await reconnectGivenUp(null)).toContain("새로고침해 주세요");
   });
 });

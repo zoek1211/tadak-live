@@ -25,11 +25,14 @@ export const RELEASE_PATHS = [
  * PR 에서 Windows·macOS 앱 빌드를 돌릴 경로(앱 껍데기).
  * 화면 코드(src/, index.html 등)는 Rust 빌드를 깨뜨릴 수 없고 check 작업의 '화면 빌드'로 확인되므로 없다.
  * vite.config.ts·tsconfig.json 도 같은 이유로 없다. 앱 번들에 영향을 주는 설정을 다른 파일에 두면 여기에 더한다.
+ * check-macos-media.sh 는 build 작업이 돌리는 검사라, 이것만 고친 PR 에서도 빌드해 실제로 돌려 본다. 다른 scripts/ 는
+ * build 작업이 쓰지 않으므로 폴더째 넣지 않는다.
  */
 const NATIVE_PATHS = [
   "desktop/src-tauri/**",
   "desktop/package.json",
   "desktop/pnpm-lock.yaml",
+  "desktop/scripts/check-macos-media.sh",
   ".github/workflows/desktop.yml",
 ];
 
