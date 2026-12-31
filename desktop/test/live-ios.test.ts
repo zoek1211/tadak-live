@@ -222,4 +222,56 @@ describe("iPhone 앱에서 방송 중", () => {
     await comeBack();
     expect(getUserMedia).toHaveBeenCalledTimes(2); // 미리보기 한 번, 되살리기 한 번
   });
+
+  /** 답을 붙잡아 두는 getUserMedia. 얻는 동안 다른 일이 생기는 순서를 만든다. */
+  function holdNextRequest() {
+    let resolve!: (s: unknown) => void;
+    let reject!: (e: unknown) => void;
+    getUserMedia.mockReturnValueOnce(new Promise((ok, no) => { resolve = ok; reject = no; }));
+    return { resolve, reject };
+  }
+
+  it("영상을 되살리는 동안 끝난 소리도 이어서 되살린다", async () => {
+    const [video, audio] = [track("video"), track("audio")];
+    await goLive("IOS", video, audio);
+    await receive({ type: "viewer-joined", viewerId: "v1" });
+    video.readyState = "ended";
+    const request = holdNextRequest();
+    video.onended!();
+    audio.readyState = "ended";
+    audio.onended!(); // 얻는 중이라 이 이벤트는 지나간다
+    const fresh = track("audio");
+    getUserMedia.mockResolvedValueOnce(streamOf(fresh));
+    request.resolve(streamOf(track("video")));
+    await flush();
+    expect(getUserMedia).toHaveBeenLastCalledWith({ video: false, audio: true });
+    expect(FakePeer.last.senders.find((s) => s.track.kind === "audio")!.replaceTrack).toHaveBeenCalledWith(fresh);
+  });
+
+  it("카메라를 바꾸는 동안 끝난 소리도 되살린다", async () => {
+    const [video, audio] = [track("video"), track("audio")];
+    await goLive("IOS", video, audio);
+    const request = holdNextRequest();
+    [...document.querySelectorAll("button")].find((b) => b.id.includes("switch"))!.click();
+    audio.readyState = "ended";
+    audio.onended!();
+    getUserMedia.mockResolvedValueOnce(streamOf(track("audio")));
+    request.resolve(streamOf(track("video")));
+    await flush();
+    expect(getUserMedia).toHaveBeenLastCalledWith({ video: false, audio: true });
+  });
+
+  it("되살리지 못했을 때는 스스로 다시 요청하지 않는다", async () => {
+    const [video, audio] = [track("video"), track("audio")];
+    await goLive("IOS", video, audio);
+    video.readyState = "ended";
+    const request = holdNextRequest();
+    video.onended!();
+    audio.readyState = "ended";
+    audio.onended!();
+    request.reject(new DOMException("", "NotReadableError"));
+    await flush();
+    expect(getUserMedia).toHaveBeenCalledTimes(2); // 미리보기 한 번, 실패한 되살리기 한 번
+    expect(message().textContent).toContain("다시 켜지 못했어요");
+  });
 });
