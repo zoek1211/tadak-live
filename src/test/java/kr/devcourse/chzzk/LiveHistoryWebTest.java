@@ -17,6 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -41,6 +42,9 @@ class LiveHistoryWebTest {
 
     @Autowired
     WebApplicationContext context;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     MockMvc mvc;
 
@@ -144,6 +148,21 @@ class LiveHistoryWebTest {
         String second = history(me, "?page=2");
         assertThat(liveIds(second)).isEqualTo(newestFirst.subList(20, 21));
         assertThat(second).contains("href=\"/account/lives?page=1\"").doesNotContain("rel=\"next\"");
+    }
+
+    @Test
+    void 시작_시각이_모두_같아도_쪽을_이으면_번호_내림차순이고_겹치거나_빠지지_않는다() throws Exception {
+        MockHttpSession me = TestLogin.member(mvc);
+        List<String> ids = endedLives(me, "같은시각", 21);
+        // 앱으로는 같은 시각을 만들 수 없어 DB 에서 맞춘다. 남의 라이브는 건드리지 않게 이 테스트의 제목만 고른다
+        int updated = jdbc.update("update live_broadcast set started_at = timestamp with time zone '2026-01-01 00:00:00+00' "
+                + "where title like '같은시각-%'");
+        assertThat(updated).isEqualTo(21);
+
+        List<String> bothPages = new ArrayList<>(liveIds(history(me)));
+        bothPages.addAll(liveIds(history(me, "?page=2")));
+
+        assertThat(bothPages).isEqualTo(ids.reversed());
     }
 
     @Test

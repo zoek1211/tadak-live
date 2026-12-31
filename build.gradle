@@ -45,6 +45,9 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 
+	// 건너뛴 테스트도 로그에 남긴다. Docker 가 필요한 Cluster* 테스트가 CI 에서 조용히 건너뛰어지면 알아볼 수 있게 한다.
+	testLogging { events 'skipped', 'failed' }
+
 	// 테스트가 데이터 디렉터리를 따로 지정하지 않아도 저장소의 ./data(로컬 실행 데이터)를 건드리지 않게 한다.
 	environment 'CHZZK_DATA_DIR', layout.buildDirectory.dir('test-data').get().asFile.absolutePath
 
