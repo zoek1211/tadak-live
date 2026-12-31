@@ -7,8 +7,9 @@ export default defineConfig({
       // Vite 는 기본으로 desktop/ 밖 파일을 읽지 못하게 막는다. 웹 파일을 글자로 읽어 사본과 비교하는 테스트가 쓰는
       // 폴더만 더 연다(저장소 루트 전체는 열지 않는다): test/native-colors.test.ts 는 tokens.css,
       // test/app-icon-limbs.test.ts 는 타닥이 조각(fragments/layout.html)을, test/member-page-guard.test.ts 는 같은 파일의 회원 화면 가리개를 읽는다,
-      // test/release-scope.test.ts 는 desktop.yml 을, test/live-leave-confirm.test.ts·live-comments.test.ts 는 불 피우기 화면(live/new.html)을 읽는다
-      allow: [".", "../.github/workflows", "../src/main/resources/static/css", "../src/main/resources/templates/fragments", "../src/main/resources/templates/live"],
+      // test/release-scope.test.ts 는 desktop.yml 을, test/live-leave-confirm.test.ts·live-comments.test.ts 는 불 피우기 화면(live/new.html)을,
+      // test/upload-progress.test.ts 는 다시 보기 올리기 화면(broadcasts/new.html)을 읽는다
+      allow: [".", "../.github/workflows", "../src/main/resources/static/css", "../src/main/resources/templates/fragments", "../src/main/resources/templates/live", "../src/main/resources/templates/broadcasts"],
     },
   },
   test: {

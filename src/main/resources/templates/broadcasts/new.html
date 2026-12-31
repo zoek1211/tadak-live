@@ -9,9 +9,11 @@
     <h1>다시 보기 올리기</h1>
     <p class="page-lede">지난 불가의 이야기를 올려 두면 언제든 다시 볼 수 있어요.</p>
 
-    <p class="error" role="alert" th:if="${error}" th:text="${error}">오류</p>
+    <!--/* 서버가 다시 그릴 때와 아래 스크립트가 함께 쓰는 오류 칸 */-->
+    <p class="error" role="alert" id="upload-error" th:hidden="${error == null}" th:text="${error}">오류</p>
 
-    <form method="post" th:action="@{/broadcasts}" enctype="multipart/form-data" class="form">
+    <form method="post" th:action="@{/broadcasts}" enctype="multipart/form-data" class="form" id="upload-form"
+          th:attr="data-max-bytes=${maxUploadBytes}">
         <label>
             제목
             <input type="text" name="title" maxlength="200" required th:value="${title}">
@@ -30,9 +32,123 @@
             </label>
         </fieldset>
 
-        <button type="submit" class="button">올리기</button>
+        <div id="upload-status" hidden>
+            <progress id="upload-progress" max="100" value="0" aria-label="올린 정도"></progress>
+            <!--/* 눈으로 보는 숫자. 화면 낭독기는 progress 로 읽으므로 1%마다 읽지 않게 숨긴다 */-->
+            <p class="meta" id="upload-text" aria-hidden="true"></p>
+        </div>
+        <!--/* 낭독기에 단계가 바뀔 때만 알린다. 글이 바뀌기 전부터 화면에 있어야 읽히므로 숨긴 칸(upload-status) 밖에 둔다 */-->
+        <p class="visually-hidden" id="upload-stage" role="status"></p>
+        <button type="submit" class="button" id="upload-button">올리기</button>
     </form>
 </main>
+<script>
+/*
+ * 영상 파일을 올리는 동안 진행 정도를 보인다. 폼을 그대로 보내면 큰 영상이 다 올라갈 때까지 화면이 그대로라 멈춘 것처럼 보인다.
+ * fetch 는 보낸 양을 알려 주지 않아 XMLHttpRequest 를 쓴다. 스크립트가 없거나 영상 주소만 적었으면 평소처럼 폼이 보내진다.
+ */
+(function () {
+    var form = document.getElementById('upload-form');
+    var button = document.getElementById('upload-button');
+    var status = document.getElementById('upload-status');
+    var bar = document.getElementById('upload-progress');
+    var text = document.getElementById('upload-text');
+    var stage = document.getElementById('upload-stage');
+    var error = document.getElementById('upload-error');
+    var FAILED = '영상을 올리지 못했어요. 연결을 확인하고 다시 해 주세요.';
+
+    // 올리기 전 모습으로. 고른 파일과 제목은 그대로 두어 바로 다시 올릴 수 있게 한다
+    function reset() {
+        status.hidden = true;
+        stage.textContent = '';
+        button.disabled = false;
+    }
+
+    function fail(message) {
+        reset();
+        error.textContent = message;
+        error.hidden = false;
+        error.scrollIntoView({ block: 'center' });
+    }
+
+    function sizeText(bytes) {
+        var gb = bytes / Math.pow(1024, 3);
+        return gb >= 1 ? Math.floor(gb) + 'GB' : Math.floor(bytes / Math.pow(1024, 2)) + 'MB';
+    }
+
+    // 서버의 업로드 한도. Spring 설정에서 음수(-1)는 "제한 없음"이라 크기와 그대로 비교하면 모든 파일이 막힌다
+    var maxBytes = Number(form.dataset.maxBytes);
+
+    function tooBig() {
+        // 한도가 없는데도 413 이 오면 앞단 서버가 막은 것이라 크기를 말해 줄 수 없다
+        return '영상이 너무 커요.' + (maxBytes > 0 ? ' ' + sizeText(maxBytes) + '까지 올릴 수 있어요.' : '');
+    }
+
+    // 큰 파일을 다 보낸 뒤에야 거절되지 않게 미리 알 수 있는 것만 본다. 규칙을 지키는 곳은 서버(RecordedBroadcastService)이고 문구도 거기와 같다
+    function problem(file) {
+        if (form.elements.title.value.trim() === '') { return '제목을 입력해 주세요.'; }
+        if (form.elements.videoUrl.value.trim() !== '') { return '영상 파일과 영상 주소 중 하나만 입력해 주세요.'; }
+        if (maxBytes > 0 && file.size > maxBytes) { return tooBig(); }
+        return null;
+    }
+
+    // 다시 해도 똑같이 실패하는 것은 연결 문제라고 하지 않는다
+    function reasonOf(xhr) {
+        // 거절되면 서버가 이유를 적은 이 화면을 돌려준다. 그 문구만 꺼내 보인다. 그 밖의 오류 화면에는 이 칸이 없다
+        var reason = new DOMParser().parseFromString(xhr.responseText, 'text/html').getElementById('upload-error');
+        if (reason && reason.textContent.trim()) { return reason.textContent.trim(); }
+        if (xhr.status === 413) { return tooBig(); }
+        if (xhr.status === 403) { return '로그인 상태가 바뀌었어요. 화면을 새로 고친 뒤 다시 올려 주세요.'; }
+        if (xhr.status >= 500) { return '서버에 문제가 생겨 올리지 못했어요. 잠시 뒤 다시 해 주세요.'; }
+        return FAILED;
+    }
+
+    // 올린 뒤 뒤로 가면 브라우저가 "저장하는 중"에 잠긴 화면을 그대로 되살릴 수 있다(bfcache)
+    window.addEventListener('pageshow', function (event) {
+        if (event.persisted) { reset(); }
+    });
+
+    form.addEventListener('submit', function (event) {
+        var file = form.elements.videoFile.files[0];
+        if (!file) { return; }
+        event.preventDefault();
+        if (button.disabled) { return; } // 올리는 중에 엔터로 한 번 더 보내지 않게
+        var wrong = problem(file);
+        if (wrong) {
+            fail(wrong);
+            return;
+        }
+        button.disabled = true;
+        error.hidden = true;
+        status.hidden = false;
+        bar.value = 0;
+        text.textContent = '올리는 중… 0%';
+        stage.textContent = '영상을 올리고 있어요. 이 화면을 닫지 마세요.';
+        status.scrollIntoView({ block: 'center' }); // 휴대폰에서는 버튼 근처가 화면 밖일 수 있다
+
+        var xhr = new XMLHttpRequest();
+        xhr.upload.onprogress = function (e) {
+            if (!e.lengthComputable) { return; }
+            var percent = Math.floor(e.loaded / e.total * 100);
+            bar.value = percent;
+            // 다 보낸 뒤에도 서버가 저장하는 시간이 있다
+            text.textContent = percent < 100 ? '올리는 중… ' + percent + '%. 이 화면을 닫지 마세요.' : '저장하는 중…';
+            if (percent === 100) { stage.textContent = '저장하고 있어요.'; }
+        };
+        xhr.onload = function () {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                // 성공하면 서버가 영상 화면으로, 로그인이 풀렸으면 로그인 화면으로 돌린다. XHR 이 따라간 마지막 주소로 옮긴다
+                location.assign(xhr.responseURL);
+                return;
+            }
+            fail(reasonOf(xhr));
+        };
+        xhr.onerror = function () { fail(FAILED); };
+        xhr.open('POST', form.action);
+        xhr.send(new FormData(form));
+    });
+})();
+</script>
 <!--/* 바닥글 바로 위에 숲을 세워 화면이 숲 가장자리에서 끝나게 한다(본문 뒤에는 깔지 않는다) */-->
 <div th:replace="~{fragments/camp :: edge}"></div>
 <footer th:replace="~{fragments/layout :: footer}"></footer>

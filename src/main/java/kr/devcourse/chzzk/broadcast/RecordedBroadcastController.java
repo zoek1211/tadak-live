@@ -6,10 +6,12 @@ import java.io.IOException;
 import kr.devcourse.chzzk.member.InactiveMemberException;
 import kr.devcourse.chzzk.member.MemberLockTimeoutException;
 import kr.devcourse.chzzk.member.MemberPrincipal;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,13 +25,18 @@ import org.springframework.web.multipart.MultipartFile;
 public class RecordedBroadcastController {
 
     private final RecordedBroadcastService broadcasts;
+    /** 올릴 수 있는 파일 크기. 넘는 파일은 서버까지 오지 못하므로, 화면이 보내기 전에 알려 주도록 내려 준다. */
+    private final DataSize maxUploadSize;
 
-    public RecordedBroadcastController(RecordedBroadcastService broadcasts) {
+    public RecordedBroadcastController(RecordedBroadcastService broadcasts,
+                                       @Value("${spring.servlet.multipart.max-file-size}") DataSize maxUploadSize) {
         this.broadcasts = broadcasts;
+        this.maxUploadSize = maxUploadSize;
     }
 
     @GetMapping("/broadcasts/new")
-    public String registerForm() {
+    public String registerForm(Model model) {
+        model.addAttribute("maxUploadBytes", maxUploadSize.toBytes());
         return "broadcasts/new";
     }
 
@@ -90,7 +97,8 @@ public class RecordedBroadcastController {
     }
 
     /** 실패한 이유와 함께 등록 화면을 다시 그린다. 파일 칸은 브라우저가 채우지 못하게 막아 다시 골라야 한다. */
-    private static String registrationFormAgain(RuntimeException e, HttpServletRequest request, Model model) {
+    private String registrationFormAgain(RuntimeException e, HttpServletRequest request, Model model) {
+        model.addAttribute("maxUploadBytes", maxUploadSize.toBytes());
         model.addAttribute("error", e.getMessage());
         model.addAttribute("title", request.getParameter("title"));
         model.addAttribute("videoUrl", request.getParameter("videoUrl"));
