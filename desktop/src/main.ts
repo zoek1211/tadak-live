@@ -21,7 +21,7 @@ let nav: Nav;
 /** 지금 진행 중인 목록 받기. 겹쳐 부르면(자동 새로 고침 중에 로고를 누르는 등) 요청을 또 보내지 않고 같은 결과를 함께 기다린다. */
 let inFlight: Promise<string | null> | null = null;
 /**
- * 모바일 웹뷰 UA 에 앱 표시를 붙이는 일(#110). start() 에서 시작하고, 웹 화면으로 가기 전에 끝나기를 기다린다:
+ * 웹뷰 UA 에 앱 표시를 붙이는 일(#110). start() 에서 시작하고, 웹 화면으로 가기 전에 끝나기를 기다린다:
  * 첫 이동 요청부터 표시가 실려야 서버(#58)가 앱 화면으로 알아본다. 실패하거나 끝나지 않아도 이동은 막지 않는다
  * (표시 없는 웹 화면이 될 뿐). 끝나지 않는 경우는 USER_AGENT_WAIT_MS 까지만 기다린다.
  */
@@ -44,11 +44,11 @@ function playing(): RecordedItem | null {
   return found;
 }
 
-/** 웹 화면을 앱 안에서 연다. 열지 못하면(모바일에서 서버에 닿지 않음 등) 화면 위 안내로 알린다. */
-function openWeb(url: string, title: string): void {
-  // 모바일은 이동 전에 서버 연결을 확인한다(최대 5초). 그동안 눌러도 반응이 없어 보이지 않게 먼저 알린다
-  if (currentPlatform() !== "desktop") showNotice("화면을 여는 중이에요…");
-  userAgentReady.then(() => openInApp(url, title)).catch((e: unknown) => {
+/** 웹 화면을 앱 안에서 연다. 열지 못하면(서버에 닿지 않음 등) 화면 위 안내로 알린다. */
+function openWeb(url: string): void {
+  // 이동하기 전에 서버 연결을 확인한다(최대 5초). 그동안 눌러도 반응이 없어 보이지 않게 먼저 알린다
+  showNotice("화면을 여는 중이에요…");
+  userAgentReady.then(() => openInApp(url)).catch((e: unknown) => {
     showNotice(e instanceof ServerUnreachableError ? e.message : "화면을 열지 못했어요. 잠시 뒤 다시 해 주세요.");
   });
 }
@@ -57,14 +57,14 @@ function openWeb(url: string, title: string): void {
 const canGoLive = (): boolean => currentPlatform() === "desktop";
 
 const handlers: ListHandlers = {
-  onOpenLive: (item) => openWeb(item.watchUrl, item.title),
+  onOpenLive: (item) => openWeb(item.watchUrl),
   onOpenLiveInBrowser: (item) => void openInBrowser(item.watchUrl),
   onOpenRecorded: (item) => {
     nav.openPlayer(item);
     render();
   },
   // 불 피우기·다시 보기 올리기 같은 서버 웹 화면. 목록이 주는 경로에 서버 주소를 붙인다
-  onOpenWeb: (path, title) => openWeb(`${API_BASE}${path}`, title),
+  onOpenWeb: (path) => openWeb(`${API_BASE}${path}`),
   onRetry: () => void load(),
 };
 
@@ -79,7 +79,7 @@ function render(): void {
     renderPlayer(root(), item, {
       // 다시 그리기는 popstate 처리기가 한다. 버튼·스와이프·Android 뒤로 가기가 같은 길을 타게 한다
       onBack: () => nav.back(),
-      onOpenWeb: (item) => openWeb(item.watchUrl, item.title),
+      onOpenWeb: (item) => openWeb(item.watchUrl),
       onOpenInBrowser: (item) => void openInBrowser(item.watchUrl),
     });
     return;

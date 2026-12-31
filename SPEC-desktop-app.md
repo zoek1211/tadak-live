@@ -1,6 +1,6 @@
 # Spec: desktop-app — V1
 
-Status: implemented (2026-11-22, 완료 기준 9번 Windows 실기기 확인은 보류) · 모듈 지도: `CAPABILITY-MAP.md` · 의도: `docs/intent/oci-deploy.md`(B 방식: 자체 화면) · 쓰는 API: `SPEC-broadcast-api.md`(implemented)
+Status: implemented (2026-11-22, 웹 화면을 같은 창에서 열기 2026-12-31 #117, 완료 기준 9번 Windows 실기기 확인은 보류) · 모듈 지도: `CAPABILITY-MAP.md` · 의도: `docs/intent/oci-deploy.md`(B 방식: 자체 화면) · 쓰는 API: `SPEC-broadcast-api.md`(implemented)
 
 ## Objective
 
@@ -18,16 +18,21 @@ Windows·macOS용 **타닥 라이브 데스크톱 앱**을 만든다. 앱은 배
 4. **화면은 두 개.**
    - **목록:** 웹 홈과 같은 두 줄 — "지금 타는 중"(방송 중 라이브, "불가에 N명"), "다시 보기"(녹화방송). 종료된 라이브는 API에는 있지만 앱에서는 숨긴다(볼 수 있는 게 없음). 30초마다, 그리고 창이 다시 앞으로 올 때 새로 불러온다. 서버에 닿지 않으면 한국어 안내와 "다시 시도" 버튼.
    - **녹화방송 플레이어:** HTML `<video>` 로 `playbackUrl` 재생(탐색은 서버의 Range 206), 제목·방송한 사람·등록 시각, "댓글·장작 넣기는 웹에서" 버튼.
-5. **웹 화면은 앱 안 새 창으로 연다.** 라이브 카드나 "웹에서 열기"를 누르면 그 `watchUrl` 을 Tauri `WebviewWindow` 로 연다(의도 문서 "앱에서 웹 화면을 열어"). 로그인 세션은 그 창들끼리 공유되고 사용자 브라우저와는 따로다. 각 웹 창에 "브라우저로 열기"(기본 브라우저)를 둬서, 웹뷰에서 막히는 경우(아래 위험)를 우회한다.
+5. **웹 화면은 앱 창 하나에서 이동해 연다**(2026-12-31 변경, #117. 처음에는 `WebviewWindow` 새 창이었으나 "창이 여러 개 뜨면 이상하다"는 사용자 요청으로 모바일과 같은 방식으로 바꿨다). 라이브 카드나 "웹에서 열기"를 누르면 서버에 닿는지 확인한 뒤 메인 웹뷰가 그 주소로 이동한다. 로그인 쿠키는 이 웹뷰 하나에 남고 사용자 브라우저와는 따로다.
+   - **앱 표시:** User-Agent 끝에 `TadakLiveApp (macos)` 또는 `TadakLiveApp (windows)` 를 붙인다. 형식과 붙이는 방법의 기준은 `SPEC-mobile-app.md` 가정 9. 둘로 나누는 이유는 앱 로컬 화면의 주소가 다르기 때문이다(macOS `tauri://localhost/`, Windows `http://tauri.localhost/`: 설정 `useHttpsScheme` 을 켜지 않은 Tauri 기본값).
+   - **돌아오는 길:** 서버가 모든 화면(오류 화면 포함) 맨 위에 "앱 목록으로" 막대를 그리고, 로고도 앱 목록으로 간다. 뒤로 가기는 macOS `⌘[`(메뉴 "이동")·트랙패드 스와이프·마우스 뒤로 버튼, Windows `Alt+←`·마우스 뒤로 버튼(WebView2 기본 동작)이다.
+   - **"브라우저로 열기"** 는 막대 오른쪽에 있고 데스크톱 앱에서만 보인다. 지금 보는 화면을 기본 브라우저로 연다. 앱 화면의 라이브 카드·플레이어에 있던 버튼도 그대로 둔다.
+   - **이동 규칙:** 모바일과 같은 `nav_policy.rs`·`external_links.js` 를 쓴다. 웹뷰 안에서 이동해도 되는 곳은 서버, 앱 로컬 화면, 디버그 빌드의 개발 서버뿐이다. 사용자가 누른 다른 출처 링크와 새 창 요청은 브라우저(`mailto:` 는 메일 앱)로 넘기고, 나머지는 막는다. 스크립트가 못 잡은 새 창 요청은 `on_new_window` 가 받아 `http(s)` 주소만 브라우저로 연다.
+   - **옛 앱:** 이 변경 전에 설치한 앱은 앱 표시가 없고 웹 화면을 새 창으로 연다. 서버는 이 앱을 브라우저로 보고 막대 없이 결제까지 지금처럼 보여 준다.
 6. **디자인은 웹과 같은 타닥 브랜드.** 색은 `app.css` 의 토큰(`--bg #16120f`, `--surface`, `--accent #ff7a2f`, `--ember #ffc56b` 등)을 그대로, 글꼴 Noto Sans KR, 불꽃 로고, 문구는 디자인 시안의 대응표(지금 타는 중·다시 보기·불가에 N명·장작 넣기)를 따른다. 글꼴은 앱에 넣는다(Google Fonts 요청 없이).
    - 2026-12-20 갱신: 웹 개편(밤 캠프장, `DESIGN.md`)에 맞춰 색은 `tokens.css`의 OKLCH 값을 16진수로 옮긴 것(바탕 `#110905`, 불빛 `#ffa746` 등), 글꼴은 Gowun Batang(제목)과 Pretendard(본문)를 앱에 포함, 로고는 타닥이(`docs/tadagi.md`)로 바꿨다.
    - 2026-12-20 다시 갱신: 앱 목록을 웹 홈과 같은 모양(큰 제목, 별과 소나무 숲, 숲 앞의 큰 라이브 화면, 장작 위 타닥이, 옆에 앉기, 다시 보기 줄)으로 바꿨다. 색은 16진수 사본 대신 웹 `tokens.css`·`base.css`를 `styles.css`가 직접 불러온다(Vite 가 빌드 때 합친다). 그래서 `desktop.yml` 경로 필터에 두 파일을 더했다. 머리글 메뉴도 웹과 같이 불 피우기·다시 보기 올리기·로그인·회원가입이다. 웹 토큰의 `oklch()` 색은 WebKit 15.4 부터라, `vite.config.ts` 의 `build.cssTarget: ["safari14"]` 로 빌드 때 앱이 읽을 수 있는 색으로 바꾼다(최소 iOS 15.0, macOS 11). 휴대폰 앱은 송출하지 않으므로(SPEC-mobile-app.md 가정 8) 불 피우기 버튼을 그리지 않는다. 두 약속은 확인 장치로 지킨다: `pnpm build` 끝의 `scripts/check-css-compat.mjs` 가 결과 CSS 에 `oklch(` 가 남으면 실패하고, `test/native-colors.test.ts` 가 네이티브 색 사본(lib.rs 바탕색, iOS 실행 화면, 새로 고침 스피너, 앱 아이콘)을 `tokens.css` 와 비교한다.
    - 2026-12-26 갱신(#160, #161): 머리글 메뉴 이름을 "다시 보기 올리기"에서 "영상 올리기"로 줄였다(휴대폰 한 줄에 메뉴가 다 들어가게). 버튼 모양은 불 피우기 하나만 두고 영상 올리기는 글자 링크(ghost)다. 불 피우기가 없는 휴대폰 앱에서는 영상 올리기가 맨 앞이라 테두리 버튼으로 남긴다. 눌러서 여는 창 제목은 도착 화면 제목 "다시 보기 올리기" 그대로다.
-7. **보안:** 앱 화면(목록·플레이어)에는 원격 스크립트를 싣지 않는다. CSP는 `connect-src`·`media-src` 를 서버 주소와 외부 영상(`https:`)으로 제한. 원격 웹 창(`WebviewWindow`)에는 Tauri IPC(앱 명령)를 열지 않는다(capabilities에서 원격 출처 제외). API 응답의 사용자 글(제목·닉네임)은 `textContent` 로만 넣는다(CODING_STANDARDS).
+7. **보안:** 앱 화면(목록·플레이어)에는 원격 스크립트를 싣지 않는다. CSP는 `connect-src`·`media-src` 를 서버 주소와 외부 영상(`https:`)으로 제한. 같은 창에 열린 원격 웹 화면에는 Tauri IPC(앱 명령)를 열지 않는다(capabilities에 `remote` 출처 없음, `test/capabilities.test.ts` 가 확인). 그래서 브라우저로 여는 일은 명령이 아니라 이동 규칙(가정 5)이 맡는다. API 응답의 사용자 글(제목·닉네임)은 `textContent` 로만 넣는다(CODING_STANDARDS).
 8. **설치 파일:** Windows는 NSIS `.exe`(x64), macOS는 유니버설 `.dmg`(arm64+x64 한 파일). 코드 서명은 하지 않는다(유료). macOS는 **ad-hoc 서명**(`signingIdentity: "-"`)만 해서 Apple Silicon에서 "손상된 앱" 대신 "확인되지 않은 개발자" 경고가 뜨게 한다. 경고 우회 안내는 `download-page` 몫이고, 이 모듈은 README에 짧게 적는다.
 9. **버전과 배포:** `main` 푸시마다 `desktop/**` 이 바뀌었을 때만 빌드한다(경로 필터). 버전은 `0.1.<워크플로 실행 번호>`. GitHub Release `desktop-v0.1.N` 을 만들고 "latest"로 표시한다. 다운로드 페이지가 고정 주소로 가리키도록 파일 이름을 고정한다: `Tadak-Live-windows-x64-setup.exe`, `Tadak-Live-macos-universal.dmg` → `https://github.com/zoek1211/tadak-live/releases/latest/download/<파일>`.
 10. **PR에서는 빌드만 확인한다.** `desktop/**` 를 바꾸는 PR에서 테스트·타입 검사·화면 빌드(`pnpm build`)를 돌린다. Windows·macOS 앱 빌드(릴리스 없이)는 앱 껍데기에 영향을 주는 파일(`desktop/src-tauri/**`, `desktop/package.json`, `desktop/pnpm-lock.yaml`, 이 워크플로)이 바뀐 PR에서만 돌린다. 화면 코드는 Rust 빌드를 깨뜨릴 수 없고, macOS universal 빌드가 PR마다 5분 남짓 걸렸기 때문이다(#104). main 푸시는 항상 앱 빌드 후 Release를 만든다. 기존 `ci.yml`·`deploy.yml` 은 바꾸지 않고 새 워크플로를 둔다.
-11. **백엔드 변경 없음.** 필요한 API·CORS·Range는 `broadcast-api` 에서 끝났다.
+11. **백엔드 변경 없음.** 필요한 API·CORS·Range는 `broadcast-api` 에서 끝났다. (2026-12-31 #117 예외: 앱 표시를 보고 막대·후원 버튼을 바꾸는 템플릿.)
 
 ## Tech Stack
 
@@ -58,12 +63,15 @@ desktop/
     api.ts                   → fetchBroadcasts(base): 응답 검증·변환(타입 BroadcastList)
     list.ts                  → 목록 화면 그리기(지금 타는 중·다시 보기), 종료 라이브 숨김
     player.ts                → 녹화방송 플레이어
-    web.ts                   → watchUrl 을 앱 안 창으로 열기, 브라우저로 열기
+    web.ts                   → 웹 화면을 같은 창에서 열기, 브라우저로 열기
     format.ts                → 시각 표시(yyyy-MM-dd HH:mm, Asia/Seoul — 웹과 같은 형식)
     main.ts, styles.css, fonts/
   test/                      → *.test.ts (Vitest)
   src-tauri/
     Cargo.toml, tauri.conf.json, capabilities/, icons/, src/main.rs
+    src/main_window.rs       → 메인 창의 공통 규칙(이동 규칙·초기화 스크립트·바탕색)
+    src/desktop_window.rs    → 데스크톱 메인 창(새 창 요청, 스와이프·⌘[ 뒤로 가기)
+    src/app_marker.rs        → 앱 표시 User-Agent 를 붙이는 명령
 .github/workflows/desktop.yml → PR: 테스트·화면 빌드(+ src-tauri·의존성 변경 시 앱 빌드) / main 푸시(desktop/** 변경): 빌드·Release
 .dockerignore                 → desktop/ 추가
 README.md                     → 데스크톱 앱 절(설치 파일, 로컬 실행, 배포 방식, 서명 없음)
@@ -82,20 +90,20 @@ export async function fetchBroadcasts(base: string, fetchImpl: typeof fetch = fe
 
 - 사용자 글은 `textContent` 로만. `innerHTML` 에 응답 값을 넣지 않는다.
 - 화면 문구는 한국어, 오류는 무엇을 하면 되는지 한 문장(CODING_STANDARDS).
-- Rust 쪽은 창 열기 외 로직을 두지 않는다(최소 셸).
+- Rust 쪽은 창 만들기, 이동 규칙, 앱 표시 외 로직을 두지 않는다(최소 셸).
 
 ## Testing Strategy
 
 - **Vitest(단위·DOM):** `parseBroadcastList`(정상·모르는 필드 무시·필수 필드 없음 → 오류), 목록 정리(방송 중만 "지금 타는 중", 종료 숨김, 녹화 순서 유지), 시각 표시(UTC → `yyyy-MM-dd HH:mm` 서울), 목록 그리기(제목에 `<script>` 를 넣어도 글자로 보임, "불가에 N명", 빈 목록 안내), 서버 오류 시 안내·다시 시도.
 - **타입:** `pnpm typecheck`.
 - **빌드:** PR 워크플로가 Windows·macOS 빌드 성공을 확인.
-- **수동(사용자와):** 공개 서버를 가리키는 실제 앱으로 목록 표시, 녹화방송 재생·탐색, 라이브 웹 창 열기(가능하면 라이브 시청), 웹 창에서 로그인·댓글, 장작 넣기(토스 테스트 결제) 또는 막히면 "브라우저로 열기"로 우회되는지. macOS는 이 Mac에서, Windows는 사용자 PC 또는 Windows가 없으면 CI 빌드 산출물 설치까지만.
+- **수동(사용자와):** 공개 서버를 가리키는 실제 앱으로 목록 표시, 녹화방송 재생·탐색, 라이브 카드 → 같은 창, 막대·`⌘[`·스와이프로 목록 복귀, 로그인 유지와 댓글, "브라우저에서 장작 넣기"가 브라우저를 여는지. macOS는 이 Mac에서, Windows는 사용자 PC 또는 Windows가 없으면 CI 빌드 산출물 설치까지만.
 
 ## Boundaries
 
 - **Always:** 테스트 먼저(TS 로직), 사용자 글 `textContent`, CSP·capabilities 최소, 비밀 값 없음(앱에 키를 넣지 않음), 파일 이름 고정.
 - **Ask first:** 프런트엔드 프레임워크·큰 의존성 추가, 서버(백엔드) 변경, 기존 `ci.yml`·`deploy.yml` 변경, 자동 업데이트·트레이 같은 범위 확장, 릴리스를 지우거나 덮어쓰는 일, 첫 Release 공개.
-- **Never:** 코드 서명 인증서·Apple 계정 사용(유료), 원격 웹 창에 Tauri IPC 허용, 앱 안에 로그인·댓글·후원·송출을 다시 만드는 일(의도 문서 "하지 않는 것"), `zoek1211/chzzk` 수정.
+- **Never:** 코드 서명 인증서·Apple 계정 사용(유료), 원격 웹 화면에 Tauri IPC 허용, 앱 안에 로그인·댓글·후원·송출을 다시 만드는 일(의도 문서 "하지 않는 것"), `zoek1211/chzzk` 수정.
 
 ## Success Criteria
 
@@ -103,10 +111,10 @@ export async function fetchBroadcasts(base: string, fetchImpl: typeof fetch = fe
 2. `https://github.com/zoek1211/tadak-live/releases/latest/download/Tadak-Live-windows-x64-setup.exe` 와 `…/Tadak-Live-macos-universal.dmg` 가 최신 파일을 내려준다.
 3. macOS(이 Mac, Apple Silicon)에서 `.dmg` 설치 후 "확인되지 않은 개발자" 경고를 넘기면 열리고, 공개 서버의 방송 목록이 "지금 타는 중"·"다시 보기"로 보인다. 방송 중 라이브에는 "불가에 N명".
 4. 녹화방송을 누르면 앱 안에서 재생되고 탐색(앞뒤로 넘기기)이 된다.
-5. 라이브 카드·"웹에서 열기"는 해당 웹 화면을 앱 안 새 창으로 열고, "브라우저로 열기"로 기본 브라우저에서도 열 수 있다.
+5. 라이브 카드·"웹에서 열기"는 해당 웹 화면을 **같은 창에서** 열고(창은 늘 하나), "앱 목록으로" 막대와 뒤로 가기로 목록에 돌아온다. 한 번 로그인하면 오가도 로그인이 유지된다. 막대의 "브라우저로 열기"와 시청 화면의 "브라우저에서 장작 넣기"는 기본 브라우저를 연다.
 6. 서버에 닿지 않으면 안내와 "다시 시도"가 보이고, 다시 닿으면 목록이 돌아온다.
 7. 제목·닉네임에 HTML을 넣어도 앱 화면에서 글자로 보인다(스크립트 실행 안 됨).
-8. 원격 웹 창에서 Tauri 명령을 부를 수 없다(capabilities에 원격 출처 없음).
+8. 원격 웹 화면에서 Tauri 명령을 부를 수 없다(capabilities에 원격 출처 없음).
 9. Windows 설치 파일이 CI에서 만들어지고 설치·실행된다(사용자 Windows PC에서 확인, 없으면 빌드 성공까지만으로 하고 보류 표시).
 10. `pnpm test`·`pnpm typecheck` 통과, PR 워크플로가 두 플랫폼 빌드 성공.
 11. README에 데스크톱 앱 절(파일 링크, 지원 아키텍처, 로컬 실행, 서명 없음과 경고)이 있다.
@@ -126,7 +134,8 @@ export async function fetchBroadcasts(base: string, fetchImpl: typeof fetch = fe
 
 | 위험 | 영향 | 대응 |
 |---|---|---|
-| 앱 안 웹뷰에서 토스 결제창(팝업·새 창)이 막힘 | 중 | 웹 창의 `window.open` 을 새 앱 창으로 허용, 안 되면 "브라우저로 열기"로 우회하고 README에 적음 |
+| 앱 안 웹뷰에서 토스 결제창(팝업·새 창)이 막힘 | 중 | **해소(#117):** 앱 안에서 결제하지 않고 브라우저로 연다(결정 5) |
+| 창이 하나라 방송(불 피우기) 중 다른 화면으로 가면 송출이 끊김 | 중 | 새 창이던 때와 달리 방송 화면을 둔 채 목록을 볼 수 없다. 불편하면 떠나기 전 확인을 따로 검토 |
 | 웹뷰 WebRTC·카메라 권한(라이브 시청) | 중 | 시청은 수신만이라 카메라 불필요. macOS WKWebView·WebView2 모두 WebRTC 지원. 안 되면 브라우저로 |
 | 유니버설 macOS 빌드 시간·실패 | 낮 | 실패 시 arm64·x64 두 파일로 나누는 대안 |
 | 서명 없는 앱 경고로 사용자가 못 엶 | 중 | ad-hoc 서명, README·다운로드 페이지 안내 |
@@ -134,10 +143,11 @@ export async function fetchBroadcasts(base: string, fetchImpl: typeof fetch = fe
 
 ## Decisions (2026-11-22, 기본값으로 승인)
 
-1. **웹 화면은 앱 안 새 창**(`WebviewWindow`), 창마다 "브라우저로 열기".
+1. ~~웹 화면은 앱 안 새 창(`WebviewWindow`), 창마다 "브라우저로 열기".~~ → 2026-12-31 변경(#117): **웹 화면은 같은 창에서 이동**하고, "브라우저로 열기"는 "앱 목록으로" 막대 오른쪽에 둔다(데스크톱만). 가정 5.
 2. **릴리스는 `desktop/**` 이 바뀐 `main` 푸시마다** 자동(`desktop-v0.1.<실행 번호>`, latest).
 3. **macOS는 유니버설 `.dmg` 하나.**
-4. **앱 상단 "로그인"·"회원가입" 버튼**(2026-11-22 #33 확인 중 사용자 요청, 방식 A. 회원가입은 같은 날 추가 요청): 웹 로그인·회원가입 화면(`/login`, `/signup`)을 앱 안 창으로 연다. 앱의 웹 창들은 로그인 쿠키를 함께 써서 이후 시청·댓글·장작 넣기 창도 로그인된 채로 열린다. 앱 자체 로그인 폼·로그인 API·닉네임 표시(방식 B)는 하지 않는다 — 백엔드 변경이 필요하고 의도 문서 "하지 않는 것"과 부딪힌다. 앱 목록 화면은 로그인 여부를 모른다.
+4. **앱 상단 "로그인"·"회원가입" 버튼**(2026-11-22 #33 확인 중 사용자 요청, 방식 A. 회원가입은 같은 날 추가 요청): 웹 로그인·회원가입 화면(`/login`, `/signup`)을 앱 창에서 연다. 로그인 쿠키가 그 웹뷰에 남아 이후 시청·댓글 화면도 로그인된 채로 열린다. 앱 자체 로그인 폼·로그인 API·닉네임 표시(방식 B)는 하지 않는다 — 백엔드 변경이 필요하고 의도 문서 "하지 않는 것"과 부딪힌다. 앱 목록 화면은 로그인 여부를 모른다.
+5. **데스크톱의 장작 넣기는 버튼만 브라우저로 연다**(2026-12-31, #117). 같은 창으로 바꾸면 토스 결제창이 다른 출처라 이동 규칙에 막힌다. 토스 출처를 앱에 허용하지 않고, 앱 표시가 데스크톱이면 금액 폼과 토스 스크립트 대신 그 방송을 기본 브라우저로 여는 "브라우저에서 장작 넣기" 버튼을 그린다. 후원 합계와 목록은 그대로 보인다. 브라우저의 로그인은 앱과 따로라 거기서 다시 로그인해야 할 수 있다. 휴대폰 앱은 지금처럼 후원 영역을 숨긴다(`SPEC-mobile-app.md` 결정 7).
 
 ## Open Questions
 

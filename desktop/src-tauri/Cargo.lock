@@ -3615,6 +3615,8 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-os",
  "url",
+ "webview2-com",
+ "windows",
 ]
 
 [[package]]

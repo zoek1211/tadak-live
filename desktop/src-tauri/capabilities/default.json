@@ -1,14 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "데스크톱 전용. 로컬 앱 화면(main 창)에만 주는 권한. 원격 웹 창(web-*)에는 아무 권한도 주지 않는다(remote 출처 없음).",
+  "description": "데스크톱 전용. 앱 창은 하나(main)이고 웹 화면도 그 창에서 이동해 연다(#117). 창 만들기·포커스·최소화 해제 권한은 필요 없어 주지 않는다(최소 권한). allow-set-app-user-agent 는 앱 화면이 시작할 때 UA 끝에 앱 표시를 붙이는 명령이다. remote 항목이 없어 앱 로컬 화면만 명령을 부를 수 있고, 같은 창에 열린 원격 웹 화면은 부를 수 없다(test/capabilities.test.ts 가 지킨다).",
   "windows": ["main"],
   "platforms": ["linux", "macOS", "windows"],
   "permissions": [
     "core:default",
-    "core:webview:allow-create-webview-window",
-    "core:window:allow-set-focus",
-    "core:window:allow-unminimize",
-    "opener:default"
+    "opener:default",
+    "allow-set-app-user-agent"
   ]
 }
