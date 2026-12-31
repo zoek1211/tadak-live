@@ -35,6 +35,8 @@ describe("데스크톱 빌드·릴리스 판정", () => {
     ["Rust 코드", ["desktop/src-tauri/src/lib.rs"], true],
     ["의존성", ["desktop/pnpm-lock.yaml"], true],
     ["워크플로", [".github/workflows/desktop.yml"], true],
+    ["빌드 작업이 돌리는 검사 스크립트", ["desktop/scripts/check-macos-media.sh"], true],
+    ["빌드 작업이 쓰지 않는 스크립트", ["desktop/scripts/gen-art.mjs"], false],
   ])("PR, %s: 껍데기가 바뀔 때만 빌드하고 릴리스는 하지 않는다", (_name, files, native) => {
     expect(decide("pull_request", files)).toEqual({ native, release: false });
   });

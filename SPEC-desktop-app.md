@@ -69,6 +69,8 @@ desktop/
   test/                      → *.test.ts (Vitest)
   src-tauri/
     Cargo.toml, tauri.conf.json, capabilities/, icons/, src/main.rs
+    Info.macos.plist         → macOS 카메라·마이크 사용 설명(권한 창에 보이는 글). iOS 빌드에 섞이지 않게 `Info.plist` 라는 이름은 쓰지 않는다
+    Entitlements.macos.plist → macOS 서명에 넣는 카메라·마이크 권한(hardened runtime 이 막는 것을 연다)
     src/main_window.rs       → 메인 창의 공통 규칙(이동 규칙·초기화 스크립트·바탕색)
     src/desktop_window.rs    → 데스크톱 메인 창(새 창 요청, 스와이프·⌘[ 뒤로 가기)
     src/leave_confirm.rs     → 방송 중 떠나기 확인 창(macOS. wry 가 만들지 않는 `beforeunload`·`confirm()` 창)
@@ -137,6 +139,7 @@ export async function fetchBroadcasts(base: string, fetchImpl: typeof fetch = fe
 |---|---|---|
 | 앱 안 웹뷰에서 토스 결제창(팝업·새 창)이 막힘 | 중 | **해소(#117):** 앱 안에서 결제하지 않고 브라우저로 연다(결정 5) |
 | 창이 하나라 방송(불 피우기) 중 다른 화면으로 가면 송출이 끊김 | 중 | 방송 중에 막대·`⌘[`·스와이프·링크로 떠나거나 창을 닫으려 하면 먼저 확인을 묻는다(방송 중이 아니면 묻지 않음). `⌘Q`로 앱을 끝낼 때는 묻지 않는다 |
+| macOS 앱에서 불 피우기가 안 됨(카메라·마이크 선언이 빠짐) | 중 | 사용 설명과 entitlement 를 둘 다 넣는다(결정 6). CI 가 `.dmg` 안의 앱을 확인한다(`scripts/check-macos-media.sh`). 권한이 막히면 화면이 시스템 설정의 위치를, 기능이 없으면 새 버전과 "브라우저로 열기"를 안내한다 |
 | 웹뷰 WebRTC·카메라 권한(라이브 시청) | 중 | 시청은 수신만이라 카메라 불필요. macOS WKWebView·WebView2 모두 WebRTC 지원. 안 되면 브라우저로 |
 | 유니버설 macOS 빌드 시간·실패 | 낮 | 실패 시 arm64·x64 두 파일로 나누는 대안 |
 | 서명 없는 앱 경고로 사용자가 못 엶 | 중 | ad-hoc 서명, README·다운로드 페이지 안내 |
@@ -154,6 +157,7 @@ export async function fetchBroadcasts(base: string, fetchImpl: typeof fetch = fe
    - 확인하는 때: 앱을 열 때, 그리고 첫 화면이 다시 앞으로 오거나 보이거나 뒤로 가기로 되살아날 때(`login-state.ts`). 웹 화면이 같은 창을 쓰므로(#117) 막대로 돌아오면 앱 화면이 새로 열리며 확인한다. 확인하지 못하면(오프라인, 시간 초과) "로그인"·"회원가입"을 보이고 5·15·30·60초 간격으로 네 번까지만 다시 묻는다. 답을 받으면 멈춘다(계속 물으면 서버 세션이 끝나지 않는다). 목록은 기다리지 않는다.
    - 권한 `allow-check-login`은 `main` 창의 앱 로컬 화면에만 준다. 원격 웹 화면은 부를 수 없다(`command_permissions_test.rs`).
 5. **데스크톱의 장작 넣기는 버튼만 브라우저로 연다**(2026-12-31, #117). 같은 창으로 바꾸면 토스 결제창이 다른 출처라 이동 규칙에 막힌다. 토스 출처를 앱에 허용하지 않고, 앱 표시가 데스크톱이면 금액 폼과 토스 스크립트 대신 그 방송을 기본 브라우저로 여는 "브라우저에서 장작 넣기" 버튼을 그린다. 후원 합계와 목록은 그대로 보인다. 브라우저의 로그인은 앱과 따로라 거기서 다시 로그인해야 할 수 있다. 휴대폰 앱은 지금처럼 후원 영역을 숨긴다(`SPEC-mobile-app.md` 결정 7).
+6. **macOS 앱은 카메라·마이크를 선언한다**(2026-12-31, #184). 불 피우기도 같은 창에서 열리기 때문이다. 둘 다 있어야 한다: 사용 설명이 없으면 웹뷰에 `getUserMedia` 가 없고, 설명만 있고 entitlement 가 없으면 권한 창 없이 거절된다(릴리스 방식으로 서명한 앱에서 확인). 시청만 하는 iOS 앱은 선언하지 않는다(`SPEC-mobile-app.md` 가정 8). `pnpm tauri dev` 는 이 파일들을 읽지 않으므로 불 피우기는 빌드한 앱에서 확인한다. **앱 안의 확인은 macOS 권한 창 하나뿐이다:** Safari 와 달리 wry(0.57.3)는 권한 처리기가 없으면 웹뷰의 카메라·마이크 요청을 모두 허용하고, 이 앱은 처리기를 두지 않는다. 그래서 한 번 허용하면 우리 출처의 어느 화면이든 묻지 않고 카메라를 켤 수 있다(우리 화면의 XSS 포함). 이동 규칙(`nav_policy.rs`)이 웹뷰가 우리 출처를 벗어나지 못하게 막으므로 이 위험을 받아들인다.
 
 ## Open Questions
 

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  macOS 앱을 서명할 때 넣는 권한(#184). tauri.conf.json 의 bundle.macOS.entitlements 가 가리킨다.
+
+  배포판은 hardened runtime 으로 서명된다(Tauri 기본값). hardened runtime 은 카메라·마이크 접근을 기본으로 막으므로,
+  Info.macos.plist 의 사용 설명과 별도로 여기서 두 장치를 허용해야 macOS 가 사용자에게 권한을 묻는다.
+  꼭 필요한 것만 둔다: 항목을 더할수록 hardened runtime 의 보호가 줄어든다.
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.device.camera</key>
+	<true/>
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+</dict>
+</plist>

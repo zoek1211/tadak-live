@@ -3,7 +3,8 @@
 <head th:replace="~{fragments/layout :: head('불 피우기')}"></head>
 <body>
 <header th:replace="~{fragments/layout :: header}"></header>
-<main class="container narrow go-live">
+<!--/* data-app: 이 화면을 연 앱(MACOS 등, AppClient). 브라우저면 속성이 없다. 카메라가 막혔을 때의 안내가 이 값에 따라 다르다 */-->
+<main class="container narrow go-live" th:attr="data-app=${appClient?.name()}">
     <!--/* 다른 카드 화면처럼 윗변에 마스코트. 놀란 얼굴: 이제 막 불을 붙이려는 참 */-->
     <svg th:replace="~{fragments/layout :: mascotFace('page-mascot', 'wow')}"></svg>
     <h1 class="visually-hidden">불 피우기</h1>
@@ -38,9 +39,7 @@
     <button type="button" class="button button-secondary button-large" id="end-button" hidden>불 끄기</button>
     <p id="ended" class="meta" hidden>불이 꺼졌어요. 불씨만 남았어요. 이제 영상을 보내지 않아요.</p>
 </main>
-<script th:inline="javascript">
-window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
-</script>
+<script th:replace="~{fragments/ice-servers :: loader}"></script>
 <script>
 (function () {
     function csrfHeaders(headers) {
@@ -93,19 +92,44 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
         startButton.disabled = true;
     }
 
-    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    // 카메라가 막혔을 때의 안내. 앱 창에는 주소창도 새로고침 버튼도 없어 브라우저와 고치는 방법이 다르다(#184).
+    var app = document.querySelector('.go-live').dataset.app;
+    // 데스크톱 앱에서 권한을 고칠 수 없을 때의 다른 길. "브라우저로 열기"는 데스크톱 앱의 막대에만 있다(layout.html)
+    var useBrowser = app === 'MACOS' || app === 'WINDOWS' ? '맨 위의 "브라우저로 열기"를 눌러' : 'Safari나 Chrome에서';
+
+    // 앱 창에는 새로고침 버튼이 없어 화면을 다시 열게 한다
+    var retry = app ? '이 화면을 다시 열어 주세요.' : '새로고침해 주세요.';
+
+    // 권한이 거절됐을 때. macOS 는 한 번 거절하면 다시 묻지 않으므로 시스템 설정의 위치를 알려 준다.
+    function deniedText() {
+        if (app === 'MACOS') {
+            return '카메라와 마이크 권한이 막혀 있어요. 시스템 설정 → 개인정보 보호 및 보안(macOS 12 이하는 시스템 환경설정 → 보안 및 개인 정보 보호) → 카메라, 마이크에서 각각 Tadak Live를 켠 뒤 앱을 완전히 끄고 다시 열어 주세요.';
+        }
+        if (app) {
+            return '이 앱에서 카메라와 마이크 권한이 막혀 있어요. ' + useBrowser + ' 불을 피워 주세요.';
+        }
+        return '카메라와 마이크 권한이 막혀 있어요. 주소창 옆 자물쇠(사이트 설정)에서 카메라와 마이크를 허용한 뒤 새로고침해 주세요.';
+    }
+
+    if (!window.isSecureContext) {
         blockStart('카메라와 마이크는 HTTPS(또는 localhost) 주소에서만 쓸 수 있어요. HTTPS 주소로 다시 열어 주세요.');
+    } else if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        // 주소는 안전한데 기능 자체가 없다: 카메라 사용을 선언하지 않은 앱의 웹뷰이거나 옛 브라우저.
+        // 앱 표시를 붙이기 전(#117)의 macOS 앱은 브라우저로 보이므로 마지막 안내를 받는다
+        blockStart(app === 'MACOS'
+            ? '설치된 앱에서는 카메라와 마이크를 쓸 수 없어요. 새 버전을 받아 다시 설치하거나, ' + useBrowser + ' 불을 피워 주세요.'
+            : (app ? '이 앱에서는' : '여기서는') + ' 카메라와 마이크를 쓸 수 없어요. ' + useBrowser + ' 불을 피워 주세요.');
     } else {
         navigator.mediaDevices.getUserMedia({ video: videoConstraints(facing), audio: true }).then(function (s) {
             stream = s;
             preview.srcObject = s;
         }).catch(function (e) {
             if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
-                blockStart('카메라와 마이크 권한이 막혀 있어요. 주소창 옆 자물쇠(사이트 설정)에서 카메라와 마이크를 허용한 뒤 새로고침해 주세요.');
+                blockStart(deniedText());
             } else if (e && e.name === 'NotFoundError') {
-                blockStart('카메라나 마이크를 찾을 수 없어요. 기기 연결을 확인한 뒤 새로고침해 주세요.');
+                blockStart('카메라나 마이크를 찾을 수 없어요. 기기 연결을 확인한 뒤 ' + retry);
             } else {
-                blockStart('카메라를 켜지 못했어요. 다른 앱이 카메라를 쓰고 있지 않은지 확인한 뒤 새로고침해 주세요.');
+                blockStart('카메라를 켜지 못했어요. 다른 앱이 카메라를 쓰고 있지 않은지 확인한 뒤 ' + retry);
             }
         });
     }
@@ -132,6 +156,13 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
             .then(function (s) { return s.getVideoTracks()[0]; });
     }
 
+    // 마지막으로 띄운 카메라 전환 실패 안내. 같은 칸에 서버 연결 안내도 나오므로, 지울 때 이 글이 떠 있는지 비교한다
+    var cameraMessage = null;
+    function showCamera(text) {
+        cameraMessage = text;
+        show(text);
+    }
+
     switchButton.addEventListener('click', function () {
         if (!stream) { return; }
         var next = facing === 'user' ? 'environment' : 'user';
@@ -141,10 +172,17 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
         requestCamera(next).then(function (track) {
             facing = next;
             return swapVideoTrack(track);
+        }).then(function () {
+            // 전환이 됐는데 실패 안내가 남아 있으면 멀쩡한 방송을 끄게 된다
+            if (message.textContent === cameraMessage) { message.hidden = true; }
         }).catch(function () {
-            show('카메라를 바꾸지 못했어요. 이전 카메라로 되돌릴게요.');
+            // 이전 카메라로 되돌린 뒤에도 남겨 둔다: 카메라가 바뀌지 않은 이유다. 다음 전환이 되면 위에서 지운다
+            showCamera('카메라를 바꾸지 못했어요. 이전 카메라로 되돌릴게요.');
             return requestCamera(facing).then(swapVideoTrack).catch(function () {
-                show('카메라를 다시 켜지 못했어요. 새로고침한 뒤 방송을 다시 시작해 주세요.');
+                // 이 버튼은 방송 중에만 보인다. 소리는 계속 나가고 있으므로, 앱에서는 방송을 끊지 않는 방법부터 알려 준다
+                showCamera(app
+                    ? '카메라를 다시 켜지 못했어요. 카메라 전환 버튼을 다시 눌러 보고, 그래도 안 되면 불을 끈 뒤 이 화면을 다시 열어 새로 불을 피워 주세요.'
+                    : '카메라를 다시 켜지 못했어요. 새로고침한 뒤 방송을 다시 시작해 주세요.');
             });
         }).then(function () {
             switchButton.disabled = false;
@@ -153,6 +191,8 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
 
     // 시청자마다 피어 연결 하나. 시청자가 들어오면 offer를 만들어 보낸다.
     var peers = {};
+    // 시청자마다 다음 ICE 갱신 예약 하나: { timer, due(예정 시각, 밀리초) }.
+    var refreshes = {};
 
     var ws = null;
     // 종료되었거나 이 화면에서 끝낸 뒤에는 다시 접속하지 않는다.
@@ -172,7 +212,13 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
         }
     }
 
+    function cancelRefresh(viewerId) {
+        if (refreshes[viewerId]) { clearTimeout(refreshes[viewerId].timer); }
+        delete refreshes[viewerId];
+    }
+
     function removeViewer(viewerId) {
+        cancelRefresh(viewerId);
         if (peers[viewerId]) {
             peers[viewerId].close();
             delete peers[viewerId];
@@ -193,7 +239,10 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
     function reconnect(id) {
         attempts += 1;
         if (attempts > 20) {
-            show('방송 서버에 다시 연결하지 못했어요. 방송이 끝났을 수도 있어요. 새로고침해 주세요.');
+            // 서버와 끊겨도 이미 보던 시청자에게는 영상이 바로(P2P) 가고 있을 수 있다. 앱에서는 화면을 떠나기 전에 확인하게 한다
+            show('방송 서버에 다시 연결하지 못했어요. 방송이 끝났을 수도 있어요. ' + (app
+                ? '이 화면을 떠나면 방송이 꺼지니, 다른 기기에서 아직 보이는지 먼저 확인해 주세요. 보이지 않으면 이 화면을 다시 열어 새로 불을 피워 주세요.'
+                : '새로고침해 주세요.'));
             return;
         }
         show('방송 서버와 연결이 끊어졌어요. 다시 연결하고 있어요…');
@@ -223,8 +272,18 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
             }
         }
 
+        // 시청자가 들어올 때마다 목록을 새로 받는다: 방송을 켤 때 받은 TURN 자격 증명은 늦게 온 시청자에게 이미 만료돼 있을 수 있다.
         function addViewer(viewerId) {
-            var pc = new RTCPeerConnection({ iceServers: window.ICE_SERVERS });
+            return loadIceServers(liveId).then(function (ice) {
+                // 목록을 받는 사이 방송이 끝났거나 이 접속이 끊겼으면 그만둔다. 피어를 등록해 두면 보내지 못한 offer 를
+                // 보낸 것으로 잘못 알게 된다. 다시 접속하면 서버가 viewer-joined 를 또 보내므로 그때 새로 시작한다.
+                if (finished || socket !== ws || socket.readyState !== WebSocket.OPEN || peers[viewerId]) { return; }
+                return connectViewer(viewerId, ice);
+            });
+        }
+
+        function connectViewer(viewerId, ice) {
+            var pc = new RTCPeerConnection({ iceServers: ice.iceServers });
             peers[viewerId] = pc;
             stream.getTracks().forEach(function (track) { pc.addTrack(track, stream); });
             pc.onicecandidate = function (event) {
@@ -237,11 +296,47 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
                     if (peers[viewerId] === pc) { removeViewer(viewerId); }
                 }
             };
-            pc.createOffer().then(function (offer) {
+            scheduleRefresh(viewerId, pc, ice.refreshAfterSeconds);
+            return sendOffer(viewerId, pc);
+        }
+
+        function sendOffer(viewerId, pc, options) {
+            return pc.createOffer(options).then(function (offer) {
                 return pc.setLocalDescription(offer);
             }).then(function () {
                 send({ type: 'offer', viewerId: viewerId, sdp: pc.localDescription.sdp });
             });
+        }
+
+        // TURN 자격 증명이 만료되면 중계 중인 연결이 끊기므로, 그 전에 새 자격 증명으로 ICE 를 다시 시작한다.
+        // 새 경로가 이어질 때까지 옛 경로로 계속 보내므로 영상은 멈추지 않는다. 중계가 꺼진 설정이면(null) 할 일이 없다.
+        function scheduleRefresh(viewerId, pc, seconds) {
+            cancelRefresh(viewerId);
+            if (!seconds) { return; }
+            var timer = setTimeout(function () {
+                if (finished || peers[viewerId] !== pc) { return; }
+                loadIceServers(liveId).then(function (ice) {
+                    if (finished || peers[viewerId] !== pc) { return; }
+                    // 신호를 보낼 수 없거나 TURN 을 받지 못했으면 지금 연결을 건드리지 않고 잠시 뒤 다시 한다
+                    if (ice.relayMissed || pc.signalingState !== 'stable' || !ws || ws.readyState !== WebSocket.OPEN) {
+                        scheduleRefresh(viewerId, pc, 60);
+                        return;
+                    }
+                    pc.setConfiguration({ iceServers: ice.iceServers });
+                    scheduleRefresh(viewerId, pc, ice.refreshAfterSeconds);
+                    return sendOffer(viewerId, pc, { iceRestart: true });
+                }).catch(function (e) { console.warn(e); });
+            }, seconds * 1000);
+            refreshes[viewerId] = { timer: timer, due: Date.now() + seconds * 1000 };
+        }
+
+        // 중계는 양쪽의 자격 증명을 함께 쓰므로 먼저 만료되는 쪽에 맞춘다. 시청자가 이번에 받지 못했거나(1분 뒤 다시)
+        // 수명이 얼마 남지 않은 것을 받았으면 이쪽 예정보다 이르다. 시청자가 보낸 값이라 1분보다 자주 하지는 않는다.
+        function hastenRefresh(viewerId, pc, seconds) {
+            var planned = refreshes[viewerId];
+            if (!planned || typeof seconds !== 'number') { return; }
+            var wait = Math.max(60, seconds);
+            if (Date.now() + wait * 1000 < planned.due) { scheduleRefresh(viewerId, pc, wait); }
         }
 
         var queue = Promise.resolve();
@@ -253,12 +348,20 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
                     attempts = 0;
                     message.hidden = true;
                 } else if (msg.type === 'viewer-joined') {
-                    if (!peers[msg.viewerId]) { addViewer(msg.viewerId); } // 다시 접속하면 이미 연결된 시청자도 다시 알려 온다.
+                    if (!pc) { return addViewer(msg.viewerId); }
+                    // 다시 접속하면 이미 연결된 시청자도 다시 알려 온다. 답을 받지 못한 offer 는 접속이 끊긴 사이 사라졌을 수
+                    // 있으므로 다시 보낸다(첫 offer 와 ICE 재시작 모두). 그사이 모은 후보도 이 SDP 에 들어 있다.
+                    if (pc.signalingState === 'have-local-offer') {
+                        send({ type: 'offer', viewerId: msg.viewerId, sdp: pc.localDescription.sdp });
+                    }
                 } else if (msg.type === 'ended') {
                     showEnded();
                 } else if (msg.type === 'viewer-left') {
                     removeViewer(msg.viewerId);
                 } else if (msg.type === 'answer' && pc) {
+                    hastenRefresh(msg.viewerId, pc, msg.refreshAfterSeconds);
+                    // 다시 보낸 offer 에는 답이 두 번 올 수 있다. 이미 받은 답이면 넘긴다
+                    if (pc.signalingState !== 'have-local-offer') { return; }
                     return pc.setRemoteDescription({ type: 'answer', sdp: msg.sdp });
                 } else if (msg.type === 'candidate' && pc) {
                     return pc.addIceCandidate(msg.candidate);

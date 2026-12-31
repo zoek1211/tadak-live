@@ -3,6 +3,7 @@ package kr.devcourse.chzzk.report;
 import kr.devcourse.chzzk.member.AccountDeletionService;
 import kr.devcourse.chzzk.member.AccountDeletionSettings;
 import kr.devcourse.chzzk.member.Member;
+import kr.devcourse.chzzk.member.MemberLockTimeoutException;
 import kr.devcourse.chzzk.member.MemberPrincipal;
 import kr.devcourse.chzzk.member.MemberService;
 import org.slf4j.Logger;
@@ -82,6 +83,15 @@ class AdminMemberController {
     @ExceptionHandler(InvalidProxyDeletionException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     String invalid(InvalidProxyDeletionException e, Model model) {
+        model.addAttribute("memberError", e.getMessage());
+        model.addAttribute("reports", reports.open());
+        return "moderation/admin-reports";
+    }
+
+    /** 그 회원의 다른 처리를 기다리다 시간 초과(#179): 탈퇴시키지 않았으므로 같은 화면의 폼 옆에 503 으로 알린다. */
+    @ExceptionHandler(MemberLockTimeoutException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    String lockTimeout(MemberLockTimeoutException e, Model model) {
         model.addAttribute("memberError", e.getMessage());
         model.addAttribute("reports", reports.open());
         return "moderation/admin-reports";

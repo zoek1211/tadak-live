@@ -121,7 +121,7 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
 3. 출력에 나오는 `https://<임의이름>.trycloudflare.com` 주소를 휴대폰에서 열고, 로그인한 뒤 **불 피우기** 로 방송을 시작합니다.
 4. 컴퓨터 브라우저의 목록 "지금 타는 중"에서 그 라이브를 눌러 시청합니다.
 
-서로 다른 네트워크라 영상이 안 오면 TURN 서버를 설정하세요([환경변수](#환경변수)). 직접 HTTPS(자체 서명 키스토어)와 카메라 권한 문제 해결은 [과제 문서의 휴대폰 연결 방법](docs/chzzk-assignment-README.md#휴대폰-연결-방법)에 있습니다.
+서로 다른 네트워크라 영상이 안 오면 [TURN 중계](#turn-중계-켜기)를 켜세요. 직접 HTTPS(자체 서명 키스토어)와 카메라 권한 문제 해결은 [과제 문서의 휴대폰 연결 방법](docs/chzzk-assignment-README.md#휴대폰-연결-방법)에 있습니다.
 
 ## 후원 켜기
 
@@ -229,7 +229,7 @@ kubectl -n tadak exec deploy/postgres -- env PGOPTIONS='-c default_transaction_r
 | 파일 | 역할 |
 | --- | --- |
 | [legal/LegalController.java](src/main/java/kr/devcourse/chzzk/legal/LegalController.java) | `GET /privacy`, `GET /terms`(이용약관, 가입 시 필수 동의), `GET /support` |
-| [legal/LegalProperties.java](src/main/java/kr/devcourse/chzzk/legal/LegalProperties.java) | 연락 이메일 `chzzk.legal.contact-email`(환경변수 `CHZZK_LEGAL_CONTACT_EMAIL`, 기본 `support@zoek.im`), 시행일 `chzzk.legal.effective-date`, 탈퇴 안내·처리 범위를 고르는 `chzzk.account.deletion-enabled`, 중계 서버 안내를 고르는 `chzzk.ice.turn-url` |
+| [legal/LegalProperties.java](src/main/java/kr/devcourse/chzzk/legal/LegalProperties.java) | 연락 이메일 `chzzk.legal.contact-email`(환경변수 `CHZZK_LEGAL_CONTACT_EMAIL`, 기본 `support@zoek.im`), 시행일 `chzzk.legal.effective-date`, 탈퇴 안내·처리 범위를 고르는 `chzzk.account.deletion-enabled`, 중계 서버 안내를 고르는 TURN 키 설정(`live.TurnSettings`) |
 
 처리방침은 코드가 실제로 저장하는 것만 적습니다. **저장하는 항목을 바꾸는 PR은 [privacy.html](src/main/resources/templates/legal/privacy.html)과 시행일도 함께 고칩니다.**
 
@@ -273,6 +273,18 @@ kubectl -n tadak exec deploy/postgres -- psql -U chzzk -d chzzk -c "update membe
 
 **감사 기록.** 이용 정지와 대리 탈퇴는 실행 기록에 운영자·대상의 회원 번호를 남깁니다(`kubectl -n tadak logs -l app=chzzk --prefix --tail=-1 | grep -E '이용 정지:|대리 탈퇴:'`). 파드가 여러 개라 `deploy/chzzk` 로 보면 그중 하나만 보이므로 라벨로 전부 봅니다(`--tail=-1` 이 없으면 라벨로 볼 때 파드마다 마지막 10줄만 나옵니다). 파드 로그라 그 파드가 없어지면 함께 사라집니다: 재배포, HPA가 파드를 줄일 때, 파드 재시작. 오래 남겨야 하는 기록이 아니라 "방금 누가 처리했나"를 보는 용도입니다.
 
+### TURN 중계 켜기
+
+셀룰러처럼 기기끼리 직접 연결되지 않는 네트워크에서는 [Cloudflare Realtime TURN](https://developers.cloudflare.com/realtime/turn/)이 라이브 영상을 중계합니다. 직접 연결이 되면 쓰지 않습니다. 키가 없으면 STUN만 쓰고, 배포는 그대로 됩니다.
+
+1. Cloudflare 대시보드 → **Realtime** → **TURN Server** 에서 TURN 키를 만들고 키 ID와 비밀 토큰을 적어 둡니다. 토큰은 만들 때 한 번만 보입니다.
+2. GitHub 저장소 → Settings → Secrets and variables → Actions 에 `CHZZK_TURN_KEY_ID`(키 ID), `CHZZK_TURN_KEY_API_TOKEN`(토큰)을 넣습니다.
+3. `gh workflow run deploy.yml` 로 다시 배포합니다. 끄려면 두 Secret을 지우고 다시 배포합니다.
+
+확인: 방송 중인 라이브 번호로 `curl -s https://<주소>/live/<번호>/ice-servers` 를 부르면 `turn:turn.cloudflare.com` 주소가 나옵니다. 안 나오면 파드 로그에서 `TURN` 을 찾습니다.
+
+요금은 Cloudflare가 시청자·방송자에게 내보낸 중계 트래픽에 붙습니다(무료 구간 1,000GB를 넘으면 1GB에 0.05달러, [공식 FAQ](https://developers.cloudflare.com/realtime/turn/faq/) 2026-12-31 확인). 자격 증명은 방송마다 하나씩 발급하고 방송이 끝나면 무효로 만들지만, 방송 중에는 시청자가 꺼내 다른 데 쓸 수 있습니다. 남는 위험은 [ADR 0007](docs/adr/0007-cloudflare-turn-with-per-live-credentials.md)에 있습니다.
+
 ### 비밀 값과 결제 정보
 
 저장소에는 실제 비밀 값과 결제 정보가 없습니다. 이름만 적어 두고 값은 아래 위치에만 있습니다.
@@ -281,7 +293,7 @@ kubectl -n tadak exec deploy/postgres -- psql -U chzzk -d chzzk -c "update membe
 | --- | --- |
 | CI 배포용 SSH 비밀 키 | GitHub Secret `VM_SSH_KEY`(만든 사람 컴퓨터의 `~/.ssh/tadak_deploy` 에서 사용자가 직접 입력) |
 | 토스 테스트 키 | GitHub Secret `TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY`(사용자가 직접 입력) |
-| TURN 자격 증명(선택) | GitHub Secret `CHZZK_TURN_URL`, `CHZZK_TURN_USERNAME`, `CHZZK_TURN_CREDENTIAL` |
+| Cloudflare TURN 키(선택) | GitHub Secret `CHZZK_TURN_KEY_ID`, `CHZZK_TURN_KEY_API_TOKEN`(사용자가 직접 입력, [TURN 중계 켜기](#turn-중계-켜기)) |
 | 운영자(회원 번호:아이디) | GitHub Secret `CHZZK_ADMINS`(사용자가 직접 입력, [운영자 설정](#운영자-설정과-신고-처리)) |
 | VM 주소·호스트 키(공개 정보) | GitHub 변수 `TADAK_HOST`, `VM_SSH_KNOWN_HOSTS` |
 | VM의 실행 설정 | VM `/opt/tadak/.env`(권한 600, Caddy 주소) |
@@ -514,6 +526,7 @@ Windows·macOS용 앱입니다. 공개 서버의 [방송 목록 API](#방송-목
 - **목록으로 돌아가기:** 웹 화면 맨 위의 **"앱 목록으로"** 막대나 로고를 누릅니다. 뒤로 가기는 macOS `⌘[`·트랙패드 스와이프, Windows `Alt+←`, 마우스 뒤로 버튼입니다.
 - **브라우저로 열기:** 막대 오른쪽에 있습니다. 앱 창에서 막히는 일이 있으면 지금 화면을 기본 브라우저로 엽니다. 라이브 카드와 플레이어에도 같은 버튼이 있습니다.
 - **장작 넣기:** 결제는 앱 안에서 하지 않습니다. **브라우저에서 장작 넣기**를 누르면 그 방송이 기본 브라우저에서 열립니다(브라우저에서 로그인이 필요할 수 있습니다).
+- **불 피우기(macOS):** 처음 열면 macOS가 카메라와 마이크를 쓸지 묻습니다. 거절했다면 **시스템 설정 → 개인정보 보호 및 보안 → 카메라, 마이크**(macOS 12 이하는 **시스템 환경설정 → 보안 및 개인 정보 보호**)에서 각각 Tadak Live를 켠 뒤 앱을 완전히 끄고 다시 여세요. 카메라를 쓸 수 없다고 나오는 예전 앱은 새 설치 파일로 다시 설치하거나 **브라우저로 열기**를 쓰면 됩니다.
 - 예전에 설치한 앱은 웹 화면을 새 창으로 엽니다. 새 설치 파일을 받아 다시 설치하면 위 방식으로 바뀝니다.
 
 | 운영체제 | 파일 |
@@ -534,7 +547,7 @@ VITE_TADAK_API_BASE=http://localhost:8080 pnpm tauri dev         # 로컬 서버
 pnpm tauri build --target universal-apple-darwin --bundles dmg   # macOS 설치 파일
 ```
 
-개발 모드(`pnpm tauri dev`)의 앱 화면은 `http://localhost:1420` 이라 서버가 그리는 "앱 목록으로" 막대의 주소(`tauri://localhost/`)와 다릅니다. 막대는 빌드한 앱에서 확인하고, 개발 모드에서는 뒤로 가기로 돌아오세요.
+개발 모드(`pnpm tauri dev`)의 앱 화면은 `http://localhost:1420` 이라 서버가 그리는 "앱 목록으로" 막대의 주소(`tauri://localhost/`)와 다릅니다. 막대는 빌드한 앱에서 확인하고, 개발 모드에서는 뒤로 가기로 돌아오세요. macOS의 불 피우기도 빌드한 앱에서 확인합니다(카메라·마이크 선언은 `tauri build` 가 앱을 만들 때 들어갑니다).
 
 ## 모바일 앱(개발 중)
 
@@ -567,7 +580,7 @@ APPLE_DEVELOPMENT_TEAM=<팀 ID> pnpm tauri ios run "<iPhone 이름>"   # USB로 
 
 ## 환경변수
 
-모두 선택 사항이고, 예시는 [.env.example](.env.example)에 있습니다. 비밀 값(TURN 자격 증명, 키스토어 비밀번호, 토스 시크릿 키)은 커밋하지 말고 실행 환경에서만 설정하세요. 변수 이름의 `CHZZK_` 접두어는 출발점이었던 과제 이름을 그대로 쓴 것입니다.
+모두 선택 사항이고, 예시는 [.env.example](.env.example)에 있습니다. 비밀 값(TURN 키, 키스토어 비밀번호, 토스 시크릿 키)은 커밋하지 말고 실행 환경에서만 설정하세요. 변수 이름의 `CHZZK_` 접두어는 출발점이었던 과제 이름을 그대로 쓴 것입니다.
 
 | 변수 | 기본값 | 설명 |
 | --- | --- | --- |
@@ -577,7 +590,7 @@ APPLE_DEVELOPMENT_TEAM=<팀 ID> pnpm tauri ios run "<iPhone 이름>"   # USB로 
 | `CHZZK_VIEWER_CAPACITY` | `5` | 라이브 하나를 동시에 볼 수 있는 시청자 수 |
 | `CHZZK_BROADCASTER_JOIN_TIMEOUT` | `30s` | 라이브를 시작한 뒤 방송자가 접속해야 하는 제한 시간 |
 | `CHZZK_STUN_URL` | `stun:stun.l.google.com:19302` | WebRTC STUN 서버 |
-| `CHZZK_TURN_URL` / `CHZZK_TURN_USERNAME` / `CHZZK_TURN_CREDENTIAL` | (없음) | TURN 서버. 서로 다른 네트워크 사이 연결이 필요할 때만 |
+| `CHZZK_TURN_KEY_ID` / `CHZZK_TURN_KEY_API_TOKEN` | (없음) | Cloudflare Realtime TURN 키. 둘 다 있어야 중계가 켜지고, 없으면 STUN만 씀([TURN 중계 켜기](#turn-중계-켜기)) |
 | `CHZZK_SSL_ENABLED` | `false` | `true` 면 앱이 직접 HTTPS로 서비스(공개 서버는 Caddy가 HTTPS를 맡아 끔) |
 | `CHZZK_SSL_KEY_STORE` / `CHZZK_SSL_KEY_STORE_PASSWORD` / `CHZZK_SSL_KEY_STORE_TYPE` | (없음) / (없음) / `PKCS12` | HTTPS 키스토어 |
 | `TOSS_CLIENT_KEY` / `TOSS_SECRET_KEY` | (없음) | 토스페이먼츠 테스트 키. 둘 다 있어야 후원이 켜짐 |
@@ -611,6 +624,7 @@ APPLE_DEVELOPMENT_TEAM=<팀 ID> pnpm tauri ios run "<iPhone 이름>"   # USB로 
   - [송출 키 대신 로그인한 소유자 검사](docs/adr/0002-live-owner-session-replaces-broadcast-key.md)
   - [토스 테스트 결제와 서버 승인 확인](docs/adr/0003-toss-test-payment-with-server-confirmation.md)
   - [클러스터 모드: 공유 저장소와 Redis 중계](docs/adr/0004-cluster-mode-with-shared-stores-and-redis-relay.md)
+  - [Cloudflare TURN 과 라이브별 단기 자격 증명](docs/adr/0007-cloudflare-turn-with-per-live-credentials.md)
 - 용어: [GLOSSARY.md](GLOSSARY.md)
 
 ## 이 프로젝트의 출발점
