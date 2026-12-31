@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.servlet.http.Cookie;
 import java.nio.file.Path;
 import kr.devcourse.chzzk.member.MemberService;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,6 +99,48 @@ class LoginStatusApiTest {
                 .andExpect(status().is3xxRedirection());
 
         assertFirst401ThenFalse(app);
+    }
+
+    @Test
+    void 로그인_유지_쿠키만_있어도_참이고_쓰지_못할_세션을_만들지_않는다() throws Exception {
+        Cookie remembered = rememberedCookie("remembered170");
+
+        // 앱을 껐다 켠 직후: 세션 쿠키는 사라지고 로그인 유지 쿠키만 남는다. 앱은 응답의 새 세션 쿠키를 버리므로
+        // 물을 때마다 세션이 만들어지면 아무도 쓰지 못하는 세션이 만료될 때까지 쌓인다
+        mvc.perform(get("/api/login-status").cookie(remembered).accept(MediaType.APPLICATION_JSON))
+                .andExpect(content().json("{\"loggedIn\":true}", JsonCompareMode.STRICT))
+                .andExpect(result -> assertThat(result.getRequest().getSession(false)).isNull());
+    }
+
+    @Test
+    void 로그인_유지로_물어도_원래_있던_세션은_그대로다() throws Exception {
+        Cookie remembered = rememberedCookie("remembered171");
+        MockHttpSession anonymous = new MockHttpSession();
+        String id = anonymous.getId();
+
+        // 세션 번호가 바뀌면 앱은 새 번호를 받지 못해 웹뷰가 들고 있던 세션을 잃는다
+        mvc.perform(get("/api/login-status").session(anonymous).cookie(remembered))
+                .andExpect(content().json("{\"loggedIn\":true}", JsonCompareMode.STRICT));
+
+        assertThat(anonymous.getId()).isEqualTo(id);
+        assertThat(anonymous.getAttributeNames().hasMoreElements()).isFalse();
+    }
+
+    @Test
+    void 로그아웃해_토큰이_지워진_로그인_유지_쿠키는_거짓이다() throws Exception {
+        Cookie remembered = rememberedCookie("remembered172");
+        mvc.perform(post("/logout").cookie(remembered));
+
+        mvc.perform(get("/api/login-status").cookie(remembered))
+                .andExpect(content().json("{\"loggedIn\":false}", JsonCompareMode.STRICT));
+    }
+
+    /** 가입한 뒤 앱에서 로그인해 받은 로그인 유지 쿠키. */
+    private Cookie rememberedCookie(String loginId) throws Exception {
+        signUp(loginId);
+        return mvc.perform(post("/login").header("User-Agent", "Mozilla/5.0 TadakLiveApp (macos)")
+                        .param("username", loginId).param("password", "password1"))
+                .andReturn().getResponse().getCookie("remember-me");
     }
 
     /** 정해 둔 아이디로 가입하고 로그인된 세션을 돌려준다(MemberSessions 는 아이디를 알려 주지 않는다). */
