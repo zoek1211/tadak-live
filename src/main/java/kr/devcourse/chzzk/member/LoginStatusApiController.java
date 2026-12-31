@@ -23,8 +23,8 @@ class LoginStatusApiController {
     /**
      * 요청의 세션이 로그인된 회원의 것인지 답한다.
      *
-     * <p>탈퇴·이용 정지된 회원의 남은 세션으로 처음 물으면 여기까지 오지 않는다: DeletedMemberFilter 가 세션을 끊고 401 로 답한다
-     * (Accept: application/json 요청 기준). 세션이 없어진 다음 요청부터 200 과 거짓이다. 부르는 쪽은 401 도 비로그인으로 봐야 한다.
+     * <p>탈퇴·이용 정지된 회원의 남은 세션으로 물으면 여기까지 오지 않는다: DeletedMemberFilter 가 401 로 답한다. 세션은 다음 화면 요청이
+     * 끝내고(부르는 앱이 응답의 쿠키를 버린다, #187), 그다음부터 200 과 거짓이다. 부르는 쪽은 401 도 비로그인으로 봐야 한다.
      */
     @GetMapping("/api/login-status")
     ResponseEntity<LoginStatus> loginStatus(@AuthenticationPrincipal MemberPrincipal principal) {

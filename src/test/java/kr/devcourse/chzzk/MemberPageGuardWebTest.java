@@ -88,6 +88,18 @@ class MemberPageGuardWebTest {
     }
 
     @Test
+    void 가입하면_바로_로그인되므로_CSRF_쿠키도_바뀐다() throws Exception {
+        // 앞 회원의 세션이 만료된 브라우저에서 다른 사람이 가입해도 앞 회원의 화면이 되살아나면 안 된다.
+        // 가입은 로그인 필터를 지나지 않아 AuthController 가 직접 바꾼다
+        Cookie token = new Cookie("XSRF-TOKEN", "token-before");
+
+        mvc.perform(post("/signup").cookie(token).param("_csrf", token.getValue())
+                        .param("loginId", "guardjoin").param("password", "password1").param("nickname", "새손님")
+                        .param("agreeTerms", "true"))
+                .andExpect(status().is3xxRedirection()).andExpect(cookie().maxAge("XSRF-TOKEN", 0));
+    }
+
+    @Test
     void 로그인과_로그아웃은_CSRF_쿠키를_바꾼다() throws Exception {
         MockHttpSession me = signUp("guardcsrf");
         // TestWeb 이 요청마다 실어 주는 토큰 대신, 브라우저처럼 쿠키와 폼 필드로 보낸다

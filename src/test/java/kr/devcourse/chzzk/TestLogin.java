@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 final class TestLogin {
 
     private static final AtomicInteger SEQ = new AtomicInteger();
-    private static final String CSRF = "test-csrf-token";
+    static final String CSRF = "test-csrf-token";
 
     private TestLogin() {
     }

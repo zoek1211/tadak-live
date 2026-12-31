@@ -42,7 +42,7 @@ class RememberedSessionFilterTest {
             return false;
         });
 
-        new RememberedSessionFilter(logins).doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+        new RememberedSessionFilter(logins, mock(CsrfTokenRotation.class)).doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
 
         assertThat(request.getSession().getAttribute(KEY)).isSameAs(passwordLogin);
     }

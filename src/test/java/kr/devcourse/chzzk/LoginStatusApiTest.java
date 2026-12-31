@@ -5,6 +5,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -80,16 +82,16 @@ class LoginStatusApiTest {
     }
 
     @Test
-    void 이용_정지된_회원의_남은_세션은_처음에는_401이고_그다음부터_거짓이다() throws Exception {
+    void 이용_정지된_회원의_남은_세션은_401이고_화면_요청이_정리한_뒤에는_거짓이다() throws Exception {
         MockHttpSession app = signUp("suspended170");
 
         members.suspend(members.findByLoginId("suspended170").orElseThrow().getId());
 
-        assertFirst401ThenFalse(app);
+        assert401UntilPageRequest(app);
     }
 
     @Test
-    void 탈퇴한_회원의_남은_세션도_처음에는_401이고_그다음부터_거짓이다() throws Exception {
+    void 탈퇴한_회원의_남은_세션도_401이고_화면_요청이_정리한_뒤에는_거짓이다() throws Exception {
         MockHttpSession web = signUp("deleted170");
         MockHttpSession app = (MockHttpSession) mvc.perform(post("/login")
                         .param("username", "deleted170").param("password", "password1"))
@@ -98,7 +100,7 @@ class LoginStatusApiTest {
         mvc.perform(post("/account/delete").session(web).param("password", "password1"))
                 .andExpect(status().is3xxRedirection());
 
-        assertFirst401ThenFalse(app);
+        assert401UntilPageRequest(app);
     }
 
     @Test
@@ -151,10 +153,22 @@ class LoginStatusApiTest {
                 .andReturn().getRequest().getSession(false);
     }
 
-    /** 앱과 같은 헤더로 두 번 묻는다. 첫 요청은 DeletedMemberFilter 가 세션을 끊으며 답해 컨트롤러까지 오지 않는다. */
-    private void assertFirst401ThenFalse(MockHttpSession app) throws Exception {
-        mvc.perform(get("/api/login-status").session(app).accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isUnauthorized());
+    /**
+     * 앱은 응답의 쿠키를 버린다. 여기서 세션을 끝내면 CSRF 쿠키가 바뀐 것을 웹뷰가 모르므로(#187) 몇 번을 물어도 401 로 답만 하고,
+     * 쿠키를 받는 다음 화면 요청이 세션을 끝내며 토큰을 바꾼다.
+     */
+    private void assert401UntilPageRequest(MockHttpSession app) throws Exception {
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(get("/api/login-status").session(app).accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(cookie().doesNotExist("XSRF-TOKEN"));
+        }
+        assertThat(app.isInvalid()).isFalse();
+
+        // 세션은 남아 있어도 쓸 수 없다: 다른 요청은 모두 그 자리에서 끊긴다
+        mvc.perform(get("/account").session(app))
+                .andExpect(redirectedUrl("/login"))
+                .andExpect(cookie().maxAge("XSRF-TOKEN", 0));
         assertThat(app.isInvalid()).isTrue();
         // 앱은 옛 쿠키를 계속 보내지만 서버에는 그 세션이 없다
         mvc.perform(get("/api/login-status").accept(MediaType.APPLICATION_JSON))

@@ -20,6 +20,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * 이미 열린 WebSocket 연결은 필터를 다시 지나지 않아 끊지 않는다(DeletedMemberFilter 와 같은 한계).
  *
  * <p>되살린 세션의 요청에만 기본 키 조회가 한 번 는다. 비로그인과 비밀번호로 로그인한 세션은 조회하지 않는다.
+ * CsrfFilter 뒤에 둔다(SecurityConfig): 로그인이 끝나면 CSRF 토큰도 바꾸는데, 검사 전에 바꾸면 옳은 토큰으로 온 이 요청이 403 이 된다.
  * 스프링 빈으로 등록하지 않는다(DeletedMemberFilter 와 같은 이유).
  */
 class RememberedSessionFilter extends OncePerRequestFilter {
@@ -28,8 +29,11 @@ class RememberedSessionFilter extends OncePerRequestFilter {
 
     private final RememberedLoginService logins;
 
-    RememberedSessionFilter(RememberedLoginService logins) {
+    private final CsrfTokenRotation csrfTokens;
+
+    RememberedSessionFilter(RememberedLoginService logins, CsrfTokenRotation csrfTokens) {
         this.logins = logins;
+        this.csrfTokens = csrfTokens;
     }
 
     @Override
@@ -38,8 +42,13 @@ class RememberedSessionFilter extends OncePerRequestFilter {
         if (SecurityContextHolder.getContext().getAuthentication() instanceof RememberedAuthentication remembered
                 && !logins.isActive(remembered.tokenHash())) {
             SecurityContextHolder.clearContext();
-            // SignalingConfig 는 세션에서 직접 로그인 정보를 읽으므로 이 요청의 컨텍스트만 비워서는 부족하다
-            removeFromSession(request.getSession(false), remembered);
+            // 앱의 로그인 확인은 Set-Cookie 를 버리므로 답만 비로그인으로 하고, 정리는 다음 화면 요청에 맡긴다(DeletedMemberFilter 와 같다)
+            if (!SecurityConfig.LOGIN_STATUS.matches(request)) {
+                // SignalingConfig 는 세션에서 직접 로그인 정보를 읽으므로 이 요청의 컨텍스트만 비워서는 부족하다
+                removeFromSession(request.getSession(false), remembered);
+                // 되살아난 옛 화면이 로그인이 끝난 것을 알게 한다(#187)
+                csrfTokens.rotate(request, response);
+            }
         }
         chain.doFilter(request, response);
     }

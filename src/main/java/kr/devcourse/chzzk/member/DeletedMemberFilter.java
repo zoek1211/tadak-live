@@ -12,8 +12,6 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
-import org.springframework.security.web.csrf.CsrfLogoutHandler;
-import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -40,11 +38,11 @@ class DeletedMemberFilter extends OncePerRequestFilter {
 
     private final MemberRepository members;
     private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
-    private final CsrfLogoutHandler csrfLogoutHandler;
+    private final CsrfTokenRotation csrfTokens;
 
-    DeletedMemberFilter(MemberRepository members, CsrfTokenRepository csrfTokens) {
+    DeletedMemberFilter(MemberRepository members, CsrfTokenRotation csrfTokens) {
         this.members = members;
-        this.csrfLogoutHandler = new CsrfLogoutHandler(csrfTokens);
+        this.csrfTokens = csrfTokens;
     }
 
     @Override
@@ -63,9 +61,16 @@ class DeletedMemberFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        // POST /logout 과 같은 정리: 세션을 끝내고, 보안 컨텍스트를 비우고, CSRF 토큰을 지운다(되살아난 옛 화면을 가리는 기준, #187)
+        // 앱의 로그인 확인은 응답의 Set-Cookie 를 버린다. 여기서 정리하면 CSRF 쿠키가 바뀐 것을 웹뷰가 끝내 모르므로(#187)
+        // 비로그인(401)이라고 답만 하고, 세션은 다음 화면 요청이 여기를 지날 때 끝낸다. 그 사이의 다른 요청도 모두 여기서 막힌다
+        if (SecurityConfig.LOGIN_STATUS.matches(request)) {
+            SecurityContextHolder.clearContext();
+            response.sendError(HttpStatus.UNAUTHORIZED.value());
+            return;
+        }
+        // POST /logout 과 같은 정리: 세션을 끝내고, 보안 컨텍스트를 비우고, CSRF 토큰을 바꾼다(되살아난 옛 화면을 가리는 기준, #187)
         logoutHandler.logout(request, response, authentication);
-        csrfLogoutHandler.logout(request, response, authentication);
+        csrfTokens.rotate(request, response);
         if (expectsStatusOnly(request)) {
             response.sendError(HttpStatus.UNAUTHORIZED.value());
         } else {
