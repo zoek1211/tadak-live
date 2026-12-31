@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import source from "../src-tauri/src/external_links.js?raw"; // 실행하지 않고 글자로 읽는다(Vite raw)
 import contract from "./external-links.json";
 
@@ -12,7 +12,14 @@ let doc: Document;
 
 /** 스크립트를 가짜 window 와 새 문서로 실행한다. 지금 페이지 주소는 pageUrl. */
 function install(pageUrl = "https://tadak.zoek.im/signup") {
-  const fakeWindow = { location: { href: pageUrl }, open: undefined as unknown } as unknown as Window & { location: { href: string } };
+  const events = new EventTarget(); // beforeunload 처리기를 다는 곳. 진짜 window 에 남기지 않는다
+  const fakeWindow = {
+    location: { href: pageUrl },
+    open: undefined as unknown,
+    addEventListener: events.addEventListener.bind(events),
+    dispatchEvent: events.dispatchEvent.bind(events),
+    setTimeout: setTimeout.bind(globalThis),
+  } as unknown as Window & { location: { href: string } };
   new Function("window", "document", source)(fakeWindow, doc);
   return fakeWindow;
 }
@@ -56,6 +63,20 @@ describe("external_links.js", () => {
     const w = install();
     expect(click("mailto:help@zoek.im")).toBe(true);
     expect(w.location.href).toBe("tadak-external:mailto%3Ahelp%40zoek.im");
+  });
+
+  it("브라우저로 넘기는 이동은 화면을 떠나는 것이 아니라, 방송 중이어도 떠날지 묻지 않는다", () => {
+    vi.useFakeTimers();
+    const w = install();
+    const page = vi.fn((event: Event) => event.preventDefault()); // 불 피우기 화면이 방송 중에 다는 처리기
+    w.addEventListener("beforeunload", page);
+    const leave = () => w.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+    click("https://example.com/a");
+    expect(leave()).toBe(true); // 막히지 않음 = 묻지 않음
+    vi.advanceTimersByTime(1_000);
+    expect(leave()).toBe(false); // 진짜로 떠날 때는 묻는다
+    vi.useRealTimers();
   });
 
   it.each([

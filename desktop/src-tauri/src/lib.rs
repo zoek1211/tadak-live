@@ -1,27 +1,35 @@
 //! 타닥 라이브 앱(데스크톱·모바일). 화면 로직은 프런트엔드(TypeScript)에 있고, 여기서는 플러그인을 붙이고
-//! 모바일 메인 창을 만든다(이동 규칙, 새 창 요청 우회, iOS 스와이프 뒤로 가기·당겨서 새로 고침, 앱 표시 User-Agent).
-//! 스펙: SPEC-mobile-app.md 가정 6·9.
+//! 메인 창을 만든다(이동 규칙, 새 창 요청 우회, 뒤로 가기, iOS 당겨서 새로 고침, 앱 표시 User-Agent).
+//! 스펙: SPEC-mobile-app.md 가정 6·9, SPEC-desktop-app.md 가정 5.
+mod app_marker;
+#[cfg(not(mobile))]
+mod desktop_window;
 #[cfg(target_os = "ios")]
 mod ios_refresh;
 mod landscape_insets;
+#[cfg(target_os = "macos")]
+mod leave_confirm;
+mod main_window;
 mod nav_policy;
 mod user_agent;
 
-/// 앱 진입점. 데스크톱은 설정 파일(tauri.conf.json)의 main 창을 쓰고, 모바일은 setup 에서 main 창을 직접 만든다.
+/// 앱 배경색(RGB). 웹뷰 바탕과 페이지 바깥(상태 표시줄·홈 바 쪽 띠, 당겼을 때 드러나는 곳)을 이 색으로 칠한다.
+/// 웹 화면의 바탕색(tokens.css `--color-paper`, 16진수로 #110905)과 같게 유지한다. 앱 화면(desktop/src/styles.css)은 이 토큰 파일을 그대로 불러온다
+const APP_BACKGROUND_RGB: (u8, u8, u8) = (0x11, 0x09, 0x05);
+
+/// 앱 진입점. main 창은 어느 플랫폼이든 setup 에서 직접 만든다: 이동 규칙과 초기화 스크립트를 설정 파일로는 붙일 수 없다.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default()
+    tauri::Builder::default()
         .plugin(tauri_plugin_os::init())
-        .plugin(tauri_plugin_opener::init());
-    // 앱 명령은 모바일에만 있다. 부를 수 있는 화면은 capabilities/mobile.json 이 main 창의 앱 로컬 화면으로 좁힌다
-    #[cfg(mobile)]
-    let builder = builder.invoke_handler(tauri::generate_handler![mobile::set_app_user_agent]);
-    builder
+        .plugin(tauri_plugin_opener::init())
+        // 부를 수 있는 화면은 capabilities 가 main 창의 앱 로컬 화면으로 좁힌다(원격 웹 화면은 부를 수 없다)
+        .invoke_handler(tauri::generate_handler![app_marker::set_app_user_agent])
         .setup(|app| {
             #[cfg(mobile)]
             mobile::create_main_window(app)?;
             #[cfg(not(mobile))]
-            let _ = app; // 데스크톱은 설정 파일의 창을 그대로 쓴다
+            desktop_window::create_main_window(app)?;
             Ok(())
         })
         .run(tauri::generate_context!())
@@ -30,73 +38,15 @@ pub fn run() {
 
 #[cfg(mobile)]
 mod mobile {
-    use crate::nav_policy::{Decision, Origin, decide};
-    use crate::user_agent::{AppPlatform, with_app_marker};
+    #[cfg(target_os = "ios")]
+    use crate::APP_BACKGROUND_RGB;
     use tauri::{App, WebviewUrl, WebviewWindowBuilder};
-    use tauri_plugin_opener::OpenerExt;
-
-    /// 서버 주소 기본값. 프런트엔드(config.ts)와 같은 값이고, 빌드할 때 VITE_TADAK_API_BASE 로 바꾼다.
-    const DEFAULT_API_BASE: &str = "https://tadak.zoek.im";
-
-    /// 앱 배경색(RGB). 웹뷰 바탕과 페이지 바깥(상태 표시줄·홈 바 쪽 띠, 당겼을 때 드러나는 곳)을 이 색으로 칠한다.
-    /// 웹 화면의 바탕색(tokens.css `--color-paper`, 16진수로 #110905)과 같게 유지한다. 앱 화면(desktop/src/styles.css)은 이 토큰 파일을 그대로 불러온다
-    const APP_BACKGROUND_RGB: (u8, u8, u8) = (0x11, 0x09, 0x05);
-
-    /// 앱 로컬 화면의 출처. iOS 는 tauri://localhost, Android 는 http(s)://tauri.localhost.
-    const LOCAL_ORIGINS: [&str; 3] = [
-        "tauri://localhost",
-        "http://tauri.localhost",
-        "https://tauri.localhost",
-    ];
-
-    /// 웹뷰 안에서 이동해도 되는 출처: 서버, 앱 로컬 화면, 그리고 디버그 빌드에서만 개발 서버.
-    fn allowed_origins(app: &App) -> Vec<Origin> {
-        // 함정: Vite 는 VITE_TADAK_API_BASE 를 .env* 파일에서도 읽지만, option_env! 는 컴파일할 때의 셸 환경 변수만 본다.
-        // 서버를 바꿀 때는 .env 파일이 아니라 셸 환경 변수로 넘겨야 두 값이 같다(CI 가 그렇게 한다). 다르면 웹 화면이 막힌다.
-        // 빈 값은 config.ts 의 `||` 처럼 기본값으로 본다
-        let api_base = option_env!("VITE_TADAK_API_BASE")
-            .filter(|base| !base.is_empty())
-            .unwrap_or(DEFAULT_API_BASE);
-        // 릴리스 빌드에서는 아래 개발 서버 줄이 빠져 mut 가 필요 없다
-        #[cfg_attr(not(debug_assertions), allow(unused_mut))]
-        let mut origins: Vec<Origin> = std::iter::once(api_base)
-            .chain(LOCAL_ORIGINS)
-            .filter_map(Origin::parse)
-            .collect();
-        // 개발 서버(pnpm tauri ios dev 는 기기에서 닿는 Mac 주소로 바꿔 넣는다)는 릴리스 빌드에 넣지 않는다
-        #[cfg(debug_assertions)]
-        if let Some(dev_url) = &app.config().build.dev_url {
-            origins.push(Origin::of(dev_url));
-        }
-        #[cfg(not(debug_assertions))]
-        let _ = app;
-        origins
-    }
 
     /// 모바일 main 창. 설정 파일에서는 만들지 않는다(tauri.ios/android.conf.json 의 "windows": []).
     /// 레이블은 capabilities/mobile.json 이 가리키는 "main" 이어야 앱 화면에 권한이 붙는다.
     pub fn create_main_window(app: &mut App) -> tauri::Result<()> {
-        let allowed = allowed_origins(app);
-        let handle = app.handle().clone();
-        let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-            // 웹뷰 바탕색. 상태 표시줄·홈 바 쪽 띠와 당겼을 때 드러나는 영역이 이 색이다. 지정하지 않으면
-            // wry 가 시스템 바탕색(다크 모드 검정, 라이트 모드 흰색)을 써서 앱 배경과 다른 띠가 생긴다.
-            // 앱 배경(APP_BACKGROUND_RGB)과 같게 맞춘다
-            .background_color({
-                let (r, g, b) = APP_BACKGROUND_RGB;
-                tauri::window::Color(r, g, b, 0xff)
-            })
-            .initialization_script(include_str!("external_links.js"))
-            .on_navigation(move |url| match decide(url, &allowed) {
-                Decision::Allow => true,
-                Decision::OpenExternal(target) => {
-                    // 열지 못해도 웹뷰는 지금 페이지에 머문다(막다른 화면이 생기지 않음)
-                    let _ = handle.opener().open_url(target.as_str(), None::<&str>);
-                    false
-                }
-                Decision::Block => false,
-            })
-            .build()?;
+        let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::default());
+        let window = crate::main_window::with_app_rules(app, builder).build()?;
         #[cfg(target_os = "ios")]
         configure_ios_webview(&window)?;
         #[cfg(not(target_os = "ios"))]
@@ -390,40 +340,5 @@ mod mobile {
                 let _: () = objc2::msg_send![&constraint, setActive: true];
             }
         }
-    }
-
-    /// 웹 화면이 시작할 때 부르는 명령: 웹뷰 기본 UA(`navigator.userAgent`)를 받아 끝에 앱 표시를 붙여 웹뷰에 넣는다.
-    /// Tauri 설정의 `userAgent` 는 UA 를 통째로 바꿔 Safari 버전 등 기본 정보가 사라지므로 쓰지 않는다.
-    /// 받은 값은 웹 화면이 보낸 것이라 검사한 뒤에만 쓴다(길이·제어문자, user_agent.rs).
-    #[tauri::command]
-    pub fn set_app_user_agent(
-        window: tauri::WebviewWindow,
-        base_user_agent: String,
-    ) -> Result<(), String> {
-        let ua =
-            with_app_marker(&base_user_agent, AppPlatform::current()).map_err(|e| e.to_string())?;
-        apply_user_agent(&window, ua)
-    }
-
-    /// iOS: WKWebView 의 customUserAgent 를 바꾼다. 이후 이 웹뷰의 모든 요청(페이지 이동·fetch) 헤더에 실린다.
-    #[cfg(target_os = "ios")]
-    fn apply_user_agent(window: &tauri::WebviewWindow, ua: String) -> Result<(), String> {
-        window
-            .with_webview(move |webview| {
-                // inner() 는 WKWebView 객체 포인터다. setCustomUserAgent: 는 공개 API(iOS 9+)이고 NSString 을 받는다
-                let wk_webview = webview.inner() as *mut objc2::runtime::AnyObject;
-                let ua = objc2_foundation::NSString::from_str(&ua);
-                unsafe {
-                    let _: () = objc2::msg_send![wk_webview, setCustomUserAgent: &*ua];
-                }
-            })
-            .map_err(|e| e.to_string())
-    }
-
-    /// Android: 아직 넣지 않는다(웹뷰 settings.userAgentString 방법은 #99 에서 확인). 적용하지 않았는데 성공을 돌려주면
-    /// 서버(#58)가 앱을 브라우저로 보는데도 아무도 모르므로, 실패로 알린다(main.ts 가 경고만 남기고 이동은 계속한다).
-    #[cfg(not(target_os = "ios"))]
-    fn apply_user_agent(_window: &tauri::WebviewWindow, _ua: String) -> Result<(), String> {
-        Err("이 플랫폼은 앱 표시 User-Agent 를 아직 지원하지 않습니다(#99)".to_string())
     }
 }

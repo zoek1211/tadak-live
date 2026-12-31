@@ -11,7 +11,8 @@ name: Desktop
 on:
   pull_request:
     paths: ["desktop/**", ".github/workflows/desktop.yml", "src/main/resources/static/css/tokens.css", "src/main/resources/static/css/base.css",
-            "src/main/resources/templates/fragments/camp.html", "src/main/resources/templates/fragments/layout.html"]
+            "src/main/resources/templates/fragments/camp.html", "src/main/resources/templates/fragments/layout.html",
+            "src/main/resources/templates/live/new.html"]
   push:
     branches: [main]
     # 여기를 바꾸면 desktop/scripts/release-scope.mjs 의 RELEASE_PATHS 도 같이 바꾼다(테스트가 비교한다)

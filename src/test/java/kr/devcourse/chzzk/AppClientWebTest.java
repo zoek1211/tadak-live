@@ -33,24 +33,35 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * 모바일 앱 화면(#58, SPEC-mobile-app.md 가정 6·9, 결정 7): User-Agent 의 앱 표시를 보고
- * 후원 영역과 머리글의 "앱 받기"를 숨기고, iOS 에서만 "앱 목록으로" 막대를 보여 준다. 오류 화면(404·403)도 같은 레이아웃이다.
+ * 앱 화면(#58·#117, SPEC-mobile-app.md 가정 6·9, 결정 7, SPEC-desktop-app.md 가정 5): User-Agent 의 앱 표시를 보고
+ * 머리글의 "앱 받기"를 숨기고, iOS·데스크톱에서 "앱 목록으로" 막대를 보여 준다. 후원 영역은 휴대폰 앱에서 숨기고,
+ * 데스크톱 앱에서는 결제 대신 브라우저로 여는 버튼을 둔다. 오류 화면(404·403)도 같은 레이아웃이다.
  */
 class AppClientWebTest {
 
     static final String BROWSER = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
     static final String IOS_APP = BROWSER + " TadakLiveApp (ios)";
     static final String ANDROID_APP = "Mozilla/5.0 (Linux; Android 15; wv) AppleWebKit/537.36 TadakLiveApp (android)";
+    static final String MAC_BROWSER = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+    static final String MACOS_APP = MAC_BROWSER + " TadakLiveApp (macos)";
+    static final String WINDOWS_APP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 TadakLiveApp (windows)";
 
     /** 후원 프래그먼트의 뿌리(fragments/donations.html). */
     static final String DONATIONS = "id=\"donations\"";
     /** "앱 목록으로" 막대. 앱 로컬 화면(iOS)으로 바로 이동한다(#55 에서 확인한 방식). */
     static final String BACK_BAR = "href=\"tauri://localhost/\"";
+    /** Windows 앱의 막대. 앱 로컬 화면의 주소가 macOS·iOS 와 다르다(Tauri 가 Windows 에서는 사용자 스킴 대신 http 를 쓴다). */
+    static final String WINDOWS_BACK_BAR = "href=\"http://tauri.localhost/\"";
+    /** 막대 오른쪽의 "브라우저로 열기"(데스크톱 앱만). */
+    static final String OPEN_IN_BROWSER = "브라우저로 열기";
+    /** 앱 안에서 결제를 시작하는 버튼과 토스 결제창 스크립트. 데스크톱 앱 화면에는 둘 다 없어야 한다. */
+    static final String PAY_BUTTON = "donation-submit";
+    static final String TOSS_SCRIPT = "js.tosspayments.com";
     /** 머리글의 "앱 받기" 링크. 지원 화면 본문에도 같은 주소가 있어 머리글 모양으로 찾는다. */
     static final String HEADER_DOWNLOAD = "<a class=\"button button-ghost\" href=\"/download\">앱 받기</a>";
     /**
      * 머리글 로고 링크의 시작 부분(#116). 막대와 주소가 같아 BACK_BAR 로는 둘을 가를 수 없으므로 class 까지 넣어 로고만 찾는다.
-     * iOS 앱은 막대처럼 앱 목록으로, 그 밖(브라우저·Android·데스크톱 웹 창)은 웹 목록으로 간다.
+     * iOS·데스크톱 앱은 막대처럼 앱 목록으로, 그 밖(브라우저·Android·앱 표시가 없는 옛 데스크톱 앱)은 웹 목록으로 간다.
      */
     static final String LOGO_TO_APP = "<a class=\"brand\" href=\"tauri://localhost/\"";
     static final String LOGO_TO_WEB = "<a class=\"brand\" href=\"/broadcasts\"";
@@ -65,6 +76,9 @@ class AppClientWebTest {
         @DynamicPropertySource
         static void properties(DynamicPropertyRegistry registry) {
             registry.add("chzzk.data-dir", () -> dataDir.resolve("mvc").toString());
+            // 후원을 켜야 결제 버튼이 그려진다. 실제 토스는 부르지 않는다(주문을 만들지 않음)
+            registry.add("chzzk.toss.client-key", () -> "test_ck_dummy");
+            registry.add("chzzk.toss.secret-key", () -> "test_sk_dummy");
         }
 
         @Autowired
@@ -78,7 +92,15 @@ class AppClientWebTest {
         }
 
         String page(String path, String userAgent) throws Exception {
+            return page(path, userAgent, null);
+        }
+
+        /** session 이 있으면 로그인한 회원으로 연다. */
+        String page(String path, String userAgent, MockHttpSession session) throws Exception {
             var request = get(path);
+            if (session != null) {
+                request.session(session);
+            }
             if (userAgent != null) {
                 request.header("User-Agent", userAgent);
             }
@@ -132,6 +154,79 @@ class AppClientWebTest {
         }
 
         @Test
+        void 데스크톱_앱은_플랫폼에_맞는_앱_목록_주소로_막대를_그린다() throws Exception {
+            for (String path : List.of("/broadcasts", "/login", recorded(), live())) {
+                assertThat(page(path, MACOS_APP)).as(path).contains(BACK_BAR, "앱 목록으로").doesNotContain(WINDOWS_BACK_BAR);
+                assertThat(page(path, WINDOWS_APP)).as(path).contains(WINDOWS_BACK_BAR, "앱 목록으로").doesNotContain(BACK_BAR);
+            }
+        }
+
+        @Test
+        void 브라우저로_열기는_데스크톱_앱의_막대에만_있다() throws Exception {
+            for (String app : List.of(MACOS_APP, WINDOWS_APP)) {
+                // 새 창 요청(target=_blank)이라야 앱이 브라우저로 넘긴다. 빈 href 는 지금 화면의 주소다
+                assertThat(page("/broadcasts", app)).as(app)
+                        .containsPattern("<a [^>]*href=\"\" target=\"_blank\"[^>]*>" + OPEN_IN_BROWSER + "</a>");
+            }
+            for (String userAgent : List.of(BROWSER, IOS_APP, ANDROID_APP, MAC_BROWSER)) {
+                assertThat(page("/broadcasts", userAgent)).as(userAgent).doesNotContain(OPEN_IN_BROWSER);
+            }
+        }
+
+        @Test
+        void 폼_제출의_결과_화면에서는_브라우저로_열기가_다시_열_수_있는_화면을_가리킨다() throws Exception {
+            // 거절된 폼은 POST 주소(/reports, /broadcasts/{id}/comments)에서 그려진다. 브라우저는 그 주소를 GET 으로 열어 405 가 된다
+            MockHttpSession member = MemberSessions.signUpAs(mvc, "거절된회원");
+            String recorded = recorded();
+            String id = recorded.substring(recorded.lastIndexOf('/') + 1);
+            for (var request : List.of(
+                    post(recorded + "/comments").param("body", " "),
+                    post("/reports").param("type", "RECORDED").param("id", id),
+                    post("/signup").param("loginId", "x").param("password", "x").param("nickname", "x"))) {
+                var response = mvc.perform(request.session(member).header("User-Agent", MACOS_APP)).andReturn().getResponse();
+                assertThat(response.getStatus()).isEqualTo(400);
+                assertThat(response.getContentAsString()).contains(BACK_BAR)
+                        .containsPattern("<a [^>]*href=\"/broadcasts\" target=\"_blank\"[^>]*>" + OPEN_IN_BROWSER + "</a>");
+            }
+        }
+
+        @Test
+        void 데스크톱_앱의_장작_넣기는_결제창_대신_그_방송을_브라우저로_연다() throws Exception {
+            MockHttpSession viewer = MemberSessions.signUpAs(mvc, "데스크톱시청자");
+            for (String path : List.of(recorded(), live())) {
+                assertThat(page(path, MAC_BROWSER, viewer)).as("브라우저 " + path).contains(PAY_BUTTON, TOSS_SCRIPT);
+                for (String app : List.of(MACOS_APP, WINDOWS_APP)) {
+                    // 로그인하지 않아도 버튼은 보인다: 브라우저의 로그인은 앱과 따로라 어차피 거기서 로그인한다
+                    for (MockHttpSession session : new MockHttpSession[] {viewer, null}) {
+                        assertThat(page(path, app, session)).as(app + " " + path)
+                                .contains(DONATIONS)
+                                .containsPattern("href=\"" + path + "#donations\"\\s+target=\"_blank\"")
+                                .doesNotContain(PAY_BUTTON).doesNotContain(TOSS_SCRIPT);
+                    }
+                }
+            }
+        }
+
+        @Test
+        void 자기_방송이면_데스크톱_앱에도_장작_넣기_버튼이_없다() throws Exception {
+            MockHttpSession owner = MemberSessions.signUpAs(mvc, "자기방송");
+            String url = mvc.perform(post("/broadcasts").session(owner).param("title", "내 녹화")
+                            .param("videoUrl", "https://example.com/v.mp4"))
+                    .andReturn().getResponse().getRedirectedUrl();
+            String html = page("/broadcasts/" + url.substring(url.lastIndexOf('/') + 1), MACOS_APP, owner);
+            assertThat(html).contains("이 방송에는 장작을 넣을 수 없어요.").doesNotContain("#donations\"");
+        }
+
+        @Test
+        void 앱_표시가_없는_옛_데스크톱_앱은_지금처럼_브라우저로_본다() throws Exception {
+            // 이미 설치된 앱은 표시 없이 웹 화면을 새 창으로 연다. 창을 닫으면 되니 막대가 필요 없고, 결제도 그 창에서 한다
+            MockHttpSession viewer = MemberSessions.signUpAs(mvc, "옛앱시청자");
+            String html = page(recorded(), MAC_BROWSER, viewer);
+            assertThat(html).contains(DONATIONS, PAY_BUTTON, TOSS_SCRIPT, HEADER_DOWNLOAD, LOGO_TO_WEB)
+                    .doesNotContain(BACK_BAR).doesNotContain(WINDOWS_BACK_BAR).doesNotContain(OPEN_IN_BROWSER);
+        }
+
+        @Test
         void 막대는_머리글에_있어_시청_화면_밖에서도_보인다() throws Exception {
             for (String path : List.of("/broadcasts", "/login", "/signup", "/terms")) {
                 assertThat(page(path, IOS_APP)).as(path).contains(BACK_BAR).contains("앱 목록으로");
@@ -143,6 +238,8 @@ class AppClientWebTest {
             assertThat(page("/broadcasts", null)).contains(HEADER_DOWNLOAD);
             assertThat(page("/broadcasts", IOS_APP)).doesNotContain(HEADER_DOWNLOAD);
             assertThat(page("/broadcasts", ANDROID_APP)).doesNotContain(HEADER_DOWNLOAD);
+            assertThat(page("/broadcasts", MACOS_APP)).doesNotContain(HEADER_DOWNLOAD);
+            assertThat(page("/broadcasts", WINDOWS_APP)).doesNotContain(HEADER_DOWNLOAD);
         }
 
         @Test
@@ -153,7 +250,14 @@ class AppClientWebTest {
         }
 
         @Test
-        void 로고는_iOS_앱이_아니면_지금처럼_웹_목록으로_간다() throws Exception {
+        void 로고는_데스크톱_앱이면_플랫폼에_맞는_앱_목록으로_간다() throws Exception {
+            assertThat(page("/broadcasts", MACOS_APP)).contains(LOGO_TO_APP).doesNotContain(LOGO_TO_WEB);
+            assertThat(page("/broadcasts", WINDOWS_APP))
+                    .contains("<a class=\"brand\" href=\"http://tauri.localhost/\"").doesNotContain(LOGO_TO_WEB);
+        }
+
+        @Test
+        void 로고는_브라우저와_Android_앱이면_지금처럼_웹_목록으로_간다() throws Exception {
             // Android 는 앱 로컬 출처를 확인한 뒤 정한다(#99). 그 전까지는 막대처럼 손대지 않는다
             for (String userAgent : new String[] {null, BROWSER, ANDROID_APP}) { // List.of 는 null 을 받지 않는다
                 assertThat(page("/broadcasts", userAgent)).as(String.valueOf(userAgent))
@@ -252,6 +356,12 @@ class AppClientWebTest {
             assertThat(response.statusCode()).isEqualTo(404);
             // 오류 화면은 컨트롤러를 거치지 않아 모델 값이 빠지기 쉽다. 로고 조건만 바뀌어도(예: Android 추가, #99) 여기서 알린다
             assertThat(response.body()).contains(BACK_BAR, LOGO_TO_APP);
+        }
+
+        @Test
+        void 데스크톱_앱이면_오류_화면에도_막대가_있다() throws Exception {
+            assertThat(notFound(MACOS_APP).body()).contains(BACK_BAR, LOGO_TO_APP, OPEN_IN_BROWSER);
+            assertThat(notFound(WINDOWS_APP).body()).contains(WINDOWS_BACK_BAR, OPEN_IN_BROWSER);
         }
 
         @Test

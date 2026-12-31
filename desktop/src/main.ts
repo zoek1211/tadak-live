@@ -21,11 +21,13 @@ let nav: Nav;
 /** 지금 진행 중인 목록 받기. 겹쳐 부르면(자동 새로 고침 중에 로고를 누르는 등) 요청을 또 보내지 않고 같은 결과를 함께 기다린다. */
 let inFlight: Promise<string | null> | null = null;
 /**
- * 모바일 웹뷰 UA 에 앱 표시를 붙이는 일(#110). start() 에서 시작하고, 웹 화면으로 가기 전에 끝나기를 기다린다:
- * 첫 이동 요청부터 표시가 실려야 서버(#58)가 앱 화면으로 알아본다. 실패하거나 끝나지 않아도 이동은 막지 않는다
- * (표시 없는 웹 화면이 될 뿐). 끝나지 않는 경우는 USER_AGENT_WAIT_MS 까지만 기다린다.
+ * 웹뷰 UA 에 앱 표시를 붙이는 일(#110). start() 에서 시작하고, 웹 화면으로 가기 전에 끝나기를 기다린다:
+ * 첫 이동 요청부터 표시가 실려야 서버(#58)가 앱 화면으로 알아본다. 실패하거나 끝나지 않아도 여는 일은 막지 않는다
+ * (어디서 열지는 openWeb 이 userAgentMarked 를 보고 정한다). 끝나지 않는 경우는 USER_AGENT_WAIT_MS 까지만 기다린다.
  */
 let userAgentReady: Promise<void> = Promise.resolve();
+/** 앱 표시를 붙였는가. 제한 시간이 지난 뒤에 붙어도 true 가 되어 그다음부터는 앱 창에서 연다. */
+let userAgentMarked = false;
 /** UA 붙이기를 기다리는 최대 시간(앱 시작부터). 명령은 보통 몇 ms 라 넉넉하고, IPC 가 응답하지 않아도 이동이 멈추지 않게 한다. */
 export const USER_AGENT_WAIT_MS = 1_000;
 /** 지금 화면에 그려 둔 녹화방송 id(목록이면 null). 플레이어를 보는 동안 목록 새로 고침이 화면(재생 중인 영상)을 덮지 않게 한다. */
@@ -44,11 +46,25 @@ function playing(): RecordedItem | null {
   return found;
 }
 
-/** 웹 화면을 앱 안에서 연다. 열지 못하면(모바일에서 서버에 닿지 않음 등) 화면 위 안내로 알린다. */
-function openWeb(url: string, title: string): void {
-  // 모바일은 이동 전에 서버 연결을 확인한다(최대 5초). 그동안 눌러도 반응이 없어 보이지 않게 먼저 알린다
-  if (currentPlatform() !== "desktop") showNotice("화면을 여는 중이에요…");
-  userAgentReady.then(() => openInApp(url, title)).catch((e: unknown) => {
+/**
+ * 웹 화면을 앱 안에서 연다. 데스크톱에서 앱 표시를 못 붙였으면 기본 브라우저로 연다: 표시가 없으면 서버가 "앱 목록으로" 막대를
+ * 그리지 않고 막힌 결제 버튼을 그려, 창이 하나인 앱에서 돌아갈 길이 안 보인다(#117). 휴대폰은 지금처럼 이동한다(Android 는 시스템 뒤로 가기가 있다).
+ */
+async function openMarked(url: string): Promise<void> {
+  await userAgentReady;
+  if (userAgentMarked || currentPlatform() !== "desktop") {
+    await openInApp(url);
+    return;
+  }
+  await openInBrowser(url);
+  showNotice("앱 안에서 열 준비가 되지 않아 브라우저로 열었어요. 앱을 다시 켜면 앱 안에서 열려요.");
+}
+
+/** 웹 화면을 열고 상태를 알린다. 열지 못하면(서버에 닿지 않음 등) 화면 위 안내로 알린다. */
+function openWeb(url: string): void {
+  // 이동하기 전에 서버 연결을 확인한다(최대 5초). 그동안 눌러도 반응이 없어 보이지 않게 먼저 알린다
+  showNotice("화면을 여는 중이에요…");
+  openMarked(url).catch((e: unknown) => {
     showNotice(e instanceof ServerUnreachableError ? e.message : "화면을 열지 못했어요. 잠시 뒤 다시 해 주세요.");
   });
 }
@@ -57,14 +73,14 @@ function openWeb(url: string, title: string): void {
 const canGoLive = (): boolean => currentPlatform() === "desktop";
 
 const handlers: ListHandlers = {
-  onOpenLive: (item) => openWeb(item.watchUrl, item.title),
+  onOpenLive: (item) => openWeb(item.watchUrl),
   onOpenLiveInBrowser: (item) => void openInBrowser(item.watchUrl),
   onOpenRecorded: (item) => {
     nav.openPlayer(item);
     render();
   },
   // 불 피우기·다시 보기 올리기 같은 서버 웹 화면. 목록이 주는 경로에 서버 주소를 붙인다
-  onOpenWeb: (path, title) => openWeb(`${API_BASE}${path}`, title),
+  onOpenWeb: (path) => openWeb(`${API_BASE}${path}`),
   onRetry: () => void load(),
 };
 
@@ -79,7 +95,7 @@ function render(): void {
     renderPlayer(root(), item, {
       // 다시 그리기는 popstate 처리기가 한다. 버튼·스와이프·Android 뒤로 가기가 같은 길을 타게 한다
       onBack: () => nav.back(),
-      onOpenWeb: (item) => openWeb(item.watchUrl, item.title),
+      onOpenWeb: (item) => openWeb(item.watchUrl),
       onOpenInBrowser: (item) => void openInBrowser(item.watchUrl),
     });
     return;
@@ -138,11 +154,15 @@ async function fetchAndRender(): Promise<string | null> {
 export function start(): () => void {
   document.title = APP_TITLE;
   nav = createNav(window.history, window);
-  // 실패는 경고만 남기고(catch), 끝나지 않으면 시간이 지나 풀린다(race). 어느 쪽이든 openWeb 은 이동한다
+  // 실패는 경고만 남기고(catch), 끝나지 않으면 시간이 지나 풀린다(race). 어디서 열지는 openMarked 가 정한다
+  userAgentMarked = false;
   userAgentReady = Promise.race([
-    applyAppUserAgent().catch((e: unknown) => {
-      console.warn("앱 표시 User-Agent 를 붙이지 못했습니다", e);
-    }),
+    applyAppUserAgent().then(
+      () => {
+        userAgentMarked = true;
+      },
+      (e: unknown) => console.warn("앱 표시 User-Agent 를 붙이지 못했습니다", e),
+    ),
     new Promise<void>((resolve) => setTimeout(resolve, USER_AGENT_WAIT_MS)),
   ]);
   // 뒤로·앞으로 이동(버튼의 history.back 포함)마다 기록이 가리키는 화면을 다시 그린다

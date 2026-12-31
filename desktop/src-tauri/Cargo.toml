@@ -23,15 +23,25 @@ tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-os = "2"
-# 모바일 이동 규칙(nav_policy.rs): 주소 해석과 tadak-external: 안의 주소 풀기. 둘 다 이미 tauri 가 쓰는 판이다
+# 이동 규칙(nav_policy.rs): 주소 해석과 tadak-external: 안의 주소 풀기. 둘 다 이미 tauri 가 쓰는 판이다
 url = "2"
 percent-encoding = "2"
 
-# iOS 메인 웹뷰에 스와이프 뒤로 가기를 켜고 User-Agent 를 바꿀 때 WKWebView 메서드를 부른다(Tauri 설정에 이 옵션이 없음)
-[target.'cfg(target_os = "ios")'.dependencies]
+# iOS·macOS 메인 웹뷰에 스와이프 뒤로 가기를 켜고 User-Agent 를 바꿀 때 WKWebView 메서드를 부른다(Tauri 설정에 이 옵션이 없음)
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
 objc2 = "0.6"
 # setCustomUserAgent: 에 넘길 NSString. objc2 0.6 과 짝인 판이고 이미 tauri 가 쓴다
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString"] }
+
+# macOS 확인 창(leave_confirm.rs)의 답을 WebKit 에 돌려주는 블록. objc2 0.6 과 짝인 판이고 이미 tauri 가 쓴다
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+
+# Windows 웹뷰(WebView2)의 User-Agent 를 바꾼다(app_marker.rs). 두 판 모두 tauri 가 쓰는 것과 같아야 with_webview 가 주는 객체와
+# 타입이 맞는다. tauri 를 올려 Windows 빌드가 타입 오류로 깨지면 Cargo.lock 의 tauri 쪽 판에 맞춘다
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = "0.62"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

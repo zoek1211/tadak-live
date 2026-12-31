@@ -91,13 +91,25 @@ class RememberedLoginWebTest {
         assertThat(isLoggedIn(cookie)).isTrue();
     }
 
-    /** 아직 없는 표시(macos·windows, #117)도 앞부분만 같으면 앱이다. */
+    /**
+     * 앱(desktop/src-tauri/src/user_agent.rs)이 웹뷰 User-Agent 끝에 표시를 붙인 모양 그대로다(#117).
+     * 표시를 못 알아보면 오류 없이 로그인 유지만 조용히 꺼지므로 플랫폼마다 지킨다. visionos 는 아직 없는 플랫폼도 앱으로 보는지 본다.
+     */
     @ParameterizedTest
-    @ValueSource(strings = {"ios", "android", "macos", "windows"})
-    void 앱에서는_고르지_않아도_로그인이_유지된다(String platform) throws Exception {
-        Cookie cookie = logIn("Mozilla/5.0 TadakLiveApp (" + platform + ")", false).getCookie(COOKIE);
+    @ValueSource(strings = {
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) TadakLiveApp (macos)",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 "
+                    + "Edg/140.0.0.0 TadakLiveApp (windows)",
+            IOS_APP,
+            "Mozilla/5.0 (Linux; Android 15; wv) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36 TadakLiveApp (android)",
+            "Mozilla/5.0 TadakLiveApp (visionos)"})
+    void 앱에서는_고르지_않아도_로그인이_유지된다(String userAgent) throws Exception {
+        Cookie cookie = logIn(userAgent, false).getCookie(COOKIE);
 
+        assertThat(cookie).isNotNull();
         assertThat(isLoggedIn(cookie)).isTrue();
+        // 고를 것이 없으므로 로그인 화면에도 체크박스 대신 안내가 나온다
+        assertThat(loginPage(userAgent)).doesNotContain("name=\"remember-me\"").contains("30일 동안 로그인이 유지돼요");
     }
 
     @Test
