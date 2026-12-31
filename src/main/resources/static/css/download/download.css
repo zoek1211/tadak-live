@@ -303,6 +303,8 @@
 }
 
 .dl-phone__text { display: flex; flex-direction: column; gap: var(--space-lg); }
+/* 세로 flex 안이라 그냥 두면 버튼이 글 칸 폭만큼 늘어난다: 글자 크기만큼만 차지하게 왼쪽에 붙인다 */
+.dl-phone__text .dl-btn { align-self: flex-start; }
 .dl-phone__text h2 { font-size: var(--text-section-s); font-weight: var(--display-weight); }
 .dl-phone__text p { font-size: var(--text-lead); line-height: 1.6; color: var(--color-ink); max-width: 46ch; }
 

@@ -34,8 +34,11 @@
         <p>이용이 정지된 회원은 로그인할 수 없습니다. 위 이메일로 아이디를 적어 탈퇴를 요청하면 본인인지 확인한 뒤 운영자가 처리합니다.</p>
         </th:block>
 
+        <!--/* 앱 안에서는 이미 앱을 쓰고 있으므로 머리글의 "앱 받기"처럼 보이지 않는다 */-->
+        <th:block th:if="${appClient == null}">
         <h3>앱은 어디서 받나요?</h3>
         <p><a th:href="@{/download}" href="/download">앱 받기</a> 페이지에서 받을 수 있습니다.</p>
+        </th:block>
     </section>
 
     <p><a th:href="@{/privacy}" href="/privacy">개인정보처리방침</a></p>

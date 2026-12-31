@@ -21,7 +21,7 @@ Status: implemented (2026-11-22) · 모듈 지도: `CAPABILITY-MAP.md` · 의도
    - **macOS 처음 열기:** `.dmg` 열고 Applications로 끌기 → 열면 "Apple은 … 확인할 수 없습니다" 경고 → **완료** → 시스템 설정 → 개인정보 보호 및 보안 → **그래도 열기** → 다시 **그래도 열기** + 암호. macOS 15부터 Control-클릭 열기가 안 된다는 점, 안 되면 `xattr -dr com.apple.quarantine "/Applications/Tadak Live.app"`
    - **Windows 처음 실행:** 설치 파일 실행 → "Windows의 PC 보호" 창 → **추가 정보** → **실행** → 설치 마법사. WebView2가 없으면 설치 중에 자동으로 받는다는 점
    - **왜 경고가 뜨나:** 코드 서명 인증서(유료)를 쓰지 않은 개인 프로젝트라서, 파일은 이 저장소 GitHub Actions가 공개 소스로 빌드한 것(Release·워크플로 링크)
-   - **휴대폰:** iPhone·Android 앱은 없고 이 사이트를 브라우저로 쓰면 된다(라이브 송출은 휴대폰 브라우저에서)
+   - **휴대폰:** iPhone은 설정 `chzzk.mobile.ios-url`이 있으면 App Store 링크, 없으면 준비 중 안내(#89). Android 앱은 없고 이 사이트를 브라우저로 쓰면 된다
 5. **OS 추천 표시는 브라우저에서만, 선택적.** 작은 인라인 스크립트가 `navigator.userAgentData`/`userAgent` 로 Windows·Mac을 알아내 해당 카드에 "이 컴퓨터용" 표시를 붙인다. 스크립트가 없어도 두 카드가 똑같이 보이고 받을 수 있다. 서버는 User-Agent를 보지 않는다. (기존 화면이 인라인 스크립트를 쓰는지에 맞춰 위치를 정하고, CSP를 새로 걸지는 않는다)
 6. **머리글에 "앱 받기" 링크.** `fragments/layout` 의 머리글 메뉴에 `/download` 링크를 더한다(모든 화면, 데스크톱 앱 안 웹 창 포함). 디자인 시안 말투에 맞춰 문구는 "앱 받기".
 7. **코드 위치:** 새 패키지 `download`(도메인 단위 패키지 규칙)에 `DownloadController` 와 설정 값 바인딩. 템플릿 `templates/download/index.html`, 스타일은 기존 `app.css` 에 몇 줄.

@@ -325,7 +325,15 @@ The app has no purchases or donations.
 
 ## 4. 다운로드 페이지 iPhone 링크 (#89)
 
-<!-- #89에서 채운다: 설정 chzzk.mobile.ios-url 을 넣는 곳과 공개한 날 App Store 링크를 켜는 방법 -->
+`/download`의 iPhone 안내는 설정 `chzzk.mobile.ios-url`(환경변수 `CHZZK_MOBILE_IOS_URL`)을 따른다. 비어 있으면 "준비하고 있어요", 값이 있으면 **App Store에서 받기** 버튼이 보인다.
+
+**공개한 날 켜는 방법**
+
+1. App Store Connect에서 출시 버튼을 누르고, App Store 링크가 다른 기기에서 열리는지 본다. 승인만 된 상태에서는 링크가 열리지 않는다.
+2. `deploy/k3s/app.yaml`의 `CHZZK_MOBILE_IOS_URL` 값에 그 링크를 넣어 머지한다. 배포가 끝나면 반영된다.
+3. `https://tadak.zoek.im/download`에서 버튼을 눌러 App Store가 열리는지 확인한다.
+
+값이 `https://apps.apple.com/…/id<숫자>` 형식이 아니면 서버가 시작되지 않아 배포가 이전 버전으로 되돌려진다. 끌 때는 같은 값을 `""`로 되돌려 머지한다.
 
 ## 5. 제출 전 점검표 (#90)
 
