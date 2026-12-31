@@ -14,7 +14,7 @@ import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 /** 회원 저장소. 회원 행을 잠글 때는 {@link #lockById}만 쓴다. */
-interface MemberRepository extends JpaRepository<Member, Long> {
+interface MemberRepository extends JpaRepository<Member, Long>, MemberLockHolding {
 
     /** 회원 행의 잠금을 기다리는 한도(밀리초, #179). 한도가 없으면 멈춘 탈퇴 하나 뒤에 요청이 쌓여 모두가 함께 쓰는 DB 연결을 다 쥘 수 있다. */
     String LOCK_TIMEOUT_MILLIS = "3000";
@@ -39,9 +39,13 @@ interface MemberRepository extends JpaRepository<Member, Long> {
      * 잠금은 트랜잭션이 끝날 때 풀린다. <strong>그 트랜잭션에서 회원을 처음 읽는 곳이어야 한다:</strong> 이미 읽어 둔 엔티티가 있으면
      * 하이버네이트가 잠그기만 하고 옛 값을 그대로 돌려줘, 기다리는 동안 커밋된 탈퇴·정지를 놓친다.
      *
+     * <p>잠금을 쥔 쪽에도 한도가 있다(#191): 이 트랜잭션이 {@code chzzk.member.lock-holding-limit} 안에 끝나지 않으면 DB 가 연결을 끊고 되돌린다.
+     *
      * @throws MemberLockTimeoutException {@link #LOCK_TIMEOUT_MILLIS} 안에 잠그지 못함. 트랜잭션은 되돌려야 한다
      */
     default Optional<Member> lockById(Long id) {
+        // 잠그기 전에 건다: 잠근 직후에 멈춰도 한도가 듣게
+        limitCurrentTransaction();
         try {
             return lockRowById(id);
         } catch (PessimisticLockingFailureException e) {
