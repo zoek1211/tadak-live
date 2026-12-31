@@ -152,4 +152,17 @@ class LiveEndWebTest {
 
         assertThat(html).contains("불 끄기", "/end", "closeBroadcast()");
     }
+
+    /** 앱은 창이 하나라 시청 화면을 열면 방송이 끝난다. 그래서 앱에는 여는 링크 대신 주소 복사를 준다(#193). */
+    @Test
+    void 송출_화면은_앱이면_시청_주소_복사를_브라우저면_새_탭_링크를_보인다() throws Exception {
+        var session = TestLogin.member(mvc);
+        String app = mvc.perform(get("/live/new").session(session).header("User-Agent", "Mozilla/5.0 TadakLiveApp (macos)"))
+                .andReturn().getResponse().getContentAsString();
+        String browser = mvc.perform(get("/live/new").session(session))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(app).contains("id=\"copy-watch-url\"").doesNotContain("id=\"watch-link\"");
+        assertThat(browser).contains("id=\"watch-link\" href=\"#\" target=\"_blank\"").doesNotContain("id=\"copy-watch-url\"");
+    }
 }
