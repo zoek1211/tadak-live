@@ -60,7 +60,7 @@ class RememberedSessionFilter extends OncePerRequestFilter {
     /**
      * 세션의 로그인 정보가 아직 그 되살린 인증일 때만 뺀다. 이 요청이 시작된 뒤 같은 세션에서 비밀번호로 로그인했다면
      * (새 인증을 저장한 다음 옛 토큰을 만료시킨다) 세션에는 이미 새 인증이 있고, 그것을 빼면 본인이 로그아웃된다.
-     * 두 요청이 세션 객체를 함께 쓰는 단독 모드의 이야기다. Redis 세션에서는 이 요청의 복사본만 바뀐다.
+     * 두 요청이 세션 객체를 함께 쓰는 단독 모드의 이야기다. Redis 세션에서는 겹친 요청의 새 로그인이 이 요청의 복사본에 보이지 않는다.
      */
     private static void removeFromSession(HttpSession session, RememberedAuthentication remembered) {
         if (session != null && session.getAttribute(CONTEXT_KEY) instanceof SecurityContext stored
