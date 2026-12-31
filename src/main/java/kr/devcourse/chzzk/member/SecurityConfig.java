@@ -1,5 +1,7 @@
 package kr.devcourse.chzzk.member;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
@@ -7,14 +9,20 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter;
 import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
+import org.springframework.security.web.context.DelegatingSecurityContextRepository;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -24,11 +32,15 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * 비로그인 요청을 /login으로 보내고, 나머지는 공개다. 소유자·작성자 여부는 각 서비스가 검사한다(JSON·fetch 경로는
  * 컨트롤러가 401로 거절). CSRF는 모든 변경 요청에 켠다. CSRF 토큰은 쿠키(XSRF-TOKEN)에 두고 폼은 _csrf 필드, fetch는 X-XSRF-TOKEN 헤더로 보낸다.
  * WebSocket 시그널링 경로(/ws/**)는 CSRF 대상에서 뺀다. 탈퇴했거나 이용이 정지된 회원의 남은 세션은 DeletedMemberFilter 가 요청마다 끊는다.
- * 세션이 없어도 로그인 유지 쿠키(remember-me)가 있으면 그 요청에서 로그인을 되살려 세션에 저장한다(ADR 0006).
+ * 세션이 없어도 로그인 유지 쿠키(remember-me)가 있으면 그 요청에서 로그인을 되살려 세션에 저장한다(ADR 0006). 로그인 여부 API 만 저장하지 않는다.
  * 클라이언트용 공개 읽기 API(/api/**)만 다른 출처의 GET을 허용한다(CORS, 모든 출처, 쿠키 없음). 화면 경로는 CORS를 열지 않는다.
  */
 @Configuration
 class SecurityConfig {
+
+    /** 로그인 여부 API. 되살린 로그인을 세션에 남기지 않는 유일한 경로다. */
+    private static final RequestMatcher LOGIN_STATUS =
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/login-status");
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -79,7 +91,7 @@ class SecurityConfig {
                 .rememberMe(remember -> remember
                         .rememberMeServices(rememberMe)
                         .key(rememberMe.getKey())
-                        .addObjectPostProcessor(keepCsrfToken()))
+                        .addObjectPostProcessor(restoreQuietly()))
                 .logout(logout -> logout
                         .logoutUrl("/logout")
                         .logoutSuccessUrl("/")
@@ -91,12 +103,33 @@ class SecurityConfig {
      * 로그인을 되살릴 때는 세션 번호만 바꾸고(세션 고정 방지) CSRF 토큰은 그대로 둔다.
      * 기본 동작은 새 로그인처럼 토큰도 바꾸는데, 그러면 세션이 끝난 사이 열어 둔 화면이 들고 있던 토큰으로 보낸
      * 두 번째 요청이나, 앱을 켠 직후 겹친 요청이 받은 화면의 요청이 403 이 된다. 같은 회원으로 이어지는 것이라 바꿀 이유가 없다.
+     *
+     * <p>로그인 여부 API(LoginStatusApiController)에서는 이 요청 안에서만 되살리고 세션을 만들지도 바꾸지도 않는다. 그 API 를 부르는 앱은
+     * 응답의 세션 쿠키를 버리므로(#170), 저장하면 물을 때마다 아무도 못 쓰는 세션이 쌓이고, 있던 세션의 번호를 바꾸면 웹뷰가 그 세션을 잃는다.
+     * 토큰 확인은 다른 요청과 똑같이 한다.
      */
-    private static ObjectPostProcessor<RememberMeAuthenticationFilter> keepCsrfToken() {
+    private static ObjectPostProcessor<RememberMeAuthenticationFilter> restoreQuietly() {
         return new ObjectPostProcessor<>() {
             @Override
             public <O extends RememberMeAuthenticationFilter> O postProcess(O filter) {
-                filter.setSessionAuthenticationStrategy(new ChangeSessionIdAuthenticationStrategy());
+                var changeSessionId = new ChangeSessionIdAuthenticationStrategy();
+                filter.setSessionAuthenticationStrategy((authentication, request, response) -> {
+                    if (!LOGIN_STATUS.matches(request)) {
+                        changeSessionId.onAuthentication(authentication, request, response);
+                    }
+                });
+                // 세션에 저장하는 일만 건너뛴다. 로그인 정보는 필터가 이미 이 요청의 컨텍스트에 넣었다
+                var session = new HttpSessionSecurityContextRepository() {
+                    @Override
+                    public void saveContext(SecurityContext context, HttpServletRequest request, HttpServletResponse response) {
+                        if (!LOGIN_STATUS.matches(request)) {
+                            super.saveContext(context, request, response);
+                        }
+                    }
+                };
+                // 요청 속성에도 저장하는 것까지 Spring Security 의 기본 구성과 같다
+                filter.setSecurityContextRepository(new DelegatingSecurityContextRepository(
+                        new RequestAttributeSecurityContextRepository(), session));
                 return filter;
             }
         };

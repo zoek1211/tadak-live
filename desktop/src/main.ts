@@ -6,6 +6,7 @@ import { API_BASE } from "./config";
 import type { RecordedItem } from "./api";
 import { renderHeaderActions } from "./header";
 import { renderList, type ListHandlers, type ListState } from "./list";
+import { watchLogin } from "./login-state";
 import { createNav, type Nav } from "./nav";
 import { applyAppUserAgent, currentPlatform } from "./platform";
 import { renderPlayer } from "./player";
@@ -170,7 +171,11 @@ export function start(): () => void {
   // 웹과 같은 밤하늘의 별: body 맨 앞(머리글 뒤)에 깐다. 장식이라 aria-hidden(그림 데이터에 들어 있다)
   const sky = stars();
   document.body.prepend(sky);
-  renderHeaderActions(document.getElementById("header-actions")!, API_BASE, { openWeb }, canGoLive());
+  const drawHeader = (loggedIn: boolean) =>
+    renderHeaderActions(document.getElementById("header-actions")!, API_BASE, { openWeb }, canGoLive(), loggedIn);
+  // 먼저 비로그인 모양으로 그리고, 확인이 끝나면 고친다: 서버 답을 기다리느라 머리글이나 목록이 늦어지지 않게(#170)
+  drawHeader(false);
+  const stopWatchingLogin = watchLogin(drawHeader);
   const brand = document.getElementById("brand")!;
   brand.addEventListener("click", onBrand);
   render();
@@ -184,6 +189,7 @@ export function start(): () => void {
   document.addEventListener("visibilitychange", onVisible);
   return () => {
     nav.dispose();
+    stopWatchingLogin();
     sky.remove();
     brand.removeEventListener("click", onBrand);
     clearInterval(timer);
