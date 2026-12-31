@@ -45,6 +45,15 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 
+	// 건너뛴 테스트를 로그에 남긴다: 클러스터 테스트는 Docker 가 없으면 조용히 건너뛰어, 성공만 봐서는 돌았는지 알 수 없다.
+	testLogging { events 'failed', 'skipped' }
+	afterSuite { suite, result ->
+		// 부모가 없는 묶음이 전체 합계다
+		if (suite.parent == null) {
+			logger.lifecycle("테스트 ${result.testCount}개, 실패 ${result.failedTestCount}개, 건너뜀 ${result.skippedTestCount}개")
+		}
+	}
+
 	// 테스트가 데이터 디렉터리를 따로 지정하지 않아도 저장소의 ./data(로컬 실행 데이터)를 건드리지 않게 한다.
 	environment 'CHZZK_DATA_DIR', layout.buildDirectory.dir('test-data').get().asFile.absolutePath
 
