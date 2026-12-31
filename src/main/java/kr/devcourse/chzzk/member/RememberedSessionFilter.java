@@ -46,8 +46,12 @@ class RememberedSessionFilter extends OncePerRequestFilter {
             if (!SecurityConfig.LOGIN_STATUS.matches(request)) {
                 // SignalingConfig 는 세션에서 직접 로그인 정보를 읽으므로 이 요청의 컨텍스트만 비워서는 부족하다
                 removeFromSession(request.getSession(false), remembered);
-                // 되살아난 옛 화면이 로그인이 끝난 것을 알게 한다(#187)
-                csrfTokens.rotate(request, response);
+                // 같은 브라우저의 새 로그인이 대신했으면 그 로그인이 이미 CSRF 토큰을 바꿨다. 또 바꾸면 방금 받은 화면의 폼이 403 이 된다(#189).
+                // 세션이 아니라 DB 에 묻는다: Redis 세션은 요청마다 복사본이라 겹친 요청의 새 로그인이 보이지 않는다
+                if (!logins.isReplaced(remembered.tokenHash())) {
+                    // 되살아난 옛 화면이 로그인이 끝난 것을 알게 한다(#187)
+                    csrfTokens.rotate(request, response);
+                }
             }
         }
         chain.doFilter(request, response);
@@ -55,7 +59,8 @@ class RememberedSessionFilter extends OncePerRequestFilter {
 
     /**
      * 세션의 로그인 정보가 아직 그 되살린 인증일 때만 뺀다. 이 요청이 시작된 뒤 같은 세션에서 비밀번호로 로그인했다면
-     * (새 인증을 저장한 다음 옛 토큰을 지운다) 세션에는 이미 새 인증이 있고, 그것을 빼면 본인이 로그아웃된다.
+     * (새 인증을 저장한 다음 옛 토큰을 만료시킨다) 세션에는 이미 새 인증이 있고, 그것을 빼면 본인이 로그아웃된다.
+     * 두 요청이 세션 객체를 함께 쓰는 단독 모드의 이야기다. Redis 세션에서는 겹친 요청의 새 로그인이 이 요청의 복사본에 보이지 않는다.
      */
     private static void removeFromSession(HttpSession session, RememberedAuthentication remembered) {
         if (session != null && session.getAttribute(CONTEXT_KEY) instanceof SecurityContext stored

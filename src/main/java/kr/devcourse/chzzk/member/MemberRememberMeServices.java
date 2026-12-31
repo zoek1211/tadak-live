@@ -29,6 +29,9 @@ class MemberRememberMeServices extends AbstractRememberMeServices {
 
     private static final Logger log = LoggerFactory.getLogger(MemberRememberMeServices.class);
 
+    /** 이 요청의 쿠키가 새 로그인으로 바뀐 옛 토큰이라는 표시(요청 속성). {@link #cancelCookie}가 본다. */
+    private static final String REPLACED_ATTRIBUTE = MemberRememberMeServices.class.getName() + ".replaced";
+
     private final RememberedLoginService logins;
 
     /**
@@ -65,7 +68,11 @@ class MemberRememberMeServices extends AbstractRememberMeServices {
             cancelCookie(request, response);
         }
         try {
-            forgetPresented(request);
+            // 지우지 않고 바뀌었다고 표시한다: 이 로그인과 겹쳐 온 요청이 로그인이 끝난 것으로 오해하지 않게(#189)
+            String presented = extractRememberMeCookie(request);
+            if (presented != null) {
+                logins.replace(presented);
+            }
             super.loginSuccess(request, response, authentication);
         } catch (DataAccessException | TransactionException e) {
             // 토큰은 적지 않는다: 원문은 DB 로 보내지 않으므로 예외에도 들어 있지 않다
@@ -93,7 +100,23 @@ class MemberRememberMeServices extends AbstractRememberMeServices {
     protected UserDetails processAutoLoginCookie(String[] cookieTokens, HttpServletRequest request,
                                                  HttpServletResponse response) {
         // 이 예외를 받으면 상위 클래스가 쿠키를 지우고 비로그인으로 이어 간다. 토큰 값은 기록에 남기지 않는다
-        return logins.restore(cookieTokens[0]).orElseThrow(() -> new InvalidCookieException("unknown remember-me token"));
+        return logins.restore(cookieTokens[0]).orElseThrow(() -> {
+            if (logins.isReplaced(RememberedLoginService.hash(cookieTokens[0]))) {
+                request.setAttribute(REPLACED_ATTRIBUTE, true);
+            }
+            return new InvalidCookieException("unknown remember-me token");
+        });
+    }
+
+    /**
+     * 새 로그인으로 바뀐 옛 토큰을 들고 온 요청이면 쿠키를 지우지 않는다(#189). 로그인과 겹쳐 떠난 요청이라, 이 응답이 로그인 응답보다
+     * 늦게 닿으면 이름이 같은 새 쿠키가 지워져 앱을 다시 켤 때 로그인이 풀린다. 옛 토큰은 이미 만료돼 쿠키가 남아도 쓸 수 없다.
+     */
+    @Override
+    protected void cancelCookie(HttpServletRequest request, HttpServletResponse response) {
+        if (request.getAttribute(REPLACED_ATTRIBUTE) == null) {
+            super.cancelCookie(request, response);
+        }
     }
 
     /** 되살린 인증에 출처 토큰의 해시를 남긴다: RememberedSessionFilter 가 요청마다 그 토큰이 살아 있는지 확인한다. */

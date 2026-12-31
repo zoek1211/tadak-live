@@ -23,6 +23,8 @@ class RememberedLoginService {
 
     /** 로그인한 때부터 센다. 써도 늘어나지 않고 되살린 세션도 토큰과 함께 끝나므로, 훔친 쿠키도 이 기간을 넘기지 못한다. */
     static final Duration VALIDITY = Duration.ofDays(30);
+    /** 새 로그인이 대신한 토큰의 표시를 남겨 두는 시간. 로그인과 겹쳐 온 요청이 끝날 때까지면 되므로 넉넉하다. */
+    private static final Duration REPLACED_KEPT = Duration.ofHours(1);
     /** 256비트 무작위 값. 추측할 수 없으므로 비밀번호와 달리 느린 해시(BCrypt)가 필요 없다. */
     private static final int TOKEN_BYTES = 32;
 
@@ -40,7 +42,7 @@ class RememberedLoginService {
     String issue(Long memberId) {
         Instant now = Instant.now();
         // 따로 도는 정리 작업 없이, 행이 늘어나는 때에 만료된 행을 함께 치운다
-        logins.deleteExpired(now);
+        logins.deleteExpired(now, now.minus(REPLACED_KEPT));
         byte[] bytes = new byte[TOKEN_BYTES];
         random.nextBytes(bytes);
         // 쿠키에 그대로 넣을 수 있는 글자만 쓰는 인코딩
@@ -78,6 +80,20 @@ class RememberedLoginService {
     @Transactional
     void forget(String token) {
         logins.deleteByTokenHash(hash(token));
+    }
+
+    /**
+     * 같은 브라우저에서 새로 로그인해 이 토큰을 못 쓰게 한다. {@link #forget}과 달리 {@link #isReplaced}가 알아볼 표시를 잠시 남긴다.
+     * 모르는 토큰이면 아무 일도 하지 않는다.
+     */
+    @Transactional
+    void replace(String token) {
+        logins.replaceByTokenHash(hash(token), Instant.now());
+    }
+
+    /** 이 해시의 토큰이 로그아웃이나 만료로 끝난 것이 아니라 새 로그인으로 바뀌었는지(#189). */
+    boolean isReplaced(String tokenHash) {
+        return logins.existsByTokenHashAndReplacedAtIsNotNull(tokenHash);
     }
 
     /** 이 회원의 토큰을 모두 못 쓰게 한다(탈퇴, 이용 정지). 부르는 쪽의 트랜잭션에 함께 묶인다. */
