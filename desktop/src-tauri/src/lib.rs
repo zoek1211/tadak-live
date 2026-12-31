@@ -1,7 +1,11 @@
 //! 타닥 라이브 앱(데스크톱·모바일). 화면 로직은 프런트엔드(TypeScript)에 있고, 여기서는 플러그인을 붙이고
 //! 메인 창을 만든다(이동 규칙, 새 창 요청 우회, 뒤로 가기, iOS 당겨서 새로 고침, 앱 표시 User-Agent).
-//! 스펙: SPEC-mobile-app.md 가정 6·9, SPEC-desktop-app.md 가정 5.
+//! 로그인 여부를 서버에 묻는 명령도 여기 있다(login_state.rs).
+//! 스펙: SPEC-mobile-app.md 가정 6·9, SPEC-desktop-app.md 가정 5·Decisions 4.
 mod app_marker;
+#[cfg(all(test, not(mobile)))]
+mod command_permissions_test;
+mod cookie_scope;
 #[cfg(not(mobile))]
 mod desktop_window;
 #[cfg(target_os = "ios")]
@@ -9,8 +13,10 @@ mod ios_refresh;
 mod landscape_insets;
 #[cfg(target_os = "macos")]
 mod leave_confirm;
+mod login_state;
 mod main_window;
 mod nav_policy;
+mod server;
 mod user_agent;
 
 /// 앱 배경색(RGB). 웹뷰 바탕과 페이지 바깥(상태 표시줄·홈 바 쪽 띠, 당겼을 때 드러나는 곳)을 이 색으로 칠한다.
@@ -24,7 +30,10 @@ pub fn run() {
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_opener::init())
         // 부를 수 있는 화면은 capabilities 가 main 창의 앱 로컬 화면으로 좁힌다(원격 웹 화면은 부를 수 없다)
-        .invoke_handler(tauri::generate_handler![app_marker::set_app_user_agent])
+        .invoke_handler(tauri::generate_handler![
+            app_marker::set_app_user_agent,
+            login_state::check_login
+        ])
         .setup(|app| {
             #[cfg(mobile)]
             mobile::create_main_window(app)?;

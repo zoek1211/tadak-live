@@ -23,4 +23,8 @@ describe.each([
   it("앱 표시를 붙이는 명령을 앱 화면이 부를 수 있다", () => {
     expect(capability.permissions).toContain("allow-set-app-user-agent");
   });
+
+  it("로그인 여부를 묻는 명령을 앱 화면이 부를 수 있다(#170)", () => {
+    expect(capability.permissions).toContain("allow-check-login");
+  });
 });
