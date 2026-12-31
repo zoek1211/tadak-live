@@ -64,6 +64,7 @@
 - [후원 켜기](#후원-켜기)
 - [배포 구성](#배포-구성)
   - [서버 배포 설정](#서버-배포-설정)
+  - [운영 DB 스키마 확인](#운영-db-스키마-확인)
   - [클라이언트 빌드·패키징 설정](#클라이언트-빌드패키징-설정)
   - [다운로드 페이지](#다운로드-페이지)
   - [개인정보처리방침·지원](#개인정보처리방침지원)
@@ -175,6 +176,25 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
 
 배포는 롤링 업데이트(새 파드가 준비된 뒤 옛 파드를 내림)라 끊기지 않습니다. DB·세션·영상은 백엔드 파드 밖(Postgres·Redis·영상 볼륨)에 있어 재배포해도 남습니다. **백업은 아직 없습니다.** 수동 재배포는 `gh workflow run deploy.yml` 입니다.
 
+### 운영 DB 스키마 확인
+
+스키마는 `ddl-auto=update` 로 관리합니다. 인덱스를 만들지 못해도 경고 로그만 남고 서버는 그대로 뜰 수 있어, 엔티티에 인덱스나 열을 더한 배포 뒤에는 실제로 생겼는지 봅니다. enum 에 값을 더했을 때는 CHECK 제약도 봅니다: 열을 만들 때 허용 값 목록이 제약으로 들어갔다면 `update` 가 그 목록을 고치지 않아, 새 값을 처음 저장할 때 실패할 수 있습니다. 이 확인은 **미리 묻지 않고 해도 되는 예외**입니다. 조건은 두 가지입니다.
+
+- **스키마 정보만 봅니다:** `pg_indexes`, `information_schema.tables`, `information_schema.columns`, `pg_constraint`(제약의 정의). 회원·방송 같은 테이블의 행은 읽지 않습니다. `pg_stats`(열의 실제 값 표본)와 `pg_stat_activity`(실행 중인 쿼리)에는 데이터가 섞여 있어 이 예외에 들어가지 않습니다.
+- **연결을 읽기 전용으로 엽니다:** 아래의 `PGOPTIONS` 를 빼지 않습니다. 명령을 잘못 써도 데이터가 바뀌지 않게 하려는 것입니다.
+
+```bash
+# VM 에서. live_broadcast 를 확인할 테이블 이름으로 바꾼다
+# 인덱스
+kubectl -n tadak exec deploy/postgres -- env PGOPTIONS='-c default_transaction_read_only=on' psql -U chzzk -d chzzk -c "select indexname, indexdef from pg_indexes where tablename = 'live_broadcast'"
+# 열
+kubectl -n tadak exec deploy/postgres -- env PGOPTIONS='-c default_transaction_read_only=on' psql -U chzzk -d chzzk -c "select column_name, data_type, is_nullable from information_schema.columns where table_name = 'live_broadcast' order by ordinal_position"
+# 제약(CHECK 의 허용 값 포함)
+kubectl -n tadak exec deploy/postgres -- env PGOPTIONS='-c default_transaction_read_only=on' psql -U chzzk -d chzzk -c "select conname, pg_get_constraintdef(oid) from pg_constraint where conrelid = 'live_broadcast'::regclass"
+```
+
+기본 키 인덱스는 늘 나오므로, 인덱스나 열이 0행이면 빠진 것이 아니라 테이블 이름을 잘못 썼을 가능성이 큽니다.
+
 ### 클라이언트 빌드·패키징 설정
 
 | 파일 | 하는 일 |
@@ -221,7 +241,7 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
 공개 서버에 운영자를 넣는 순서:
 
 1. 공개 서버에서 운영자로 쓸 계정을 가입합니다.
-2. 회원 번호는 화면에 나오지 않으므로 VM에서 DB를 한 번 조회합니다. **운영 DB 직접 조회는 이 경우와 아래의 정지 해제만 허용한 예외**입니다(스펙 Boundaries).
+2. 회원 번호는 화면에 나오지 않으므로 VM에서 DB를 한 번 조회합니다. **운영 DB의 행을 직접 다루는 것은 이 경우와 아래의 정지 해제만 허용한 예외**입니다(스펙 Boundaries). 행을 읽지 않는 [스키마 확인](#운영-db-스키마-확인)은 따로 허용합니다.
    ```bash
    # VM 에서. <내 아이디> 는 방금 가입한 로그인 아이디
    kubectl -n tadak exec deploy/postgres -- psql -U chzzk -d chzzk -c "select id, login_id from member where login_id = '<내 아이디>'"

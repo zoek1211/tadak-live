@@ -141,7 +141,7 @@ public class AccountDeletionService {
 ## Boundaries
 
 - **Always:** 테스트 먼저, 다른 도메인 데이터는 그 서비스를 통해 지우기, 한 트랜잭션, 파일 삭제는 커밋 뒤.
-- **Ask first:** 후원 기록을 지우거나 외래 키를 바꾸는 스키마 변경, 새 의존성, 기존 삭제 규칙(GLOSSARY) 변경, 운영 DB에 직접 쿼리.
+- **Ask first:** 후원 기록을 지우거나 외래 키를 바꾸는 스키마 변경, 새 의존성, 기존 삭제 규칙(GLOSSARY) 변경, 운영 DB에 직접 쿼리(승인된 예외는 `SPEC-ugc-moderation.md` Boundaries 의 "승인된 운영 DB 조회"에 모아 적는다).
 - **Never:** 비밀번호 확인 없이 탈퇴(예외: 운영자가 `report`에서 운영자 확인 뒤 `execute`를 부르는 대리 탈퇴 하나, 가정 6), 탈퇴 뒤 개인정보(아이디·닉네임·비밀번호 해시)를 남기기, 후원 금액·합계를 바꾸기.
 
 ## Success Criteria
