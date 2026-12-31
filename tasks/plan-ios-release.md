@@ -47,7 +47,7 @@ Source spec: `SPEC-ios-release.md`(2026-12-11 승인) · 모듈 지도: `CAPABIL
 - Files: `download/…`(설정 바인딩), `templates/download/index.html`, `application.properties`, `DownloadPageWebTest.java`
 
 ### 5. 제출 전 점검(내부 TestFlight)
-- 제출 전 점검표(`docs/release/ios.md`): 테스트 계정 로그인, 신고·차단, 탈퇴 위치, 처리방침·지원·약관 URL, 후원이 앱에 없음, 카메라·마이크 권한 요청 없음, 최신 빌드가 `mobile-app` 확인 항목 통과.
+- 제출 전 점검표(`docs/release/ios.md`): 테스트 계정 로그인, 신고·차단, 탈퇴 위치, 처리방침·지원·약관 URL, 후원이 앱에 없음, 카메라·마이크 권한은 불 피우기와 영상 찍기에서만 물음, 불 피우기가 됨, 최신 빌드가 `mobile-app` 확인 항목 통과.
 - 심사에 낼 빌드를 내부 TestFlight로 설치해 확인하고 결과를 #90에 남긴다. 외부 그룹은 만들지 않는다.
 
 ### 6. App Store 정식 심사 제출과 출시

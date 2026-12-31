@@ -165,11 +165,13 @@ sips -g hasAlpha "$d"/Payload/*.app/AppIcon60x60@2x.png   # hasAlpha: no 여야 
 
 > **상태: 초안(2026-12-31).** 처리방침과 코드를 보고 썼다. App Store Connect에 넣으면서 실제로 넣은 값과 다르면 이 절을 고친다.
 
-### 넣기 전에 정하거나 확인할 것
+### 넣기 전에 확인할 것
 
-- [ ] **iPad를 지원할지.** Xcode 프로젝트가 iPhone·iPad 둘 다 대상이다(`TARGETED_DEVICE_FAMILY = "1,2"`). 그대로 내면 13인치 iPad 스크린샷도 필요하고 심사자가 iPad에서도 본다. 한번 iPad를 지원해 출시하면 다음 버전에서 빼기 어려우므로 첫 제출 전에 정한다. 권장: iPhone 전용.
-- [ ] **영상 올리기에서 카메라.** 앱 안의 "영상 올리기" → 파일 선택에서 "비디오 찍기"를 눌러 본다. iOS 앱에는 `NSCameraUsageDescription`이 없어서, 이 항목이 보이고 누를 때 앱이 꺼지면 제출 전에 고쳐야 한다.
-- [ ] **웹 화면 머리글의 "불 피우기".** 앱의 첫 화면에서는 뺐지만 앱 안에서 여는 웹 화면 머리글에는 남아 있다. 누르면 "이 앱에서는 카메라와 마이크를 쓸 수 없어요" 안내로 끝난다. 되지 않는 버튼은 심사에서 미완성 기능으로 보일 수 있으니 iPhone 앱에서는 숨기는 것을 권장한다.
+iPhone 앱의 송출(불 피우기)을 1.0에 넣고 iPad는 지원하지 않기로 했다(2026-12-31). 아래는 그 빌드를 iPhone에 설치해 확인한다.
+
+- [ ] **불 피우기.** 권한 창이 뜨고, 다른 기기에서 Wi-Fi와 이동통신 모두 영상·소리가 나온다. 방송 중 스와이프·당기기로 끊기지 않고, 링크를 누르면 먼저 묻는다.
+- [ ] **다른 앱에 다녀오기.** 방송 중 잠깐 나갔다 와도 영상이 다시 나온다.
+- [ ] **영상 올리기의 "비디오 찍기".** 눌러도 앱이 꺼지지 않는다.
 - [ ] **신고·차단.** iPhone 앱의 웹 화면에서 확인하고 `SPEC-ugc-moderation.md` 완료 기준 8번을 고친다.
 
 ### 등록 정보
@@ -190,10 +192,13 @@ sips -g hasAlpha "$d"/Payload/*.app/AppIcon60x60@2x.png   # hasAlpha: no 여야 
 **설명**
 
 ```text
-타닥 라이브는 모닥불 앞에 둘러앉듯 편하게 보는 라이브 방송 앱입니다.
+타닥 라이브는 모닥불 앞에 둘러앉듯 편하게 함께하는 라이브 방송 앱입니다.
 
 ■ 지금 타는 불 보기
 진행 중인 라이브를 목록에서 골라 바로 볼 수 있어요.
+
+■ 불 피우기
+iPhone 하나로 라이브 방송을 시작할 수 있어요.
 
 ■ 다시 보기
 회원이 올린 영상을 원하는 때에 볼 수 있어요.
@@ -204,7 +209,7 @@ sips -g hasAlpha "$d"/Payload/*.app/AppIcon60x60@2x.png   # hasAlpha: no 여야 
 ■ 편안하게 쓰기 위한 기능
 부적절한 방송, 댓글, 회원을 신고할 수 있고, 보고 싶지 않은 회원은 차단할 수 있어요. 신고는 운영자가 24시간 안에 확인합니다.
 
-방송과 다시 보기는 로그인하지 않아도 볼 수 있어요. iPhone 앱에서는 시청만 할 수 있고, 방송은 웹이나 데스크톱 앱에서 시작할 수 있습니다.
+방송과 다시 보기는 로그인하지 않아도 볼 수 있어요. 불 피우기와 댓글은 로그인이 필요합니다.
 
 문의: support@zoek.im
 ```
@@ -229,7 +234,7 @@ sips -g hasAlpha "$d"/Payload/*.app/AppIcon60x60@2x.png   # hasAlpha: no 여야 
 수집하지 않는다고 답하는 것과 근거:
 
 - **구매 내역·결제 정보:** iPhone 앱에서는 후원 화면을 그리지 않는다. 처리방침의 후원 항목은 웹과 데스크톱 앱에 해당한다.
-- **오디오 데이터:** 라이브 영상·음성은 서버에 저장하지 않고, iPhone 앱에서는 송출하지 않는다. 올린 영상에 든 소리는 "사진 또는 비디오"로 답한다.
+- **오디오 데이터:** iPhone 앱에서 송출하지만 라이브 영상·음성은 시청자 기기로 바로 전달되고 서버에 저장하지 않는다(처리방침 1절). Apple은 실시간 요청을 처리하는 동안보다 오래 보관할 때를 "수집"으로 본다. 올린 영상에 든 소리는 "사진 또는 비디오"로 답한다.
 - **위치, 연락처, 검색 기록, 사용 데이터, 진단:** 모으는 코드가 없다.
 - **IP 주소:** 라이브 연결 때 Google STUN과 Cloudflare TURN에 전달되지만 우리 서버에 기록으로 모으지 않는다. 처리방침 5·6절에 적혀 있다. 라벨에는 IP 항목이 따로 없다.
 
@@ -249,7 +254,7 @@ sips -g hasAlpha "$d"/Payload/*.app/AppIcon60x60@2x.png   # hasAlpha: no 여야 
 
 ### 스크린샷
 
-6.9인치 iPhone 세로, 1320 × 2868(iPhone Pro Max 시뮬레이터에서 `⌘S`). 공개 서버의 심사 계정 콘텐츠로만 찍고 다른 회원의 닉네임·댓글이 보이지 않게 한다.
+iPhone 전용이라 iPad 스크린샷은 없다. 6.9인치 iPhone 세로, 1320 × 2868(iPhone Pro Max 시뮬레이터에서 `⌘S`). 공개 서버의 심사 계정 콘텐츠로만 찍고 다른 회원의 닉네임·댓글이 보이지 않게 한다.
 
 1. 앱 첫 화면: 라이브가 켜져 있는 노을 캠프장
 2. 라이브 시청과 댓글(Mac에서 심사 계정으로 방송을 켜고 찍는다)
@@ -270,13 +275,15 @@ sips -g hasAlpha "$d"/Payload/*.app/AppIcon60x60@2x.png   # hasAlpha: no 여야 
 
 ```text
 [English]
-Tadak Live is a live streaming and video replay service. This iPhone app is for watching.
+Tadak Live is a live streaming and video replay service. With this iPhone app, users can watch and broadcast.
 
-Sign-in: Please use the demo account in the Sign-In Information section. Watching does not require an account. Commenting, uploading, reporting and blocking do.
+Sign-in: Please use the demo account in the Sign-In Information section. Watching does not require an account. Broadcasting, commenting, uploading, reporting and blocking do.
 
 How the app is built: The broadcast list and the replay player are app screens. Sign-in, comments and live viewing open our own service's web screens inside the app, so that moderation and account features behave the same on every platform.
 
-Live broadcasts: A live broadcast appears in the list only while someone is broadcasting. If none is active during review, please use the replay prepared in the demo account. Broadcasting cannot be started from the iPhone app; it is available on the web and in our desktop app.
+Live broadcasts: A live broadcast appears in the list only while someone is broadcasting. If none is active during review, please use the replay prepared in the demo account.
+
+Broadcasting and permissions: Sign in and tap "불 피우기" (Light a fire) to broadcast. The app asks for the camera and microphone on that screen, and uses them to send live video and sound to viewers. We do not store live video or sound on our servers. iOS pauses the camera when the app goes to the background. The camera and microphone may also be used if the user chooses to record a video when uploading.
 
 User-generated content:
 - Report: users can report broadcasts, comments and members. We check reports within 24 hours.
@@ -291,13 +298,15 @@ Account deletion: tap your nickname in the header of a web screen > My Info > De
 Payments: the app has no purchases or donations.
 
 [한국어]
-타닥 라이브는 라이브 방송과 다시 보기 서비스이고, iPhone 앱은 시청용입니다.
+타닥 라이브는 라이브 방송과 다시 보기 서비스이고, iPhone 앱에서 시청과 방송을 모두 할 수 있습니다.
 
-로그인: 로그인 정보 칸의 심사용 계정을 써 주세요. 시청은 로그인 없이 되고, 댓글·영상 올리기·신고·차단은 로그인이 필요합니다.
+로그인: 로그인 정보 칸의 심사용 계정을 써 주세요. 시청은 로그인 없이 되고, 방송·댓글·영상 올리기·신고·차단은 로그인이 필요합니다.
 
 앱 구성: 방송 목록과 다시 보기 플레이어는 앱 화면입니다. 로그인·댓글·라이브 시청은 같은 서비스의 웹 화면을 앱 안에서 엽니다. 신고·차단과 계정 기능이 모든 플랫폼에서 똑같이 동작하게 하기 위해서입니다.
 
-라이브: 누군가 방송 중일 때만 목록에 보입니다. 심사 중 방송이 없으면 심사용 계정에 준비한 다시 보기로 확인해 주세요. iPhone 앱에서는 방송을 시작할 수 없고 웹과 데스크톱 앱에서 할 수 있습니다.
+라이브: 누군가 방송 중일 때만 목록에 보입니다. 심사 중 방송이 없으면 심사용 계정에 준비한 다시 보기로 확인해 주세요.
+
+방송과 권한: 로그인한 뒤 "불 피우기"를 누르면 방송할 수 있습니다. 이 화면에서 카메라와 마이크 권한을 묻고, 시청자에게 라이브 영상과 소리를 보내는 데 씁니다. 라이브 영상과 소리는 서버에 저장하지 않습니다. 앱이 뒤로 가면 iOS가 카메라를 멈춥니다. 영상을 올릴 때 직접 찍기를 고르면 그때도 카메라와 마이크를 씁니다.
 
 사용자 콘텐츠 대응:
 - 신고: 방송·댓글·회원을 신고할 수 있고 24시간 안에 확인합니다.
