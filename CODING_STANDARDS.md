@@ -27,6 +27,7 @@
 
 - 사용자가 입력한 글은 `th:text` 또는 `textContent`로만 넣는다. `th:utext`, 사용자 글을 담은 `innerHTML`은 쓰지 않는다.
 - 서버 렌더링과 자바스크립트 렌더링은 같은 형식을 낸다(예: 시각 `yyyy-MM-dd HH:mm`, Asia/Seoul).
+- 모든 화면은 `fragments/layout :: head`를 쓴다. 로그인한 회원에게 그린 화면이면 이 조각이 뒤로 가기로 되살아난 옛 화면을 가린다(#187). `/logout` 말고 로그인을 끝내는 코드는 CSRF 토큰도 지운다(`CsrfLogoutHandler`): 가리개가 그 쿠키로 로그인이 바뀐 것을 안다.
 - 회원의 DB id를 화면이나 JSON에 노출하지 않는다. 버튼 표시는 서버가 계산한 `mine` 같은 불리언으로 정한다.
 
 ## README

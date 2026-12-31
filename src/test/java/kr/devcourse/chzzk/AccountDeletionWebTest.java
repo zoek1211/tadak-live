@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -406,7 +407,9 @@ class AccountDeletionWebTest {
             }
             mvc.perform(get("/account/delete").session(me)).andExpect(status().isOk());
 
-            mvc.perform(deleteWith(me, "wrong5")).andExpect(redirectedUrl("/login?locked"));
+            // CSRF 쿠키도 지운다: 뒤로 가기로 되살아난 옛 화면이 이 쿠키로 로그아웃을 안다(#187)
+            mvc.perform(deleteWith(me, "wrong5")).andExpect(redirectedUrl("/login?locked"))
+                    .andExpect(cookie().maxAge("XSRF-TOKEN", 0));
 
             // 세션이 끝났다: 같은 세션으로는 로그인 화면으로 간다. 탈퇴는 일어나지 않았다
             mvc.perform(get("/account").session(me)).andExpect(redirectedUrl("/login"));
@@ -421,7 +424,9 @@ class AccountDeletionWebTest {
             MockHttpSession me = signUp(mvc, loginId, "떠나는이");
             Long memberId = member(loginId).getId();
 
-            mvc.perform(deleteWith(me, PASSWORD)).andExpect(redirectedUrl("/broadcasts?deleted"));
+            // CSRF 쿠키도 지운다: 뒤로 가기로 되살아난 옛 "내 정보"가 이 쿠키로 로그아웃을 안다(#187)
+            mvc.perform(deleteWith(me, PASSWORD)).andExpect(redirectedUrl("/broadcasts?deleted"))
+                    .andExpect(cookie().maxAge("XSRF-TOKEN", 0));
 
             mvc.perform(get("/account").session(me)).andExpect(redirectedUrl("/login"));
             mvc.perform(post("/login").param("username", loginId).param("password", PASSWORD))
@@ -703,7 +708,9 @@ class AccountDeletionWebTest {
             mvc.perform(deleteWith(phone, PASSWORD)).andExpect(status().is3xxRedirection());
 
             // 공개 화면이라도 끊긴 세션은 로그인 화면으로 보내 "로그아웃됐다"는 걸 알게 한다
-            mvc.perform(get("/broadcasts").session(laptop)).andExpect(redirectedUrl("/login"));
+            // (CSRF 쿠키도 지워, 그 기기에서 되살아난 옛 화면도 가려진다. #187)
+            mvc.perform(get("/broadcasts").session(laptop)).andExpect(redirectedUrl("/login"))
+                    .andExpect(cookie().maxAge("XSRF-TOKEN", 0));
             // 세션이 끝났으니 다음 요청부터는 비로그인이다: 댓글 쓰기는 로그인 화면으로 가고 댓글이 생기지 않는다
             mvc.perform(post("/broadcasts/" + recordedId + "/comments").session(laptop).param("body", "남으면 안 되는 댓글"))
                     .andExpect(redirectedUrl("/login"));

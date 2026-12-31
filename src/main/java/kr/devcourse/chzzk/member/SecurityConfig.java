@@ -20,6 +20,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -47,14 +48,23 @@ class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    /**
+     * CSRF 토큰을 두는 곳(쿠키 XSRF-TOKEN). 로그아웃은 토큰도 지운다: 뒤로 가기로 되살아난 화면이 이 쿠키로 로그인이 바뀌었는지 안다
+     * (#187, fragments/layout.html). POST /logout 밖에서 로그인을 끝내는 곳(AccountController, DeletedMemberFilter)도 지울 수 있게 빈으로 둔다.
+     */
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, MemberRepository members,
+    CsrfTokenRepository csrfTokenRepository() {
+        return CookieCsrfTokenRepository.withHttpOnlyFalse();
+    }
+
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http, MemberRepository members, CsrfTokenRepository csrfTokens,
                                             MemberRememberMeServices rememberMe, RememberedLoginService rememberedLogins) throws Exception {
         http
                 // 세션에서 로그인 정보를 읽은 바로 뒤에서 탈퇴한 회원의 남은 세션을 끊는다(SPEC-account-deletion.md 가정 4)
                 // 탈퇴 기능 설정(chzzk.account.deletion-enabled)과 관계없이 항상 건다: 켰다가 다시 끄면 이미 탈퇴한 회원이 DB 에 있는데,
                 // 그때 필터까지 꺼지면 그 회원의 남은 세션이 되살아난다. 대가는 로그인된 요청마다 기본 키 exists 조회 한 번
-                .addFilterAfter(new DeletedMemberFilter(members), SecurityContextHolderFilter.class)
+                .addFilterAfter(new DeletedMemberFilter(members, csrfTokens), SecurityContextHolderFilter.class)
                 // 로그인 유지 토큰으로 되살린 세션은 그 토큰이 지워지거나 만료되면 함께 끝낸다(ADR 0006)
                 .addFilterAfter(new RememberedSessionFilter(rememberedLogins), DeletedMemberFilter.class)
                 .cors(cors -> cors.configurationSource(apiCors()))
@@ -79,7 +89,7 @@ class SecurityConfig {
                         .requestMatchers("/admin/**").fullyAuthenticated()
                         .anyRequest().permitAll())
                 .csrf(csrf -> csrf
-                        .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                        .csrfTokenRepository(csrfTokens)
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
                         .ignoringRequestMatchers("/ws/**", "/donations/webhook"))
                 .formLogin(form -> form

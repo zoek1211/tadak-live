@@ -12,6 +12,8 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
+import org.springframework.security.web.csrf.CsrfLogoutHandler;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -38,9 +40,11 @@ class DeletedMemberFilter extends OncePerRequestFilter {
 
     private final MemberRepository members;
     private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
+    private final CsrfLogoutHandler csrfLogoutHandler;
 
-    DeletedMemberFilter(MemberRepository members) {
+    DeletedMemberFilter(MemberRepository members, CsrfTokenRepository csrfTokens) {
         this.members = members;
+        this.csrfLogoutHandler = new CsrfLogoutHandler(csrfTokens);
     }
 
     @Override
@@ -59,8 +63,9 @@ class DeletedMemberFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        // POST /logout 과 같은 정리: 세션을 끝내고 보안 컨텍스트를 비운다
+        // POST /logout 과 같은 정리: 세션을 끝내고, 보안 컨텍스트를 비우고, CSRF 토큰을 지운다(되살아난 옛 화면을 가리는 기준, #187)
         logoutHandler.logout(request, response, authentication);
+        csrfLogoutHandler.logout(request, response, authentication);
         if (expectsStatusOnly(request)) {
             response.sendError(HttpStatus.UNAUTHORIZED.value());
         } else {
