@@ -38,9 +38,7 @@
     <button type="button" class="button button-secondary button-large" id="end-button" hidden>불 끄기</button>
     <p id="ended" class="meta" hidden>불이 꺼졌어요. 불씨만 남았어요. 이제 영상을 보내지 않아요.</p>
 </main>
-<script th:inline="javascript">
-window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
-</script>
+<script th:replace="~{fragments/ice-servers :: loader}"></script>
 <script>
 (function () {
     function csrfHeaders(headers) {
@@ -152,6 +150,8 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
 
     // 시청자마다 피어 연결 하나. 시청자가 들어오면 offer를 만들어 보낸다.
     var peers = {};
+    // 시청자마다 다음 ICE 갱신 예약 하나: { timer, due(예정 시각, 밀리초) }.
+    var refreshes = {};
 
     var ws = null;
     // 종료되었거나 이 화면에서 끝낸 뒤에는 다시 접속하지 않는다.
@@ -171,7 +171,13 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
         }
     }
 
+    function cancelRefresh(viewerId) {
+        if (refreshes[viewerId]) { clearTimeout(refreshes[viewerId].timer); }
+        delete refreshes[viewerId];
+    }
+
     function removeViewer(viewerId) {
+        cancelRefresh(viewerId);
         if (peers[viewerId]) {
             peers[viewerId].close();
             delete peers[viewerId];
@@ -222,8 +228,18 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
             }
         }
 
+        // 시청자가 들어올 때마다 목록을 새로 받는다: 방송을 켤 때 받은 TURN 자격 증명은 늦게 온 시청자에게 이미 만료돼 있을 수 있다.
         function addViewer(viewerId) {
-            var pc = new RTCPeerConnection({ iceServers: window.ICE_SERVERS });
+            return loadIceServers(liveId).then(function (ice) {
+                // 목록을 받는 사이 방송이 끝났거나 이 접속이 끊겼으면 그만둔다. 피어를 등록해 두면 보내지 못한 offer 를
+                // 보낸 것으로 잘못 알게 된다. 다시 접속하면 서버가 viewer-joined 를 또 보내므로 그때 새로 시작한다.
+                if (finished || socket !== ws || socket.readyState !== WebSocket.OPEN || peers[viewerId]) { return; }
+                return connectViewer(viewerId, ice);
+            });
+        }
+
+        function connectViewer(viewerId, ice) {
+            var pc = new RTCPeerConnection({ iceServers: ice.iceServers });
             peers[viewerId] = pc;
             stream.getTracks().forEach(function (track) { pc.addTrack(track, stream); });
             pc.onicecandidate = function (event) {
@@ -236,11 +252,47 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
                     if (peers[viewerId] === pc) { removeViewer(viewerId); }
                 }
             };
-            pc.createOffer().then(function (offer) {
+            scheduleRefresh(viewerId, pc, ice.refreshAfterSeconds);
+            return sendOffer(viewerId, pc);
+        }
+
+        function sendOffer(viewerId, pc, options) {
+            return pc.createOffer(options).then(function (offer) {
                 return pc.setLocalDescription(offer);
             }).then(function () {
                 send({ type: 'offer', viewerId: viewerId, sdp: pc.localDescription.sdp });
             });
+        }
+
+        // TURN 자격 증명이 만료되면 중계 중인 연결이 끊기므로, 그 전에 새 자격 증명으로 ICE 를 다시 시작한다.
+        // 새 경로가 이어질 때까지 옛 경로로 계속 보내므로 영상은 멈추지 않는다. 중계가 꺼진 설정이면(null) 할 일이 없다.
+        function scheduleRefresh(viewerId, pc, seconds) {
+            cancelRefresh(viewerId);
+            if (!seconds) { return; }
+            var timer = setTimeout(function () {
+                if (finished || peers[viewerId] !== pc) { return; }
+                loadIceServers(liveId).then(function (ice) {
+                    if (finished || peers[viewerId] !== pc) { return; }
+                    // 신호를 보낼 수 없거나 TURN 을 받지 못했으면 지금 연결을 건드리지 않고 잠시 뒤 다시 한다
+                    if (ice.relayMissed || pc.signalingState !== 'stable' || !ws || ws.readyState !== WebSocket.OPEN) {
+                        scheduleRefresh(viewerId, pc, 60);
+                        return;
+                    }
+                    pc.setConfiguration({ iceServers: ice.iceServers });
+                    scheduleRefresh(viewerId, pc, ice.refreshAfterSeconds);
+                    return sendOffer(viewerId, pc, { iceRestart: true });
+                }).catch(function (e) { console.warn(e); });
+            }, seconds * 1000);
+            refreshes[viewerId] = { timer: timer, due: Date.now() + seconds * 1000 };
+        }
+
+        // 중계는 양쪽의 자격 증명을 함께 쓰므로 먼저 만료되는 쪽에 맞춘다. 시청자가 이번에 받지 못했거나(1분 뒤 다시)
+        // 수명이 얼마 남지 않은 것을 받았으면 이쪽 예정보다 이르다. 시청자가 보낸 값이라 1분보다 자주 하지는 않는다.
+        function hastenRefresh(viewerId, pc, seconds) {
+            var planned = refreshes[viewerId];
+            if (!planned || typeof seconds !== 'number') { return; }
+            var wait = Math.max(60, seconds);
+            if (Date.now() + wait * 1000 < planned.due) { scheduleRefresh(viewerId, pc, wait); }
         }
 
         var queue = Promise.resolve();
@@ -252,12 +304,20 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
                     attempts = 0;
                     message.hidden = true;
                 } else if (msg.type === 'viewer-joined') {
-                    if (!peers[msg.viewerId]) { addViewer(msg.viewerId); } // 다시 접속하면 이미 연결된 시청자도 다시 알려 온다.
+                    if (!pc) { return addViewer(msg.viewerId); }
+                    // 다시 접속하면 이미 연결된 시청자도 다시 알려 온다. 답을 받지 못한 offer 는 접속이 끊긴 사이 사라졌을 수
+                    // 있으므로 다시 보낸다(첫 offer 와 ICE 재시작 모두). 그사이 모은 후보도 이 SDP 에 들어 있다.
+                    if (pc.signalingState === 'have-local-offer') {
+                        send({ type: 'offer', viewerId: msg.viewerId, sdp: pc.localDescription.sdp });
+                    }
                 } else if (msg.type === 'ended') {
                     showEnded();
                 } else if (msg.type === 'viewer-left') {
                     removeViewer(msg.viewerId);
                 } else if (msg.type === 'answer' && pc) {
+                    hastenRefresh(msg.viewerId, pc, msg.refreshAfterSeconds);
+                    // 다시 보낸 offer 에는 답이 두 번 올 수 있다. 이미 받은 답이면 넘긴다
+                    if (pc.signalingState !== 'have-local-offer') { return; }
                     return pc.setRemoteDescription({ type: 'answer', sdp: msg.sdp });
                 } else if (msg.type === 'candidate' && pc) {
                     return pc.addIceCandidate(msg.candidate);

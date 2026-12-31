@@ -24,9 +24,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class LiveBroadcastController {
 
     private final LiveBroadcastService live;
+    private final IceServers iceServers;
 
-    public LiveBroadcastController(LiveBroadcastService live) {
+    LiveBroadcastController(LiveBroadcastService live, IceServers iceServers) {
         this.live = live;
+        this.iceServers = iceServers;
     }
 
     public record StartRequest(String title) {
@@ -50,6 +52,33 @@ public class LiveBroadcastController {
     @ResponseBody
     public Map<String, Boolean> status(@PathVariable Long id) {
         return Map.of("onAir", live.find(id).orElseThrow(LiveNotFoundException::new).isOnAir());
+    }
+
+    /**
+     * 이 라이브의 영상 연결에 쓸 ICE 서버(STUN, 설정했으면 TURN). 시청은 비로그인도 되므로 공개지만,
+     * 중계는 요금이 드는 자원이라 방송 중일 때만 준다: 없는 라이브는 404, 끝난 라이브는 409.
+     * TURN 자격 증명은 잠깐만 유효하므로 저장되면 안 된다(Spring Security 기본 헤더가 no-store 를 붙인다).
+     */
+    @GetMapping("/live/{id}/ice-servers")
+    @ResponseBody
+    IceServers.Answer iceServers(@PathVariable Long id) {
+        requireOnAir(id);
+        IceServers.Answer answer = iceServers.forLive(id);
+        try {
+            // 위와 같은 확인이지만 지우면 안 된다: 발급하는 몇 초 사이 방송이 끝났으면 자격 증명을 내주지 않는다.
+            // 종료 알림이 발급보다 먼저 지나갔으면 무효로 만들 기회도 없으므로 여기서 직접 무효로 만든다
+            requireOnAir(id);
+        } catch (LiveNotFoundException | LiveConflictException e) {
+            iceServers.liveEnded(id);
+            throw e;
+        }
+        return answer;
+    }
+
+    private void requireOnAir(Long id) {
+        if (!live.find(id).orElseThrow(LiveNotFoundException::new).isOnAir()) {
+            throw new LiveConflictException("이미 끝난 라이브예요. 목록에서 다른 방송을 골라 주세요.");
+        }
     }
 
     @PostMapping("/live")

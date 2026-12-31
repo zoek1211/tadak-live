@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* 송출·시청 화면이 함께 쓰는 ICE 서버 목록 가져오기(ADR 0007). 피어 연결을 만들거나 ICE 를 다시 시작하기 직전마다 부른다.
+     화면을 열 때 한 번 받아 두지 않는 이유: TURN 자격 증명은 잠깐만 유효해, 긴 방송에서 늦게 온 시청자에게는 이미 만료돼 있을 수 있다 */-->
+<script th:fragment="loader" th:inline="javascript">
+/**
+ * 이 라이브의 연결에 쓸 ICE 서버를 { iceServers, relayMissed, refreshAfterSeconds } 로 돌려준다. 거절되지 않는다:
+ * 중계가 꺼져 있거나 서버가 늦거나 실패하면 화면에 실린 STUN 만으로 답해 방송과 시청을 막지 않는다.
+ * relayMissed 는 "중계를 쓰는 설정인데 이번에 TURN 을 받지 못함"이다. 이때는 refreshAfterSeconds 가 짧아 곧 다시 받는다.
+ * 중계가 꺼져 있으면 relayMissed 는 false, refreshAfterSeconds 는 null 이라 다시 받을 일이 없다.
+ */
+window.loadIceServers = (function () {
+    var relayEnabled = /*[[${turnRelayEnabled}]]*/ false;
+    var stunOnly = { iceServers: JSON.parse(/*[[${iceServersJson}]]*/ '[]'), relayMissed: false, refreshAfterSeconds: null };
+    // 서버는 Cloudflare 호출이 실패하면 30초를 쉰다. 그보다 길게 두어 쉬는 중에 헛되이 묻지 않는다
+    var RETRY_SECONDS = 60;
+    return function (liveId) {
+        if (!relayEnabled) { return Promise.resolve(stunOnly); }
+        var aborter = new AbortController();
+        // 서버가 Cloudflare 를 기다리는 한도(3초)보다 조금 길게 기다린다
+        var timer = setTimeout(function () { aborter.abort(); }, 4000);
+        return fetch('/live/' + liveId + '/ice-servers', { credentials: 'same-origin', signal: aborter.signal })
+            .then(function (response) { return response.ok ? response.json() : stunOnly; })
+            .catch(function () { return stunOnly; })
+            .then(function (answer) {
+                clearTimeout(timer);
+                // 서버는 TURN 을 주지 못했으면 갱신 시각을 비워 둔다
+                var missed = !answer.refreshAfterSeconds;
+                return {
+                    iceServers: answer.iceServers,
+                    relayMissed: missed,
+                    refreshAfterSeconds: missed ? RETRY_SECONDS : answer.refreshAfterSeconds
+                };
+            });
+    };
+})();
+</script>
+</body>
+</html>
