@@ -12,6 +12,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 회원 모듈의 공개 인터페이스. 가입 규칙(아이디·비밀번호·닉네임)을 이 모듈이 소유한다. */
@@ -24,13 +25,15 @@ public class MemberService {
     private static final int MAX_NICKNAME = 20;
 
     private final MemberRepository members;
+    private final RememberedLoginService rememberedLogins;
     private final PasswordEncoder passwordEncoder;
     private final BannedWords bannedWords;
     private final ApplicationEventPublisher events;
 
-    MemberService(MemberRepository members, PasswordEncoder passwordEncoder, BannedWords bannedWords,
-                  ApplicationEventPublisher events) {
+    MemberService(MemberRepository members, RememberedLoginService rememberedLogins, PasswordEncoder passwordEncoder,
+                  BannedWords bannedWords, ApplicationEventPublisher events) {
         this.members = members;
+        this.rememberedLogins = rememberedLogins;
         this.passwordEncoder = passwordEncoder;
         this.bannedWords = bannedWords;
         this.events = events;
@@ -91,7 +94,7 @@ public class MemberService {
 
     /**
      * 회원의 이용을 정지한다(SPEC-ugc-moderation.md 가정 7). 정지된 회원은 로그인할 수 없고(MemberDetailsService),
-     * 남은 세션은 다음 요청에서 끊긴다(DeletedMemberFilter). 방송 중이던 라이브는 {@link MemberSuspended} 이벤트를 받은
+     * 남은 세션은 다음 요청에서 끊기며(DeletedMemberFilter), 로그인 유지 토큰은 모두 지워진다(ADR 0006). 방송 중이던 라이브는 {@link MemberSuspended} 이벤트를 받은
      * 라이브 모듈이 같은 트랜잭션에서 끝낸다.
      * <strong>권한 검사는 부르는 쪽의 책임이다.</strong> 운영자 확인을 마친 신고 처리(report 모듈)만 불러야 한다.
      *
@@ -99,17 +102,41 @@ public class MemberService {
      */
     @Transactional
     public boolean suspend(Long memberId) {
-        Optional<Member> found = members.findById(memberId).filter(member -> !member.isDeleted());
+        // 라이브 모듈이 방송 목록을 읽기 전에 잠근다: 동시에 시작하던 라이브는 이미 커밋돼 목록에 보이거나, 이 커밋을 기다렸다가 거절된다(#127)
+        Optional<Member> found = members.lockById(memberId).filter(member -> !member.isDeleted());
         if (found.isEmpty()) {
             return false;
         }
         // 이미 정지된 회원이면 처음 정지한 시각은 그대로 둔다(Member.suspend)
         found.get().suspend();
-        // 이벤트는 이미 정지된 회원에게도 다시 낸다. 정지와 거의 동시에 시작한 라이브는 남을 수 있다: 세션 필터는 요청이 시작될 때 한 번만 보므로,
-        // 필터를 지난 "방송 시작" 요청이 정지 커밋 뒤에 방송을 만들면 정지 때의 정리가 그 방송을 보지 못한다(check-then-act 경쟁).
-        // 다시 내면 운영자가 정지를 한 번 더 눌러 그 방송을 끝낼 수 있고, 듣는 쪽(라이브 종료)은 이미 끝난 방송에 아무 일도 하지 않아 해가 없다
+        // 정지를 풀었을 때 옛 쿠키가 되살아나지 않게, 막는 데 그치지 않고 지운다
+        rememberedLogins.forgetAll(memberId);
+        // 이벤트는 이미 정지된 회원에게도 다시 낸다: 정지된 회원에게 방송 중인 라이브가 남아 있더라도(예: 행 잠금이 없던 때에 남은 것)
+        // 운영자가 정지를 한 번 더 눌러 끝낼 수 있다. 듣는 쪽(라이브 종료)은 이미 끝난 방송에 아무 일도 하지 않아 해가 없다
         events.publishEvent(new MemberSuspended(memberId));
         return true;
+    }
+
+    /**
+     * 이 회원이 활동할 수 있는지(탈퇴·정지 아님) 회원 행을 잠그고 확인한다. 방송을 만드는 트랜잭션이 저장하기 전에 부른다(#127).
+     * 세션 필터는 요청이 시작될 때 한 번만 보므로, 그 뒤에 커밋된 탈퇴·정지는 여기서 걸린다. 잠금은 부른 쪽 트랜잭션이 끝날 때까지
+     * 이어져, 그 사이에 온 탈퇴·정지는 기다렸다가 새 방송까지 정리한다. 트랜잭션이 없으면 잠금이 바로 풀려 뜻이 없으므로 MANDATORY 다.
+     *
+     * @throws InactiveMemberException 탈퇴했거나 정지된 회원, 또는 없는 회원
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireActive(Long memberId) {
+        members.lockById(memberId).filter(member -> !member.isDeleted() && !member.isSuspended())
+                .orElseThrow(InactiveMemberException::new);
+    }
+
+    /**
+     * 회원 행을 잠근다(없는 회원이면 아무 일도 없다). 회원과 다른 행을 함께 잠그는 트랜잭션이 <strong>회원을 먼저</strong> 잠글 때 쓴다:
+     * 탈퇴가 회원 → 신고 순서로 잠그므로, 반대로 잠그는 곳이 있으면 서로를 기다리다 교착한다(#127).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lock(Long memberId) {
+        members.lockById(memberId);
     }
 
     /**

@@ -6,7 +6,8 @@ import java.util.regex.Pattern;
 /**
  * 웹 화면을 연 타닥 라이브 앱(SPEC-mobile-app.md 가정 9, SPEC-desktop-app.md 가정 5). 앱 웹뷰는 User-Agent 끝에
  * `TadakLiveApp (ios)` 같은 표시를 붙인다. 같은 창 이동 전에 설치한 옛 데스크톱 앱은 표시가 없어 브라우저로 본다(웹 화면을 새 창으로 연다).
- * User-Agent 는 누구나 바꿀 수 있으므로 **화면 표시(후원 영역·"앱 받기"·"앱 목록으로" 막대)에만** 쓰고 보안 판단에는 쓰지 않는다.
+ * User-Agent 는 누구나 바꿀 수 있으므로 **화면 표시(후원 영역·"앱 받기"·"앱 목록으로" 막대)와 로그인 유지의 기본값(ADR 0006)에만**
+ * 쓰고 권한 판단에는 쓰지 않는다. 로그인 유지는 속여도 자기 로그인이 오래갈 뿐이라(웹에서 체크박스를 고른 것과 같다) 괜찮다.
  */
 public enum AppClient {
     IOS("tauri://localhost/", false),
