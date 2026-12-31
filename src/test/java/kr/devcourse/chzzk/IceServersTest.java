@@ -1,37 +1,36 @@
 package kr.devcourse.chzzk;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.awaitility.Awaitility.await;
 
+import com.jayway.jsonpath.JsonPath;
+import java.net.http.HttpResponse;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import kr.devcourse.chzzk.live.FakeCloudflareTurn;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.web.context.WebApplicationContext;
 
-/** ICE 서버(STUN 기본값, 선택적 TURN) 설정이 송출·시청 화면에 내려가는지 확인한다. */
+/** 브라우저가 받는 ICE 서버 목록: 화면에는 STUN 만, TURN 자격 증명은 방송 중인 라이브의 GET /live/{id}/ice-servers 로만 나간다. */
 class IceServersTest {
 
-    static String render(WebApplicationContext context, String path) throws Exception {
-        MockMvc mvc = TestWeb.mvc(context);
-        return mvc.perform(get(path).session(TestLogin.member(mvc))).andReturn().getResponse().getContentAsString();
+    static final String STUN = "stun:stun.l.google.com:19302";
+
+    static String iceServersPath(String liveId) {
+        return "/live/" + liveId + "/ice-servers";
     }
 
-    static String liveId(WebApplicationContext context) throws Exception {
-        MockMvc mvc = TestWeb.mvc(context);
-        String body = mvc.perform(LiveBroadcastWebTest.startLive("ICE 확인").session(TestLogin.member(mvc)))
-                .andReturn().getResponse().getContentAsString();
-        return LiveBroadcastWebTest.startedId(body);
-    }
-
+    /** 키를 등록하기 전 배포: 지금처럼 STUN 만 쓴다. */
     @Nested
-    @SpringBootTest
-    class 기본값 {
+    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+    class TURN_설정이_없을_때 {
 
         @TempDir
         static Path dataDir;
@@ -41,48 +40,105 @@ class IceServersTest {
             registry.add("chzzk.data-dir", dataDir::toString);
         }
 
-        @Autowired
-        WebApplicationContext context;
+        @LocalServerPort
+        int port;
 
         @Test
-        void 송출_화면과_시청_화면은_공개_STUN만_내려받고_TURN은_없다() throws Exception {
-            String broadcast = render(context, "/live/new");
-            String watch = render(context, "/live/" + liveId(context));
-
-            assertThat(broadcast).contains("stun:stun.l.google.com:19302");
-            assertThat(watch).contains("stun:stun.l.google.com:19302");
-            assertThat(broadcast).doesNotContain("turn:");
-            assertThat(watch).doesNotContain("turn:");
-        }
-    }
-
-    @Nested
-    @SpringBootTest(properties = {
-            "chzzk.ice.turn-url=turn:turn.example.com:3478",
-            "chzzk.ice.turn-username=user1",
-            "chzzk.ice.turn-credential=secret1"})
-    class TURN_설정 {
-
-        @TempDir
-        static Path dataDir;
-
-        @DynamicPropertySource
-        static void props(DynamicPropertyRegistry registry) {
-            registry.add("chzzk.data-dir", dataDir::toString);
-        }
-
-        @Autowired
-        WebApplicationContext context;
-
-        @Test
-        void TURN을_설정하면_송출_화면과_시청_화면에_함께_내려간다() throws Exception {
-            String broadcast = render(context, "/live/new");
-            String watch = render(context, "/live/" + liveId(context));
+        void 화면은_STUN만_내려받고_중계를_묻지_않는다() throws Exception {
+            TestLogin.Http owner = TestLogin.member(port);
+            String broadcast = owner.get("/live/new").body();
+            String watch = owner.get("/live/" + owner.startedLiveId("ICE 확인")).body();
 
             for (String html : new String[] {broadcast, watch}) {
-                assertThat(html).contains("stun:stun.l.google.com:19302",
-                        "turn:turn.example.com:3478", "user1", "secret1");
+                assertThat(html).contains(STUN, "var relayEnabled = false").doesNotContain("turn:");
             }
+        }
+
+        @Test
+        void 목록_주소도_STUN만_주고_갱신_시각이_없다() throws Exception {
+            TestLogin.Http owner = TestLogin.member(port);
+            String body = owner.get(iceServersPath(owner.startedLiveId("ICE 확인"))).body();
+
+            assertThat(JsonPath.<List<String>>read(body, "$.iceServers[*].urls")).containsExactly(STUN);
+            assertThat(JsonPath.<Object>read(body, "$.refreshAfterSeconds")).isNull();
+        }
+    }
+
+    /** Cloudflare TURN 키를 넣은 배포(가짜 서버). */
+    @Nested
+    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+    class TURN_설정이_있을_때 {
+
+        @TempDir
+        static Path dataDir;
+
+        static final FakeCloudflareTurn CLOUDFLARE = new FakeCloudflareTurn();
+
+        @DynamicPropertySource
+        static void props(DynamicPropertyRegistry registry) {
+            registry.add("chzzk.data-dir", dataDir::toString);
+            registry.add("chzzk.turn.key-id", () -> FakeCloudflareTurn.KEY_ID);
+            registry.add("chzzk.turn.api-token", () -> FakeCloudflareTurn.TOKEN);
+            registry.add("chzzk.turn.base-url", CLOUDFLARE::baseUrl);
+        }
+
+        @AfterAll
+        static void stop() {
+            CLOUDFLARE.close();
+        }
+
+        @LocalServerPort
+        int port;
+
+        @Test
+        void 화면에는_자격_증명도_토큰도_없고_화면을_열어도_발급하지_않는다() throws Exception {
+            TestLogin.Http owner = TestLogin.member(port);
+            int before = CLOUDFLARE.generations().size();
+            String broadcast = owner.get("/live/new").body();
+            String watch = owner.get("/live/" + owner.startedLiveId("ICE 확인")).body();
+
+            for (String html : new String[] {broadcast, watch}) {
+                assertThat(html).contains(STUN, "var relayEnabled = true")
+                        .doesNotContain("turn:", "pass-of-", FakeCloudflareTurn.TOKEN, FakeCloudflareTurn.KEY_ID);
+            }
+            assertThat(CLOUDFLARE.generations()).hasSize(before);
+        }
+
+        @Test
+        void 방송_중이면_비로그인_시청자도_STUN_다음에_TURN을_받고_저장되지_않는다() throws Exception {
+            String id = TestLogin.member(port).startedLiveId("ICE 확인");
+            HttpResponse<String> response = TestLogin.Http.anonymous(port).get(iceServersPath(id));
+
+            assertThat(response.statusCode()).isEqualTo(200);
+            assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
+            assertThat(JsonPath.<String>read(response.body(), "$.iceServers[0].urls")).isEqualTo(STUN);
+            assertThat(JsonPath.<String>read(response.body(), "$.iceServers[1].username")).startsWith("user-");
+            assertThat(JsonPath.<String>read(response.body(), "$.iceServers[1].credential")).startsWith("pass-of-user-");
+            assertThat(JsonPath.<Integer>read(response.body(), "$.refreshAfterSeconds")).isPositive();
+            assertThat(response.body()).doesNotContain(FakeCloudflareTurn.TOKEN, FakeCloudflareTurn.KEY_ID);
+        }
+
+        @Test
+        void 끝난_라이브는_409_없는_라이브는_404이고_발급하지_않는다() throws Exception {
+            TestLogin.Http owner = TestLogin.member(port);
+            String id = owner.startedLiveId("ICE 확인");
+            owner.post("/live/" + id + "/end");
+            int before = CLOUDFLARE.generations().size();
+
+            assertThat(TestLogin.Http.anonymous(port).get(iceServersPath(id)).statusCode()).isEqualTo(409);
+            assertThat(TestLogin.Http.anonymous(port).get(iceServersPath("999999")).statusCode()).isEqualTo(404);
+            assertThat(CLOUDFLARE.generations()).hasSize(before);
+        }
+
+        @Test
+        void 방송이_끝나면_그_라이브의_자격_증명을_무효로_만든다() throws Exception {
+            TestLogin.Http owner = TestLogin.member(port);
+            String id = owner.startedLiveId("ICE 확인");
+            String username = JsonPath.read(owner.get(iceServersPath(id)).body(), "$.iceServers[1].username");
+
+            owner.post("/live/" + id + "/end");
+
+            await().atMost(Duration.ofSeconds(5)).until(() -> CLOUDFLARE.revoked().contains(username));
         }
     }
 }

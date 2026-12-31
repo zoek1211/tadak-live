@@ -38,9 +38,7 @@
     <button type="button" class="button button-secondary button-large" id="end-button" hidden>불 끄기</button>
     <p id="ended" class="meta" hidden>불이 꺼졌어요. 불씨만 남았어요. 이제 영상을 보내지 않아요.</p>
 </main>
-<script th:inline="javascript">
-window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
-</script>
+<script th:replace="~{fragments/ice-servers :: loader}"></script>
 <script>
 (function () {
     function csrfHeaders(headers) {
@@ -208,8 +206,16 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
             }
         }
 
+        // 시청자가 들어올 때마다 목록을 새로 받는다: 방송을 켤 때 받은 TURN 자격 증명은 늦게 온 시청자에게 이미 만료돼 있을 수 있다.
         function addViewer(viewerId) {
-            var pc = new RTCPeerConnection({ iceServers: window.ICE_SERVERS });
+            return loadIceServers(liveId).then(function (ice) {
+                // 목록을 받는 사이 방송이 끝났거나, 다시 접속해 같은 시청자를 이미 연결했을 수 있다
+                if (!finished && !peers[viewerId]) { return connectViewer(viewerId, ice); }
+            });
+        }
+
+        function connectViewer(viewerId, ice) {
+            var pc = new RTCPeerConnection({ iceServers: ice.iceServers });
             peers[viewerId] = pc;
             stream.getTracks().forEach(function (track) { pc.addTrack(track, stream); });
             pc.onicecandidate = function (event) {
@@ -222,11 +228,36 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
                     if (peers[viewerId] === pc) { removeViewer(viewerId); }
                 }
             };
-            pc.createOffer().then(function (offer) {
+            scheduleRefresh(viewerId, pc, ice.refreshAfterSeconds);
+            return sendOffer(viewerId, pc);
+        }
+
+        function sendOffer(viewerId, pc, options) {
+            return pc.createOffer(options).then(function (offer) {
                 return pc.setLocalDescription(offer);
             }).then(function () {
                 send({ type: 'offer', viewerId: viewerId, sdp: pc.localDescription.sdp });
             });
+        }
+
+        // TURN 자격 증명이 만료되면 중계 중인 연결이 끊기므로, 그 전에 새 자격 증명으로 ICE 를 다시 시작한다.
+        // 새 경로가 이어질 때까지 옛 경로로 계속 보내므로 영상은 멈추지 않는다. TURN 이 없으면(null) 할 일이 없다.
+        function scheduleRefresh(viewerId, pc, seconds) {
+            if (!seconds) { return; }
+            setTimeout(function () {
+                if (finished || peers[viewerId] !== pc) { return; }
+                loadIceServers(liveId).then(function (ice) {
+                    if (finished || peers[viewerId] !== pc) { return; }
+                    // 신호를 보낼 수 없거나 TURN 을 받지 못했으면 지금 연결을 건드리지 않고 잠시 뒤 다시 한다
+                    if (!ice.refreshAfterSeconds || pc.signalingState !== 'stable' || !ws || ws.readyState !== WebSocket.OPEN) {
+                        scheduleRefresh(viewerId, pc, 60);
+                        return;
+                    }
+                    pc.setConfiguration({ iceServers: ice.iceServers });
+                    scheduleRefresh(viewerId, pc, ice.refreshAfterSeconds);
+                    return sendOffer(viewerId, pc, { iceRestart: true });
+                }).catch(function (e) { console.warn(e); });
+            }, seconds * 1000);
         }
 
         var queue = Promise.resolve();
@@ -238,7 +269,7 @@ window.ICE_SERVERS = JSON.parse(/*[[${iceServersJson}]]*/ '[]');
                     attempts = 0;
                     message.hidden = true;
                 } else if (msg.type === 'viewer-joined') {
-                    if (!peers[msg.viewerId]) { addViewer(msg.viewerId); } // 다시 접속하면 이미 연결된 시청자도 다시 알려 온다.
+                    if (!peers[msg.viewerId]) { return addViewer(msg.viewerId); } // 다시 접속하면 이미 연결된 시청자도 다시 알려 온다.
                 } else if (msg.type === 'ended') {
                     showEnded();
                 } else if (msg.type === 'viewer-left') {

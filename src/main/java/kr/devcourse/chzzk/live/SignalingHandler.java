@@ -60,14 +60,16 @@ class SignalingHandler extends TextWebSocketHandler {
 
     private final ObjectMapper json;
     private final LiveRooms rooms;
+    private final IceServers iceServers;
     /** 이 인스턴스의 모든 연결(방송자·시청자), 세션 id로. */
     private final Map<String, WebSocketSession> sessions = new ConcurrentHashMap<>();
     /** 이 인스턴스에서 방송자로 받아들여진 연결의 세션 id. */
     private final Set<String> broadcasters = ConcurrentHashMap.newKeySet();
 
-    SignalingHandler(ObjectMapper json, LiveRooms rooms) {
+    SignalingHandler(ObjectMapper json, LiveRooms rooms, IceServers iceServers) {
         this.json = json;
         this.rooms = rooms;
+        this.iceServers = iceServers;
     }
 
     /** 빈이 다 만들어진 뒤에 방 구현에 연결 창구를 넘긴다(생성자에서 this 를 내보내지 않는다). */
@@ -98,6 +100,8 @@ class SignalingHandler extends TextWebSocketHandler {
                     close(session, CloseStatus.NORMAL.withReason("방송 종료"));
                 }
             }
+            // 이 알림은 모든 인스턴스에 오므로, 인스턴스마다 따로 쥔 TURN 자격 증명을 여기서 무효로 만든다
+            iceServers.liveEnded(liveId);
         }
 
         @Override
