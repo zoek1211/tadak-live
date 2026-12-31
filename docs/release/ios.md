@@ -254,71 +254,67 @@ iPhone 하나로 라이브 방송을 시작할 수 있어요.
 
 ### 스크린샷
 
-iPhone 전용이라 iPad 스크린샷은 없다. 6.9인치 iPhone 세로, 1320 × 2868(iPhone Pro Max 시뮬레이터에서 `⌘S`). 공개 서버의 심사 계정 콘텐츠로만 찍고 다른 회원의 닉네임·댓글이 보이지 않게 한다.
+iPhone 전용이라 iPad 스크린샷은 없다. 6.9인치 iPhone 세로, 1320 × 2868(iPhone Pro Max 시뮬레이터에서 `⌘S`). 공개 서버에 운영자가 준비한 콘텐츠로만 찍고 다른 회원의 닉네임·댓글이 보이지 않게 한다.
 
 1. 앱 첫 화면: 라이브가 켜져 있는 노을 캠프장
-2. 라이브 시청과 댓글(Mac에서 심사 계정으로 방송을 켜고 찍는다)
+2. 라이브 시청과 댓글(다른 기기에서 콘텐츠 계정으로 방송을 켜고 찍는다)
 3. 다시 보기 목록
 4. 다시 보기 재생
 5. 신고·차단 메뉴(선택)
 
 ### 심사 계정 준비
 
-- [ ] 공개 서버에 `appreview` 회원을 만든다. 비밀번호는 App Store Connect의 로그인 정보 칸에만 적는다.
-- [ ] 직접 찍었거나 권리가 있는 영상으로 다시 보기를 하나 올린다.
-- [ ] 다른 계정으로 댓글을 몇 개 단다. 심사자는 자기 댓글을 신고하거나 자신을 차단할 수 없으니 **다른 회원의 댓글**이 있어야 한다.
-- [ ] 심사가 끝날 때까지 이 계정과 콘텐츠를 지우지 않는다.
+심사자가 탈퇴를 시험하면 그 회원의 다시 보기와 댓글도 함께 지워지고, 자기 콘텐츠는 신고·차단할 수 없다. 그래서 **콘텐츠의 주인과 심사자가 로그인할 계정을 나눈다.**
+
+| 계정 | 쓰는 사람 | 할 일 |
+|---|---|---|
+| 콘텐츠 계정(운영자의 일반 회원) | 운영자만 | 다시 보기와 댓글을 올려 둔다. 심사자에게 알려 주지 않는다 |
+| `appreview` | 심사자 | 로그인·방송·댓글·신고·차단 |
+| `appreview2` | 심사자 | 탈퇴 시험 전용. 지워져도 나머지 확인이 막히지 않는다 |
+
+- [ ] 공개 서버에 세 회원을 만든다. `appreview` 비밀번호는 로그인 정보 칸에, `appreview2` 비밀번호는 메모의 `<제출할 때 입력>` 자리에 App Store Connect에서만 적는다.
+- [ ] 콘텐츠 계정으로 직접 찍었거나 권리가 있는 영상을 다시 보기로 올리고 댓글을 몇 개 단다.
+- [ ] `appreview`로 로그인해 그 다시 보기와 댓글에 신고·차단 버튼이 보이는지 확인한다.
+- [ ] 심사 결과가 나올 때까지 세 계정과 콘텐츠를 지우지 않는다. 반려되어 다시 낼 때는 `appreview2`가 남아 있는지 확인하고, 없으면 새로 만든다.
 
 ### 심사 메모
 
-로그인 정보는 전용 칸에 넣고 아래 글에는 적지 않는다. 메모 칸은 4,000바이트까지라(한글은 글자당 3바이트) 글을 더할 때 길이를 확인한다. 연락처 이름·전화번호도 App Store Connect에만 적는다.
+영어로만 낸다. 메모 칸은 4,000바이트까지인데 같은 내용을 한국어로 한 번 더 쓰면 안내를 고칠 여유가 없다. 화면 글자는 한국어라, 심사자가 누를 버튼은 한국어 글자와 영어 뜻을 함께 적는다. 연락처 이름·전화번호는 App Store Connect에만 적는다.
 
 ```text
-[English]
-Tadak Live is a live streaming and video replay service. With this iPhone app, users can watch and broadcast.
+Tadak Live is a live streaming and video replay service. With this iPhone app, users can watch and broadcast. The app is in Korean, so button names below are given in Korean with an English meaning.
 
-Sign-in: Please use the demo account in the Sign-In Information section. Watching does not require an account. Broadcasting, commenting, uploading, reporting and blocking do.
+SIGN-IN
+Please use the demo account in the Sign-In Information section. On the first screen, tap "로그인" (Log in). Watching does not require an account. Broadcasting, commenting, uploading, reporting and blocking do.
 
-How the app is built: The broadcast list and the replay player are app screens. Sign-in, comments and live viewing open our own service's web screens inside the app, so that moderation and account features behave the same on every platform.
+WATCH
+- Replay: choose a video under "다시 보기" (Replays) on the first screen. We have prepared one.
+- Live: a live broadcast appears on the first screen only while someone is broadcasting.
 
-Live broadcasts: A live broadcast appears in the list only while someone is broadcasting. If none is active during review, please use the replay prepared in the demo account.
+BROADCAST (camera and microphone)
+Tap "불 피우기" (Light a fire) on the first screen. The app asks for the camera and microphone there and uses them to send live video and sound to viewers. We do not store live video or sound on our servers. iOS pauses the camera when the app goes to the background. The camera and microphone may also be used if the user records a video when uploading.
 
-Broadcasting and permissions: Sign in and tap "불 피우기" (Light a fire) to broadcast. The app asks for the camera and microphone on that screen, and uses them to send live video and sound to viewers. We do not store live video or sound on our servers. iOS pauses the camera when the app goes to the background. The camera and microphone may also be used if the user chooses to record a video when uploading.
+REPORT AND BLOCK
+Open the prepared replay and tap "댓글·수정·삭제" (Comments, edit, delete) to open its page.
+- "방송 신고" (Report broadcast), "방송자 신고" (Report broadcaster), "방송자 차단" (Block broadcaster)
+- On each comment: "신고" (Report), "작성자 신고" (Report author), "작성자 차단" (Block author)
 
-User-generated content:
-- Report: users can report broadcasts, comments and members. We check reports within 24 hours.
-- Block: blocking a member hides their comments and their broadcasts in the web list, and prevents them from commenting on your broadcasts. In version 1.0 the app's own broadcast list does not yet apply blocks; this is planned for the next version.
-- Filter: comments, titles and nicknames containing banned words are rejected.
-- Terms: users must agree to our terms, which include a zero-tolerance policy, when signing up.
-- Enforcement: we can remove content and suspend accounts. Suspension applies to the account; version 1.0 does not prevent the same person from creating a new account.
+ACCOUNT DELETION
+On the first screen, tap "내 계정" (My account) > "회원 탈퇴" (Delete account), then enter the password. Deletion is immediate and permanent, so please test it with this second account:
+ID: appreview2 / Password: <제출할 때 입력>
+
+HOW WE HANDLE USER-GENERATED CONTENT
+- We check reports within 24 hours, and can remove content and suspend accounts. Suspension applies to the account; version 1.0 does not prevent the same person from creating a new account.
+- Blocking hides a member's comments and their broadcasts in the web list, and prevents them from commenting on your broadcasts. In version 1.0 the app's own broadcast list does not yet apply blocks; this is planned for the next version.
+- Comments, titles and nicknames containing banned words are rejected.
+- Users must agree to our terms, which include a zero-tolerance policy, when signing up.
 - Contact: support@zoek.im
 
-Account deletion: tap your nickname in the header of a web screen > My Info > Delete account.
+HOW THE APP IS BUILT
+The broadcast list and the replay player are app screens. Sign-in, comments, broadcasting and live viewing open our own service's web screens inside the app, so that moderation and account features behave the same on every platform.
 
-Payments: the app has no purchases or donations.
-
-[한국어]
-타닥 라이브는 라이브 방송과 다시 보기 서비스이고, iPhone 앱에서 시청과 방송을 할 수 있습니다.
-
-로그인: 로그인 정보 칸의 심사용 계정을 써 주세요. 시청은 로그인 없이 되고, 방송·댓글·영상 올리기·신고·차단은 로그인이 필요합니다.
-
-앱 구성: 방송 목록과 다시 보기 플레이어는 앱 화면입니다. 로그인·댓글·라이브 시청은 같은 서비스의 웹 화면을 앱 안에서 엽니다. 모든 플랫폼에서 똑같이 동작하게 하려는 것입니다.
-
-라이브: 누군가 방송 중일 때만 목록에 보입니다. 방송이 없으면 심사용 계정의 다시 보기로 확인해 주세요.
-
-방송과 권한: 로그인한 뒤 "불 피우기"를 누르면 방송할 수 있습니다. 이 화면에서 카메라·마이크 권한을 묻고 시청자에게 영상과 소리를 보내는 데 쓰며, 서버에 저장하지 않습니다. 앱이 뒤로 가면 iOS가 카메라를 멈춥니다. 영상을 올릴 때 직접 찍으면 그때도 씁니다.
-
-사용자 콘텐츠 대응:
-- 신고: 방송·댓글·회원을 신고할 수 있고 24시간 안에 확인합니다.
-- 차단: 차단한 회원의 댓글과 웹 목록의 방송이 보이지 않고, 그 회원은 내 방송에 댓글을 쓸 수 없습니다. 1.0의 앱 방송 목록에는 아직 적용되지 않고 다음 버전에서 적용할 계획입니다.
-- 필터: 금지어가 든 댓글·제목·닉네임은 저장되지 않습니다.
-- 약관: 가입할 때 무관용 원칙이 담긴 이용약관에 동의해야 합니다.
-- 제재: 콘텐츠 삭제와 이용 정지를 할 수 있습니다. 이용 정지는 계정 단위이고, 1.0은 같은 사람의 재가입을 막지 않습니다.
-- 연락처: support@zoek.im
-
-회원 탈퇴: 웹 화면 머리글의 닉네임 → 내 정보 → 회원 탈퇴
-
-결제: 앱에는 구매와 후원 기능이 없습니다.
+PAYMENTS
+The app has no purchases or donations.
 ```
 
 ## 4. 다운로드 페이지 iPhone 링크 (#89)
