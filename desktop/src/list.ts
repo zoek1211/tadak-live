@@ -103,7 +103,7 @@ function otherLiveCard(item: LiveItem, h: ListHandlers): HTMLElement {
 
 /**
  * "지금 타는 중" 캠프장 장면. 라이브가 없으면 졸고 있는 타닥이와 불 피우기.
- * canGoLive 가 false(송출하지 않는 휴대폰 앱)면 불 피우기를 권하지 않고, 불이 켜지면 여기 보인다고만 알린다
+ * canGoLive 가 false(송출하지 않는 Android 앱)면 불 피우기를 권하지 않고, 불이 켜지면 여기 보인다고만 알린다
  */
 function campfire(lives: LiveItem[], h: ListHandlers, canGoLive: boolean): HTMLElement {
   const head = el("div", { className: "campfire__head" }, [
@@ -185,7 +185,7 @@ function replayShelf(items: RecordedItem[], h: ListHandlers): HTMLElement {
 
 /**
  * 목록 화면을 상태(불러오는 중·오류·받음)에 맞게 다시 그린다.
- * canGoLive: 이 앱에서 송출(불 피우기)을 권해도 되는지. 휴대폰 앱 1.0 은 송출하지 않아 false 로 부른다(main.ts)
+ * canGoLive: 이 앱에서 송출(불 피우기)을 권해도 되는지. Android 앱은 아직 송출하지 않아 false 로 부른다(main.ts)
  */
 export function renderList(root: HTMLElement, state: ListState, h: ListHandlers, canGoLive = true): void {
   if (state.kind === "loading") {
@@ -202,7 +202,7 @@ export function renderList(root: HTMLElement, state: ListState, h: ListHandlers,
     // home--live: 라이브가 있으면 인사를 줄이고 방송 장면을 한 화면에 담는다(웹과 같다)
     el("div", { className: lives.length > 0 ? "home home--live" : "home" }, [
       // 첫 화면: 웹 홈과 같은 큰 제목 한 줄과 한 문장.
-      // 송출하지 않는 휴대폰 앱(canGoLive=false)에서는 "불을 피우고"를 빼야 불 피우기 버튼을 찾게 하지 않는다
+      // 송출하지 않는 Android 앱(canGoLive=false)에서는 "불을 피우고"를 빼야 불 피우기 버튼을 찾게 하지 않는다
       el("section", { className: "home-hero" }, [
         el("h1", { text: "불 켜면 모인다." }),
         el("p", {

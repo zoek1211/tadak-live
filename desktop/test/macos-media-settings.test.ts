@@ -5,7 +5,7 @@ import infoIosPlist from "../src-tauri/Info.ios.plist?raw";
 import generatedInfoPlist from "../src-tauri/gen/apple/tadak-live-desktop_iOS/Info.plist?raw";
 
 /**
- * macOS 앱의 카메라·마이크 선언(#184)이 iOS 앱으로 새지 않는지 본다. macOS 앱에 실제로 들어갔는지는
+ * macOS 앱(#184)과 iOS 앱의 카메라·마이크 선언이 각자의 파일에 있는지 본다. macOS 앱에 실제로 들어갔는지는
  * 완성된 설치 파일로 확인한다(scripts/check-macos-media.sh, CI 의 macOS 빌드).
  */
 describe("카메라·마이크 선언", () => {
@@ -15,9 +15,11 @@ describe("카메라·마이크 선언", () => {
     expect(Object.keys(import.meta.glob("../src-tauri/Info*.plist"))).not.toContain("../src-tauri/Info.plist");
   });
 
-  it("시청만 하는 iOS 앱은 선언하지 않는다(SPEC-mobile-app.md 가정 8)", () => {
+  it("iOS 앱도 이유를 적어 선언한다(SPEC-mobile-app.md 가정 8)", () => {
+    // 커밋된 생성 파일에도 있어야 Xcode 에서 바로 Archive 해도 불 피우기가 된다
     for (const plist of [infoIosPlist, generatedInfoPlist]) {
-      expect(plist).not.toMatch(/NS(Camera|Microphone)UsageDescription/);
+      expect(plist).toMatch(/<key>NSCameraUsageDescription<\/key>\s*<string>[^<]+<\/string>/);
+      expect(plist).toMatch(/<key>NSMicrophoneUsageDescription<\/key>\s*<string>[^<]+<\/string>/);
     }
   });
 });

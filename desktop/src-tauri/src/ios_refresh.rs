@@ -1,5 +1,6 @@
 //! iOS 당겨서 새로 고침(#109). 메인 WKWebView 의 스크롤 뷰에 iOS 기본 `UIRefreshControl` 을 붙이고,
 //! 맨 위에서 당기면 지금 페이지를 다시 불러온다. 앱 목록·다시 보기·라이브 시청·로그인 등 메인 웹뷰의 모든 화면에서 같다.
+//! 카메라나 마이크가 켜져 있으면(불 피우기) 새로 고치지 않는다: 방송이 끊긴다.
 //! Tauri 설정에 이 옵션이 없어 스와이프 뒤로 가기(lib.rs)처럼 `with_webview` 로 직접 붙인다.
 //!
 //! 스크롤 중간에서는 당겨도 작동하지 않는다: `UIRefreshControl` 은 맨 위에서 더 당길 때만(overscroll) 동작하는 iOS 기본 컨트롤이다.
@@ -33,7 +34,8 @@ define_class!(
             // UIKit·WebKit·NSObject 공개 API 이고, UIKit 이 메인 스레드에서 이 메서드를 부른다.
             unsafe {
                 let web = find_web_view(sender);
-                if let Some(web) = &web {
+                // 방송 중(미리보기 포함)이면 당겨도 표시만 닫는다
+                if let Some(web) = web.as_ref().filter(|web| !crate::ios_go_live::capturing(web)) {
                     // reload 는 WKNavigation 을 돌려주지만 쓰지 않는다
                     let _: Option<Retained<AnyObject>> = msg_send![web, reload];
                 }

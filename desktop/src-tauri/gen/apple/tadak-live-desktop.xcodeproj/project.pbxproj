@@ -278,7 +278,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = im.zoek.tadaklive;
 				PRODUCT_NAME = "Tadak Live";
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				VALID_ARCHS = arm64;
 			};
 			name = debug;
@@ -309,7 +309,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = im.zoek.tadaklive;
 				PRODUCT_NAME = "Tadak Live";
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				VALID_ARCHS = arm64;
 			};
 			name = release;

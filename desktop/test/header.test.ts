@@ -21,13 +21,13 @@ describe("renderHeaderActions", () => {
     expect(button("영상 올리기").className).toBe("button button-ghost");
   });
 
-  it("휴대폰 앱(송출 없음)에서는 불 피우기를 빼고 그린다", () => {
+  it("Android 앱(송출 없음)에서는 불 피우기를 빼고 그린다", () => {
     const root = document.createElement("div");
     renderHeaderActions(root, "https://tadak.example.test", { openWeb: vi.fn() }, false);
     expect([...root.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["영상 올리기", "로그인", "회원가입"]);
   });
 
-  it("휴대폰 앱에서는 영상 올리기가 남은 할 일의 맨 앞이라 테두리 버튼으로 둔다", () => {
+  it("Android 앱에서는 영상 올리기가 남은 할 일의 맨 앞이라 테두리 버튼으로 둔다", () => {
     const root = document.createElement("div");
     renderHeaderActions(root, "https://tadak.example.test", { openWeb: vi.fn() }, false);
     expect(root.querySelector("button")!.className).toBe("button button-secondary");
@@ -54,7 +54,7 @@ describe("renderHeaderActions", () => {
   });
 
   describe("로그인한 상태", () => {
-    /** 로그인한 머리글을 그린다. canGoLive 가 false 면 휴대폰 앱 */
+    /** 로그인한 머리글을 그린다. canGoLive 가 false 면 Android 앱 */
     function loggedIn(canGoLive: boolean) {
       const root = document.createElement("div");
       const h = { openWeb: vi.fn() };

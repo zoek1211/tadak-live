@@ -92,7 +92,7 @@ describe("renderList", () => {
     expect(h.onOpenWeb).toHaveBeenNthCalledWith(2, "/broadcasts/new", "다시 보기 올리기");
   });
 
-  it("휴대폰 앱(송출 없음)에서는 빈 불가에 불 피우기를 권하지 않는다", () => {
+  it("Android 앱(송출 없음)에서는 빈 불가에 불 피우기를 권하지 않는다", () => {
     renderList(root, { kind: "ok", data: { live: [], recorded: [] } }, handlers(), false);
     const texts = [...root.querySelectorAll("button")].map((b) => b.textContent);
     expect(texts).not.toContain("불 피우기");

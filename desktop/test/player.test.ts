@@ -38,6 +38,15 @@ describe("renderPlayer", () => {
     expect(h.onOpenInBrowser).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }));
   });
 
+  it("휴대폰 앱에서는 없는 후원 대신 수정·삭제를 버튼에 적는다", () => {
+    const root = document.createElement("div");
+    const h = { onBack: vi.fn(), onOpenWeb: vi.fn(), onOpenInBrowser: vi.fn() };
+    renderPlayer(root, item(0), h, true);
+    expect(root.textContent).not.toContain("장작");
+    [...root.querySelectorAll("button")].find((b) => b.textContent === "댓글·수정·삭제")!.click();
+    expect(h.onOpenWeb).toHaveBeenCalled();
+  });
+
   it("영상을 재생하지 못하면 안내를 보인다", () => {
     const root = document.createElement("div");
     renderPlayer(root, item(0), { onBack: vi.fn(), onOpenWeb: vi.fn(), onOpenInBrowser: vi.fn() });
