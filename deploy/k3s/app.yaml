@@ -86,6 +86,10 @@ spec:
             #   (이미지 빌드 없이 파드만 다시 뜬다) ② 반드시 이 값도 "false" 로 바꿔 머지한다. 안 그러면 다음 배포의 kubectl apply 가 다시 켠다
             - name: CHZZK_ACCOUNT_DELETION_ENABLED
               value: "true"
+            # iPhone 앱의 App Store 주소(#89). 비어 있으면 /download 가 준비 중이라고 안내한다. 공개 주소라 Secret 이 아니라 여기 적는다.
+            # 승인 뒤 App Store Connect 에서 출시 버튼을 누르고 링크가 열리는 것을 본 다음 채운다(docs/release/ios.md 4절)
+            - name: CHZZK_MOBILE_IOS_URL
+              value: ""
             # 아래 값은 deploy.sh 가 CI 비밀 값으로 채우는 Secret 에서 읽는다. 없으면 기능이 꺼진다(optional)
             - name: TOSS_CLIENT_KEY
               valueFrom:

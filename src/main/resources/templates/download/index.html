@@ -112,16 +112,23 @@
         </div>
     </section>
 
-    <!--/* 휴대폰: iPhone 앱은 준비 중(SPEC-ios-release.md), 그때까지와 Android 는 휴대폰 브라우저로 이 사이트를 쓴다.
-           받는 링크는 아직 없어 적지 않는다. 링크가 생기면 #89(설정 chzzk.mobile.ios-url)가 이 칸에 넣는다.
+    <!--/* 휴대폰: App Store 주소(설정 chzzk.mobile.ios-url)가 있으면 iPhone 앱 링크를, 없으면 준비 중이라고 안내한다.
+           Android 는 앱이 없어 두 경우 모두 휴대폰 브라우저로 이 사이트를 쓴다.
            옆에는 공개 사이트를 휴대폰 폭(390px)으로 찍은 화면 */-->
     <section class="dl-phone" aria-labelledby="phone">
         <div class="wrap dl-phone__grid">
             <div class="dl-phone__text">
                 <h2 id="phone">휴대폰에서는</h2>
-                <p>iPhone 앱을 준비하고 있어요. 베타가 열리면 여기서 받을 수 있게 할게요.</p>
-                <p>그때까지, 그리고 Android에서는 휴대폰 브라우저(Safari, Chrome)로 이 사이트를 그대로 쓰면 돼요.
-                    불 피우기(라이브 송출)는 앱이 나와도 휴대폰 브라우저에서 해요.</p>
+                <th:block th:if="${mobile.iosAvailable()}">
+                    <p>iPhone에서는 앱으로 라이브와 다시 보기를 보고, 불 피우기(라이브 송출)도 할 수 있어요.</p>
+                    <a class="dl-btn" th:href="${mobile.iosUrl()}" href="#">App Store에서 받기</a>
+                    <p>Android에서는 휴대폰 브라우저(Chrome)로 이 사이트를 그대로 쓰면 돼요. 불 피우기도 브라우저에서 할 수 있어요.</p>
+                </th:block>
+                <th:block th:unless="${mobile.iosAvailable()}">
+                    <p>iPhone 앱을 준비하고 있어요. App Store에 나오면 여기서 받을 수 있게 할게요.</p>
+                    <p>그때까지, 그리고 Android에서는 휴대폰 브라우저(Safari, Chrome)로 이 사이트를 그대로 쓰면 돼요.
+                        불 피우기(라이브 송출)도 브라우저에서 할 수 있어요.</p>
+                </th:block>
             </div>
             <!--/* 휴대폰 캡처 아래쪽에 이미 장작 위 타닥이가 보이므로 따로 마스코트를 얹지 않는다 */-->
             <div class="dl-phone__stage">

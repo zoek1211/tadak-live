@@ -596,6 +596,7 @@ APPLE_DEVELOPMENT_TEAM=<팀 ID> pnpm tauri ios run "<iPhone 이름>"   # USB로 
 | `TOSS_CLIENT_KEY` / `TOSS_SECRET_KEY` | (없음) | 토스페이먼츠 테스트 키. 둘 다 있어야 후원이 켜짐 |
 | `TOSS_CONNECT_TIMEOUT` / `TOSS_READ_TIMEOUT` | `5s` / `10s` | 토스 API 제한 시간 |
 | `CHZZK_DESKTOP_DOWNLOAD_BASE` | `https://github.com/zoek1211/tadak-live/releases/latest/download` | 앱 받기 페이지(`/download`)의 설치 파일 주소 앞부분. 파일 이름(`Tadak-Live-windows-x64-setup.exe`, `Tadak-Live-macos-universal.dmg`)은 고정 |
+| `CHZZK_MOBILE_IOS_URL` | (없음) | iPhone 앱의 App Store 주소. 있으면 `/download` 에 받기 링크가, 없으면 준비 중 안내가 보임. 공개 서버 값은 `deploy/k3s/app.yaml` |
 | `CHZZK_COOKIE_SECURE` | `false` | `true` 면 로그인 세션 쿠키와 로그인 유지 쿠키에 Secure를 붙임. HTTPS 프록시 뒤 배포에서만 켬(공개 서버는 배포가 켬. 로컬 `http://localhost` 에서 켜면 로그인이 유지되지 않음) |
 | `CHZZK_ACCOUNT_DELETION_ENABLED` | `false` | `true` 면 회원 탈퇴(내 정보 화면의 탈퇴, 운영자 대리 탈퇴)가 켜짐. 공개 서버는 배포가 켬 |
 | `CHZZK_ADMINS` | (없음) | 운영자. `회원 번호:로그인 아이디` 쌍을 쉼표로. 둘 다 맞아야 운영자이고, 형식이 틀리면 앱이 뜨지 않음([운영자 설정](#운영자-설정과-신고-처리)) |
