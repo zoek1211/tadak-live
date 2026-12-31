@@ -58,7 +58,7 @@ mod check {
         ask_server(url, &cookies).await
     }
 
-    /// 서버에 묻는다. 200 이 아니거나 모르는 모양의 응답은 오류다.
+    /// 서버에 묻는다. 401 은 비로그인이고, 그 밖에 200 이 아니거나 모르는 모양의 응답은 오류다.
     async fn ask_server(url: Url, cookies: &[(String, String)]) -> Result<bool, String> {
         // 보낼 쿠키가 없으면 로그인했을 수 없으니 묻지 않는다(로그인한 적 없는 사용자)
         if cookies.is_empty() {
@@ -86,6 +86,11 @@ mod check {
             .send()
             .await
             .map_err(|e| e.to_string())?;
+        // 탈퇴·이용 정지된 회원의 남은 세션이면 서버가 세션을 끊으며 처음 한 번 401 로 답한다(DeletedMemberFilter).
+        // 확인에 실패한 것이 아니라 로그인이 끝났다는 답이다
+        if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+            return Ok(false);
+        }
         if response.status() != reqwest::StatusCode::OK {
             return Err(format!("서버가 {} 로 답했습니다", response.status()));
         }
@@ -104,8 +109,6 @@ mod check {
         url: &Url,
     ) -> Result<Vec<(String, String)>, String> {
         use crate::cookie_scope::{StoredCookie, cookies_for};
-        use objc2::rc::Retained;
-        use objc2::runtime::AnyObject;
         use objc2_foundation::{NSArray, NSHTTPCookie};
         use std::ptr::NonNull;
 
@@ -130,17 +133,13 @@ mod check {
                         // 기다리던 쪽이 시간 초과로 떠났으면 보낼 곳이 없다. 버리면 된다
                         let _ = sender.send(stored);
                     });
-                // inner() 는 WKWebView 객체 포인터다
-                let wk_webview = webview.inner() as *mut AnyObject;
-                // SAFETY: with_webview 는 메인 스레드에서 불린다. 모두 공개 API(iOS 11+, macOS 10.13+)이고,
-                // 블록의 인자 타입이 getAllCookies: 의 완료 처리기와 같다. 블록은 WebKit 이 복사해 붙잡는다
+                // SAFETY: inner() 는 WKWebView 객체 포인터이고, with_webview 는 메인 스레드에서 불린다. 블록의 인자 타입이
+                // getAllCookies: 의 완료 처리기와 같고, 블록은 WebKit 이 복사해 붙잡는다
                 unsafe {
-                    let configuration: Retained<AnyObject> =
-                        objc2::msg_send![wk_webview, configuration];
-                    let data_store: Retained<AnyObject> =
-                        objc2::msg_send![&configuration, websiteDataStore];
-                    let cookie_store: Retained<AnyObject> =
-                        objc2::msg_send![&data_store, httpCookieStore];
+                    // 저장소가 없으면 그냥 돌아간다. 블록과 함께 sender 가 버려져 기다리는 쪽이 바로 오류를 받는다
+                    let Some(cookie_store) = http_cookie_store(webview.inner().cast()) else {
+                        return;
+                    };
                     let _: () = objc2::msg_send![&cookie_store, getAllCookies: &*on_cookies];
                 }
             })
@@ -149,6 +148,30 @@ mod check {
             .recv_timeout(COOKIE_TIMEOUT)
             .map_err(|_| "웹뷰가 쿠키를 주지 않았습니다".to_string())?;
         Ok(cookies_for(url, cookies))
+    }
+
+    /// 웹뷰의 쿠키 저장소(WKHTTPCookieStore). 중간 객체 가운데 하나라도 nil 이면 None.
+    ///
+    /// 보통 nil 이 아니지만 `Retained` 로 바로 받으면 nil 일 때 패닉하고, 메인 스레드의 네이티브 콜백 안이라 앱이 종료된다.
+    /// 로그인 확인은 실패해도 되는 기능이라 앱까지 끝내지 않는다.
+    ///
+    /// # Safety
+    /// `wk_webview` 는 null 이거나 살아 있는 WKWebView 이고, 메인 스레드에서 불러야 한다.
+    #[cfg(any(target_os = "ios", target_os = "macos"))]
+    unsafe fn http_cookie_store(
+        wk_webview: *mut objc2::runtime::AnyObject,
+    ) -> Option<objc2::rc::Retained<objc2::runtime::AnyObject>> {
+        use objc2::rc::Retained;
+        use objc2::runtime::AnyObject;
+        // SAFETY: 모두 객체를 돌려주는 공개 API(iOS 11+, macOS 10.13+)다
+        unsafe {
+            let webview = wk_webview.as_ref()?;
+            let configuration: Option<Retained<AnyObject>> =
+                objc2::msg_send![webview, configuration];
+            let data_store: Option<Retained<AnyObject>> =
+                objc2::msg_send![&configuration?, websiteDataStore];
+            objc2::msg_send![&data_store?, httpCookieStore]
+        }
     }
 
     /// Windows(WebView2)·Linux: Tauri API 를 쓴다. 주소에 맞는 쿠키를 고르는 일은 웹뷰가 한다.
@@ -236,6 +259,64 @@ mod check {
                     .unwrap_err()
                     .contains("302")
             );
+        }
+
+        #[test]
+        fn 탈퇴_정지된_회원의_401_은_오류가_아니라_비로그인이다() {
+            let (url, _server) = serve_once(
+                "HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
+            assert_eq!(ask(url, &[("JSESSIONID", "s1")]), Ok(false));
+        }
+
+        /// 물어보면 언제나 nil 을 돌려주는 가짜 WebKit 객체로, 어느 단계가 nil 이어도 패닉 없이 None 인지 본다.
+        #[cfg(target_os = "macos")]
+        #[test]
+        fn webkit_객체가_nil_이어도_죽지_않는다() {
+            use objc2::rc::Retained;
+            use objc2::runtime::{AnyClass, AnyObject, ClassBuilder, NSObject, Sel};
+            use objc2::{ClassType, msg_send, sel};
+
+            /// 모든 셀렉터의 답: nil
+            extern "C-unwind" fn nil(_: &AnyObject, _: Sel) -> *mut AnyObject {
+                std::ptr::null_mut()
+            }
+            /// configuration 만 자기 자신을 돌려줘 다음 단계(websiteDataStore)가 nil 인 경우를 만든다
+            extern "C-unwind" fn itself(this: &AnyObject, _: Sel) -> *mut AnyObject {
+                std::ptr::from_ref(this).cast_mut()
+            }
+            /// `configuration` 구현만 다른 가짜 클래스를 만들어 객체 하나를 돌려준다.
+            fn fake(
+                name: &std::ffi::CStr,
+                configuration: extern "C-unwind" fn(&AnyObject, Sel) -> *mut AnyObject,
+            ) -> Retained<AnyObject> {
+                let mut builder = ClassBuilder::new(name, NSObject::class()).unwrap();
+                // SAFETY: 두 메서드 모두 인자 없이 객체를 돌려주는 시그니처다
+                unsafe {
+                    builder.add_method(
+                        sel!(configuration),
+                        configuration as extern "C-unwind" fn(_, _) -> _,
+                    );
+                    builder.add_method(
+                        sel!(websiteDataStore),
+                        nil as extern "C-unwind" fn(_, _) -> _,
+                    );
+                }
+                let class: &AnyClass = builder.register();
+                // SAFETY: NSObject 하위 클래스라 new 로 만들 수 있다
+                unsafe { msg_send![class, new] }
+            }
+
+            let no_configuration = fake(c"TadakFakeNoConfiguration", nil);
+            let no_data_store = fake(c"TadakFakeNoDataStore", itself);
+            // SAFETY: null 이거나 살아 있는 객체다
+            unsafe {
+                assert!(http_cookie_store(std::ptr::null_mut()).is_none());
+                assert!(
+                    http_cookie_store(Retained::as_ptr(&no_configuration).cast_mut()).is_none()
+                );
+                assert!(http_cookie_store(Retained::as_ptr(&no_data_store).cast_mut()).is_none());
+            }
         }
 
         #[test]

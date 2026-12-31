@@ -20,7 +20,12 @@ class LoginStatusApiController {
     record LoginStatus(boolean loggedIn) {
     }
 
-    /** 요청의 세션이 로그인된 회원의 것인지 답한다. 탈퇴·이용 정지된 회원의 세션은 DeletedMemberFilter 가 먼저 끊어 거짓이 된다. */
+    /**
+     * 요청의 세션이 로그인된 회원의 것인지 답한다.
+     *
+     * <p>탈퇴·이용 정지된 회원의 남은 세션으로 처음 물으면 여기까지 오지 않는다: DeletedMemberFilter 가 세션을 끊고 401 로 답한다
+     * (Accept: application/json 요청 기준). 세션이 없어진 다음 요청부터 200 과 거짓이다. 부르는 쪽은 401 도 비로그인으로 봐야 한다.
+     */
     @GetMapping("/api/login-status")
     ResponseEntity<LoginStatus> loginStatus(@AuthenticationPrincipal MemberPrincipal principal) {
         // 요청한 사람마다 답이 다르고 로그아웃하면 바로 바뀐다. 보안 기본 헤더에 기대지 않고 저장 금지를 여기서 밝힌다
