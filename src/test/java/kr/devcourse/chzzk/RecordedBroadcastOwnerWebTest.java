@@ -73,6 +73,24 @@ class RecordedBroadcastOwnerWebTest {
                 .andExpect(redirectedUrl("http://localhost/broadcasts/new?continue"));
     }
 
+    /** 화면은 이 값으로 큰 파일을 보내기 전에 막는다. 거절된 뒤 다시 그린 화면에도 있어야 한다. */
+    @Test
+    void 등록_화면은_처음에도_거절된_뒤에도_올릴_수_있는_크기를_싣는다() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mvc.perform(post("/signup").param("loginId", "uploader1x").param("password", "password1")
+                .param("nickname", "올린이").param("agreeTerms", "true"));
+        mvc.perform(post("/login").session(session).param("username", "uploader1x").param("password", "password1"));
+        String limit = "data-max-bytes=\"" + 2L * 1024 * 1024 * 1024 + "\""; // application.properties 의 2GB
+
+        String first = mvc.perform(get("/broadcasts/new").session(session))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String again = mvc.perform(multipart("/broadcasts").session(session).param("title", " "))
+                .andExpect(status().isBadRequest()).andReturn().getResponse().getContentAsString();
+
+        org.assertj.core.api.Assertions.assertThat(first).contains(limit);
+        org.assertj.core.api.Assertions.assertThat(again).contains(limit);
+    }
+
     @Test
     void 비로그인의_등록_처리_요청은_로그인_화면으로_보내고_등록하지_않는다() throws Exception {
         mvc.perform(multipart("/broadcasts")
