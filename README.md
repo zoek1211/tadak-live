@@ -177,15 +177,22 @@ docker build -t tadak-live .       # 배포와 같은 컨테이너 이미지
 
 ### 운영 DB 스키마 확인
 
-스키마는 `ddl-auto=update` 로 관리합니다. 인덱스를 만들지 못해도 경고 로그만 남고 서버는 그대로 뜰 수 있어, 엔티티에 인덱스나 열을 더한 배포 뒤에는 실제로 생겼는지 봅니다. 이 확인은 **미리 묻지 않고 해도 되는 예외**입니다. 조건은 두 가지입니다.
+스키마는 `ddl-auto=update` 로 관리합니다. 인덱스를 만들지 못해도 경고 로그만 남고 서버는 그대로 뜰 수 있어, 엔티티에 인덱스나 열을 더한 배포 뒤에는 실제로 생겼는지 봅니다. enum 에 값을 더했을 때는 CHECK 제약도 봅니다: 열을 만들 때 허용 값 목록이 제약으로 들어갔다면 `update` 가 그 목록을 고치지 않아, 새 값을 처음 저장할 때 실패할 수 있습니다. 이 확인은 **미리 묻지 않고 해도 되는 예외**입니다. 조건은 두 가지입니다.
 
-- **스키마 정보만 봅니다:** `pg_indexes`, `information_schema.tables`, `information_schema.columns`. 회원·방송 같은 테이블의 행은 읽지 않습니다. `pg_stats`(열의 실제 값 표본)와 `pg_stat_activity`(실행 중인 쿼리)에는 데이터가 섞여 있어 이 예외에 들어가지 않습니다.
+- **스키마 정보만 봅니다:** `pg_indexes`, `information_schema.tables`, `information_schema.columns`, `pg_constraint`(제약의 정의). 회원·방송 같은 테이블의 행은 읽지 않습니다. `pg_stats`(열의 실제 값 표본)와 `pg_stat_activity`(실행 중인 쿼리)에는 데이터가 섞여 있어 이 예외에 들어가지 않습니다.
 - **연결을 읽기 전용으로 엽니다:** 아래의 `PGOPTIONS` 를 빼지 않습니다. 명령을 잘못 써도 데이터가 바뀌지 않게 하려는 것입니다.
 
 ```bash
 # VM 에서. live_broadcast 를 확인할 테이블 이름으로 바꾼다
+# 인덱스
 kubectl -n tadak exec deploy/postgres -- env PGOPTIONS='-c default_transaction_read_only=on' psql -U chzzk -d chzzk -c "select indexname, indexdef from pg_indexes where tablename = 'live_broadcast'"
+# 열
+kubectl -n tadak exec deploy/postgres -- env PGOPTIONS='-c default_transaction_read_only=on' psql -U chzzk -d chzzk -c "select column_name, data_type, is_nullable from information_schema.columns where table_name = 'live_broadcast' order by ordinal_position"
+# 제약(CHECK 의 허용 값 포함)
+kubectl -n tadak exec deploy/postgres -- env PGOPTIONS='-c default_transaction_read_only=on' psql -U chzzk -d chzzk -c "select conname, pg_get_constraintdef(oid) from pg_constraint where conrelid = 'live_broadcast'::regclass"
 ```
+
+기본 키 인덱스는 늘 나오므로, 인덱스나 열이 0행이면 빠진 것이 아니라 테이블 이름을 잘못 썼을 가능성이 큽니다.
 
 ### 클라이언트 빌드·패키징 설정
 
