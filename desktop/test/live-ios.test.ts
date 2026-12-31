@@ -52,6 +52,7 @@ describe("iPhone 앱에서 방송 중", () => {
     vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
     vi.stubGlobal("confirm", confirm);
     vi.stubGlobal("WebSocket", class { close() {} });
+    vi.stubGlobal("ResizeObserver", class { observe() {} }); // jsdom 에는 없다. 시청자 댓글 칸이 쓴다
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ id: 7 }))));
     const html = new DOMParser().parseFromString(template, "text/html");
     const script = [...html.querySelectorAll("script")].map((s) => s.textContent ?? "").find((s) => s.includes("start-form"))!;
