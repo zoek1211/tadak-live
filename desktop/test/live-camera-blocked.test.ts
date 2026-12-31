@@ -46,7 +46,7 @@ describe("카메라를 쓸 수 없을 때", () => {
       close() {}
     });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ id: 7, onAir: true }))));
-    const stream = { getTracks: () => [], getVideoTracks: () => [] };
+    const stream = { getTracks: () => [], getVideoTracks: () => [], addTrack() {}, removeTrack() {} };
     const getUserMedia = vi.fn().mockRejectedValue(new DOMException("", "NotReadableError")).mockResolvedValueOnce(stream);
     await openPage(app, { getUserMedia });
     const form = document.querySelector<HTMLFormElement>("#start-form")!;
@@ -57,11 +57,23 @@ describe("카메라를 쓸 수 없을 때", () => {
     return sockets;
   }
 
+  const message = () => document.querySelector<HTMLElement>("#message")!;
+
+  /** 카메라 전환 버튼을 누른다. works 면 이번 요청에 카메라를 주고, 아니면 계속 실패한다. */
+  async function pressSwitch(works: boolean): Promise<void> {
+    if (works) {
+      const track = { kind: "video", stop() {} };
+      const stream = { getTracks: () => [track], getVideoTracks: () => [track] };
+      (navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>).mockResolvedValueOnce(stream);
+    }
+    document.querySelector<HTMLButtonElement>("#switch-camera-button")!.click();
+    await flush();
+  }
+
   /** 방송 중 카메라 전환과 이전 카메라로 되돌리기가 모두 실패했을 때의 안내. */
   async function switchFailure(app: string | null): Promise<string> {
     await goLive(app);
-    document.querySelector<HTMLButtonElement>("#switch-camera-button")!.click();
-    await flush();
+    await pressSwitch(false);
     return document.querySelector("#message")!.textContent!;
   }
 
@@ -125,6 +137,33 @@ describe("카메라를 쓸 수 없을 때", () => {
     expect(text).toContain("카메라 전환 버튼을 다시 눌러");
     expect(text).not.toContain("새로고침");
     expect(await switchFailure(null)).toContain("새로고침한 뒤 방송을 다시 시작해");
+  });
+
+  it("다시 눌러 카메라가 켜지면 실패 안내를 지운다", async () => {
+    await switchFailure("MACOS");
+    expect(message().hidden).toBe(false);
+    await pressSwitch(true);
+    expect(message().hidden).toBe(true); // 남아 있으면 멀쩡한 방송을 끄게 된다
+  });
+
+  it("카메라를 바꿔도 서버 연결 안내는 지우지 않는다", async () => {
+    const sockets = await goLive("MACOS");
+    await pressSwitch(false); // 카메라 안내가 먼저 나왔다가 연결 안내로 바뀐 경우
+    sockets.at(-1)!.onclose!();
+    await pressSwitch(true);
+    expect(message().hidden).toBe(false);
+    expect(message().textContent).toContain("다시 연결하고 있어요");
+  });
+
+  it("이전 카메라로 되돌렸으면 바뀌지 않은 이유를 남겨 두고, 다음 전환이 되면 지운다", async () => {
+    await goLive("MACOS");
+    const getUserMedia = navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
+    getUserMedia.mockRejectedValueOnce(new DOMException("", "NotReadableError")); // 새 카메라는 실패하고
+    await pressSwitch(true); // 이전 카메라는 켜진다
+    expect(message().hidden).toBe(false);
+    expect(message().textContent).toContain("이전 카메라로 되돌릴게요");
+    await pressSwitch(true);
+    expect(message().hidden).toBe(true);
   });
 
   it("다시 접속하기를 포기하면 앱에서는 떠나기 전에 방송이 보이는지 확인하게 한다", async () => {
