@@ -9,8 +9,6 @@
     <svg th:replace="~{fragments/layout :: mascotFace('page-mascot', 'wow')}"></svg>
     <h1 class="visually-hidden">불 피우기</h1>
 
-    <p class="error" role="alert" id="message" hidden></p>
-
     <div class="stage stage-portrait">
         <video id="preview" autoplay muted playsinline></video>
         <span class="stage-note stage-placeholder" aria-hidden="true">카메라 미리보기</span>
@@ -22,6 +20,9 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9.5 13a2.5 2.5 0 0 1 4.3-1.7M14.5 13a2.5 2.5 0 0 1-4.3 1.7"/></svg>
         </button>
     </div>
+
+    <!--/* 오류 안내. 미리보기보다 뒤에 두어, 스크롤해 화면에 붙어도(app.css .go-live > .error) "타는 중" 배지와 카메라 전환 버튼을 가리지 않는다 */-->
+    <p class="error" role="alert" id="message" hidden></p>
 
     <form id="start-form" class="form">
         <label>
