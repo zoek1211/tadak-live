@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import kr.devcourse.chzzk.member.Member;
 import kr.devcourse.chzzk.member.InactiveMemberException;
 import kr.devcourse.chzzk.member.MemberDeleting;
@@ -82,7 +83,7 @@ public class RecordedBroadcastService {
      * @param upload 업로드 영상(없으면 null)
      * @param videoUrl 외부 영상 주소(없으면 null이나 빈 값)
      * @throws InvalidRegistrationException 제목·영상 규칙 위반(제목 금지어 포함)
-     * @throws InactiveMemberException 그 사이 탈퇴했거나 정지된 회원(#127). 보관한 영상 파일은 지운다
+     * @throws InactiveMemberException 그 사이 탈퇴했거나 정지된 회원(#127)
      */
     public RecordedBroadcast register(Long memberId, String title, String videoUrl, Upload upload)
             throws IOException {
@@ -100,20 +101,39 @@ public class RecordedBroadcastService {
         RecordedBroadcast broadcast = hasFile
                 ? RecordedBroadcast.withUploadedVideo(validTitle, videoStorage.store(upload.content(), upload.originalFilename()))
                 : RecordedBroadcast.withExternalVideo(validTitle, videoUrl);
+        // 콜백이 끝까지 갔는지. 실패가 커밋 전인지(확실히 저장되지 않음) 커밋 도중인지(알 수 없음) 가른다
+        AtomicBoolean commitReached = new AtomicBoolean();
         try {
             // 메서드 전체가 아니라 저장만 트랜잭션으로 묶는다: 큰 영상 파일을 복사하는 동안 회원 행 잠금과 DB 연결을 붙잡지 않게
             return transaction.execute(status -> {
                 members.requireActive(memberId);
                 broadcast.assignOwner(entityManager.getReference(Member.class, memberId));
-                return broadcasts.save(broadcast);
+                // flush 까지 해서 저장 오류가 커밋 때가 아니라 여기서 나게 한다
+                RecordedBroadcast saved = broadcasts.saveAndFlush(broadcast);
+                commitReached.set(true);
+                return saved;
             });
-        } catch (InactiveMemberException e) {
-            // 방송이 저장되지 않아 이 파일을 가리키는 행이 없다. 지우지 않으면 탈퇴한 회원의 영상이 찌꺼기로 남는다
+        } catch (RuntimeException | Error e) {
             if (hasFile) {
-                discardVideoFile(broadcast.getVideoLocation());
+                cleanUpAfterFailure(broadcast.getVideoLocation(), commitReached.get(), e);
             }
             throw e;
         }
+    }
+
+    /**
+     * 등록이 실패한 뒤 먼저 보관한 영상 파일을 정리한다. 파일은 롤백되지 않으므로 직접 지워야 한다(보상 처리).
+     * 예외 종류로 가르지 않는다: 탈퇴·정지, 잠금 대기 초과, 저장 오류 모두 커밋 전이면 가리키는 방송이 없어 지워도 된다.
+     *
+     * <p>커밋을 시작한 뒤의 실패는 남긴다. 커밋 요청을 보낸 뒤 연결이 끊기면 DB 에는 저장됐을 수 있는데, 그때 지우면 영상 없는 방송이 된다.
+     * 찌꺼기 파일은 로그를 보고 나중에 치울 수 있지만 지운 영상은 되살릴 수 없다.
+     */
+    private void cleanUpAfterFailure(String storedName, boolean commitReached, Throwable cause) {
+        if (commitReached) {
+            log.warn("녹화방송이 저장됐는지 알 수 없어 영상 파일을 남깁니다. 가리키는 방송이 없으면 지워도 됩니다: {}", storedName, cause);
+            return;
+        }
+        discardVideoFile(storedName);
     }
 
     /**
@@ -200,7 +220,7 @@ public class RecordedBroadcastService {
         try {
             videoStorage.delete(storedName);
         } catch (RuntimeException e) {
-            log.warn("지운 녹화방송의 영상 파일을 삭제하지 못해 파일이 남았습니다: {}", storedName, e);
+            log.warn("가리키는 방송이 없는 영상 파일을 삭제하지 못해 파일이 남았습니다: {}", storedName, e);
         }
     }
 
