@@ -44,7 +44,8 @@
 
         <div class="owner-actions" th:if="${currentMember != null and live.isOwnedBy(currentMember.memberId())}">
             <button type="button" class="button button-secondary" id="owner-end-button" th:if="${live.onAir}">불 끄기</button>
-            <form method="post" th:action="@{/live/{id}/delete(id=${live.id})}" th:unless="${live.onAir}">
+            <form method="post" th:action="@{/live/{id}/delete(id=${live.id})}" th:unless="${live.onAir}"
+                  onsubmit="return confirm('이 라이브 기록을 지울까요? 되돌릴 수 없어요.')">
                 <!--/* 내 라이브 기록의 둘째 쪽부터는 지운 뒤 보던 쪽으로 돌아간다(LiveBroadcastController.delete) */-->
                 <input type="hidden" name="historyPage" th:if="${historyPage > 1}" th:value="${historyPage}">
                 <button type="submit" class="button button-secondary">삭제</button>

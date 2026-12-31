@@ -22,7 +22,9 @@
                         <button type="submit" class="button button-small">저장</button>
                     </form>
                 </details>
-                <form method="post" th:action="@{/comments/{id}/delete(id=${c.id})}">
+                <!--/* 아래 스크립트가 그리는 댓글(del.onsubmit)과 같은 문구로 묻는다 */-->
+                <form method="post" th:action="@{/comments/{id}/delete(id=${c.id})}"
+                      onsubmit="return confirm('이 댓글을 지울까요? 되돌릴 수 없어요.')">
                     <button type="submit" class="button button-small">지우기</button>
                 </form>
             </div>
@@ -104,6 +106,7 @@
                 var del = document.createElement('form');
                 del.method = 'post';
                 del.action = '/comments/' + c.id + '/delete';
+                del.onsubmit = function () { return confirm('이 댓글을 지울까요? 되돌릴 수 없어요.'); };
                 var remove = document.createElement('button');
                 remove.type = 'submit';
                 remove.className = 'button button-small';
