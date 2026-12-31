@@ -15,6 +15,7 @@ spec:
     spec:
       containers:
         - name: redis
+          # 운영(deploy/k3s/data.yaml)과 같은 버전을 쓴다. 올릴 때 함께 바꾼다
           image: redis:7.4.5-alpine
           ports:
             - containerPort: 6379
