@@ -4,6 +4,8 @@ import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 import java.util.Optional;
 import org.hibernate.exception.LockTimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -16,6 +18,9 @@ interface MemberRepository extends JpaRepository<Member, Long> {
 
     /** 회원 행의 잠금을 기다리는 한도(밀리초, #179). 한도가 없으면 멈춘 탈퇴 하나 뒤에 요청이 쌓여 모두가 함께 쓰는 DB 연결을 다 쥘 수 있다. */
     String LOCK_TIMEOUT_MILLIS = "3000";
+
+    /** 인터페이스에는 private 필드를 둘 수 없어 상수로 둔다. {@link #lockById}만 쓴다. */
+    Logger LOG = LoggerFactory.getLogger(MemberRepository.class);
 
     Optional<Member> findByLoginId(String loginId);
 
@@ -42,6 +47,9 @@ interface MemberRepository extends JpaRepository<Member, Long> {
         } catch (PessimisticLockingFailureException e) {
             // 스프링은 교착도 같은 종류의 예외로 바꾼다. 다른 DB 문제를 "잠시 뒤 다시"로 감추지 않게 시간 초과만 골라 바꾼다
             if (isLockTimeout(e)) {
+                // 모든 시간 초과가 지나는 이곳에서 한 번만 남긴다. 하이버네이트가 남기는 DB 오류 문구에는 회원 번호가 없다.
+                // 스택은 남기지 않는다: 원인은 늘 같은 잠금 쿼리라 더 알려 주는 것이 없다
+                LOG.warn("회원 행 잠금 대기 시간 초과(한도 {}ms): 회원 번호={}", LOCK_TIMEOUT_MILLIS, id);
                 throw new MemberLockTimeoutException(e);
             }
             throw e;

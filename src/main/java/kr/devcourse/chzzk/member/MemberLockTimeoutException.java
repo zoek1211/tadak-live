@@ -6,7 +6,10 @@ package kr.devcourse.chzzk.member;
  */
 public class MemberLockTimeoutException extends RuntimeException {
 
-    /** @param cause DB 가 낸 원래 예외. 로그에서 실제 원인을 볼 수 있게 남긴다 */
+    /**
+     * @param cause DB 가 낸 원래 예외. 디버깅할 때 따라가 볼 수 있게 이어 둘 뿐, 로그에는 찍히지 않는다.
+     *              시간 초과의 기록은 {@link MemberRepository#lockById}가 회원 번호와 함께 한 줄로 남긴다
+     */
     MemberLockTimeoutException(Throwable cause) {
         super("앞선 요청을 아직 처리하고 있습니다. 잠시 뒤 다시 시도해 주세요.", cause);
     }
