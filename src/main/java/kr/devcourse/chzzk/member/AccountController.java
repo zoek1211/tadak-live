@@ -51,11 +51,13 @@ class AccountController {
     private final BlockService blocks;
     private final MemberRememberMeServices rememberMe;
     private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
+    private final CsrfTokenRotation csrfTokens;
 
     AccountController(MemberService members, AccountDeletionSettings deletion, AccountDeletionService accountDeletion,
-                      BlockService blocks, MemberRememberMeServices rememberMe) {
+                      BlockService blocks, MemberRememberMeServices rememberMe, CsrfTokenRotation csrfTokens) {
         this.blocks = blocks;
         this.rememberMe = rememberMe;
+        this.csrfTokens = csrfTokens;
         this.members = members;
         this.deletion = deletion;
         this.accountDeletion = accountDeletion;
@@ -135,12 +137,14 @@ class AccountController {
     }
 
     /**
-     * POST /logout 과 같은 정리: 로그인 유지 토큰을 지우고, 세션을 끝내고, 보안 컨텍스트를 비운다.
-     * 토큰을 남기면 비밀번호를 5번 틀려 로그아웃시켜도 다음 요청에서 바로 다시 로그인된다.
+     * POST /logout 과 같은 정리: 로그인 유지 토큰을 지우고, 세션을 끝내고, 보안 컨텍스트를 비우고, CSRF 토큰을 바꾼다.
+     * CSRF 토큰이 바뀌어야 뒤로 가기로 되살아난 옛 화면이 로그아웃을 안다(#187).
+     * 로그인 유지 토큰을 남기면 비밀번호를 5번 틀려 로그아웃시켜도 다음 요청에서 바로 다시 로그인된다.
      */
     private void logOut(HttpServletRequest request, HttpServletResponse response) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         rememberMe.logout(request, response, authentication);
         logoutHandler.logout(request, response, authentication);
+        csrfTokens.rotate(request, response);
     }
 }

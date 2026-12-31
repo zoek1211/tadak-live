@@ -20,6 +20,8 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -38,8 +40,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @Configuration
 class SecurityConfig {
 
-    /** 로그인 여부 API. 되살린 로그인을 세션에 남기지 않는 유일한 경로다. */
-    private static final RequestMatcher LOGIN_STATUS =
+    /** 로그인 여부 API. 부르는 앱이 응답의 쿠키를 버리므로, 세션을 만들지도 바꾸지도 끝내지도 않는 유일한 경로다. */
+    static final RequestMatcher LOGIN_STATUS =
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/login-status");
 
     @Bean
@@ -47,16 +49,27 @@ class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    /**
+     * CSRF 토큰을 두는 곳(쿠키 XSRF-TOKEN). 로그인 필터 밖에서 로그인을 시작하거나 끝내는 코드도 토큰을 바꿀 수 있게
+     * 빈으로 둔다(CsrfTokenRotation).
+     */
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, MemberRepository members,
+    CsrfTokenRepository csrfTokenRepository() {
+        return CookieCsrfTokenRepository.withHttpOnlyFalse();
+    }
+
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http, MemberRepository members, CsrfTokenRepository csrfTokens, CsrfTokenRotation csrfRotation,
                                             MemberRememberMeServices rememberMe, RememberedLoginService rememberedLogins) throws Exception {
         http
                 // 세션에서 로그인 정보를 읽은 바로 뒤에서 탈퇴한 회원의 남은 세션을 끊는다(SPEC-account-deletion.md 가정 4)
                 // 탈퇴 기능 설정(chzzk.account.deletion-enabled)과 관계없이 항상 건다: 켰다가 다시 끄면 이미 탈퇴한 회원이 DB 에 있는데,
                 // 그때 필터까지 꺼지면 그 회원의 남은 세션이 되살아난다. 대가는 로그인된 요청마다 기본 키 exists 조회 한 번
-                .addFilterAfter(new DeletedMemberFilter(members), SecurityContextHolderFilter.class)
+                .addFilterAfter(new DeletedMemberFilter(members, csrfRotation), SecurityContextHolderFilter.class)
                 // 로그인 유지 토큰으로 되살린 세션은 그 토큰이 지워지거나 만료되면 함께 끝낸다(ADR 0006)
-                .addFilterAfter(new RememberedSessionFilter(rememberedLogins), DeletedMemberFilter.class)
+                // CSRF 검사 뒤, 로그인 유지 필터 앞: 여기서 토큰을 바꾸므로 검사보다 먼저면 옳은 요청이 403 이 되고,
+                // 되살리기보다 뒤면 함께 온 유효한 새 쿠키로 되살아나지 못한다
+                .addFilterAfter(new RememberedSessionFilter(rememberedLogins, csrfRotation), CsrfFilter.class)
                 .cors(cors -> cors.configurationSource(apiCors()))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/live/new").authenticated()
@@ -79,7 +92,7 @@ class SecurityConfig {
                         .requestMatchers("/admin/**").fullyAuthenticated()
                         .anyRequest().permitAll())
                 .csrf(csrf -> csrf
-                        .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                        .csrfTokenRepository(csrfTokens)
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
                         .ignoringRequestMatchers("/ws/**", "/donations/webhook"))
                 .formLogin(form -> form

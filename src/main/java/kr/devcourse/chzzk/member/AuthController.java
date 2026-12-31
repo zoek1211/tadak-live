@@ -28,8 +28,11 @@ class AuthController {
     private final RememberMeServices rememberMe;
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
-    AuthController(MemberService members, RememberMeServices rememberMe) {
+    private final CsrfTokenRotation csrfTokens;
+
+    AuthController(MemberService members, RememberMeServices rememberMe, CsrfTokenRotation csrfTokens) {
         this.members = members;
+        this.csrfTokens = csrfTokens;
         this.rememberMe = rememberMe;
     }
 
@@ -76,6 +79,8 @@ class AuthController {
         if (request.getSession(false) != null) {
             request.changeSessionId();
         }
+        // 로그인 필터가 해 주던 일이다. 같은 브라우저에서 앞서 로그인했던 회원의 화면이 뒤로 가기로 보이지 않게 한다(#187)
+        csrfTokens.rotate(request, response);
         MemberPrincipal principal = new MemberPrincipal(member);
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(

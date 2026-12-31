@@ -70,6 +70,7 @@
         event.returnValue = ''; // preventDefault 만으로는 묻지 않는 옛 브라우저용
     });
     // 앱 창을 닫을 때는 beforeunload 가 오지 않아, 데스크톱 앱(desktop_window.rs)이 이 함수로 묻고 확인을 받는다.
+    // 뒤로 가기로 되살아난 화면을 새로 고칠지도 이 함수로 정한다(fragments/layout.html 의 member-page-guard, #187).
     window.tadakOnAir = onAir;
 
     function show(text) {

@@ -114,6 +114,57 @@ class RememberedLoginHttpTest {
         assertThat(SignalingClient.rejectedStatus(() -> SignalingClient.broadcaster(port, liveId, copied))).isEqualTo(401);
     }
 
+    // ---------- 되살린 로그인이 끝나면 CSRF 토큰도 바뀐다(#187) ----------
+
+    @Test
+    void 되살린_로그인이_끝나면_토큰이_바뀌고_그_응답의_화면은_새_토큰을_쓴다() throws Exception {
+        TestLogin.Http ended = endedRestoredSession();
+
+        HttpResponse<String> page = ended.get("/broadcasts");
+
+        // 뒤로 가기로 되살아난 옛 화면은 이 쿠키가 바뀐 것으로 로그인이 끝난 것을 안다
+        String token = lastCsrfCookie(page);
+        assertThat(token).isNotEmpty().isNotEqualTo(TestLogin.CSRF);
+        // 쿠키만 바꾸고 화면에 옛 토큰을 넣으면 그 화면의 첫 제출이 403 이 된다
+        assertThat(page.body()).contains("name=\"_csrf\" content=\"" + token + "\"");
+    }
+
+    @Test
+    void 되살린_로그인이_끝난_줄_모르고_열어_둔_화면에서_보낸_요청은_403이_아니라_로그인_화면으로_간다() throws Exception {
+        HttpResponse<String> response = endedRestoredSession().post("/account/delete");
+
+        assertThat(response.statusCode()).isEqualTo(302);
+        assertThat(response.headers().firstValue("Location").orElseThrow()).endsWith("/login");
+        assertThat(lastCsrfCookie(response)).isNotEqualTo(TestLogin.CSRF);
+    }
+
+    @Test
+    void 로그인_여부만_물으면_거짓이라고_답하고_토큰을_바꾸는_일은_다음_화면에_맡긴다() throws Exception {
+        TestLogin.Http ended = endedRestoredSession();
+
+        // 앱은 이 응답의 쿠키를 버린다. 여기서 세션을 정리하면 웹뷰의 토큰은 영영 바뀌지 않는다
+        HttpResponse<String> status = ended.get("/api/login-status");
+        assertThat(status.body()).isEqualTo("{\"loggedIn\":false}");
+        assertThat(status.headers().allValues("Set-Cookie")).noneMatch(c -> c.startsWith("XSRF-TOKEN="));
+
+        assertThat(lastCsrfCookie(ended.get("/broadcasts"))).isNotEqualTo(TestLogin.CSRF);
+    }
+
+    /** 되살린 세션을 가졌지만 그 토큰은 이미 지워진 브라우저. 주인이 로그아웃한 뒤의 복사한 세션과 같다. */
+    private TestLogin.Http endedRestoredSession() throws Exception {
+        TestLogin.Http owner = restartedApp();
+        String sessionCookie = owner.get("/account").headers().allValues("Set-Cookie").stream()
+                .filter(c -> c.startsWith("JSESSIONID=")).findFirst().orElseThrow();
+        owner.post("/logout");
+        return new TestLogin.Http(port, sessionCookie.substring(0, sessionCookie.indexOf(';')));
+    }
+
+    /** 브라우저에 남는 CSRF 쿠키 값. 지우는 쿠키와 새 쿠키가 함께 오면 뒤의 것이 남는다. 지워지기만 했으면 빈 글자. */
+    private static String lastCsrfCookie(HttpResponse<String> response) {
+        return response.headers().allValues("Set-Cookie").stream().filter(c -> c.startsWith("XSRF-TOKEN="))
+                .reduce((first, last) -> last).map(c -> c.substring("XSRF-TOKEN=".length(), c.indexOf(';'))).orElseThrow();
+    }
+
     /**
      * 앱에서 가입(바로 로그인)한 뒤 앱을 껐다 켠 회원: 세션 쿠키 없이 로그인 유지 쿠키만 보낸다.
      * 이 클라이언트는 응답 쿠키를 저장하지 않으므로 요청마다 다시 로그인이 되살아난다.

@@ -25,6 +25,56 @@
     <link rel="icon" th:href="@{/favicon.svg}" type="image/svg+xml">
     <link rel="icon" th:href="@{/favicon.ico}" sizes="any">
     <link rel="apple-touch-icon" th:href="@{/apple-touch-icon.png}">
+    <!--/* 로그아웃 뒤 뒤로 가기로 옛 회원 화면이 보이지 않게 한다(#187). 브라우저, 특히 WebKit(Safari·macOS·iOS 앱)은 떠난 화면을
+           no-store 여도 메모리에 통째로 두었다가(bfcache) 서버에 묻지 않고 되살린다. 로그인한 회원에게 그린 화면이면 모두
+           이 조각이 붙으므로, 새 화면은 이 head 를 쓰기만 하면 된다. 비로그인 화면에는 가릴 것이 없어 넣지 않는다 */-->
+    <th:block th:if="${currentMember != null}">
+    <!--/* app.css 에 두지 않는다: 브라우저가 옛 app.css 를 캐시에서 쓰면 가려지지 않는다.
+           "앱 목록으로" 막대에는 회원 정보가 없어 남겨 둔다: 새로 고침이 실패해도(오프라인) 창이 하나인 앱이 갇히지 않는다.
+           display 가 아니라 visibility 라 스크롤 위치와 입력하던 글이 그대로 남는다 */-->
+    <style>
+        html[data-member-page="away"] body > :not(.app-bar),
+        html[data-member-page="stale"] .site-header { visibility: hidden !important; }
+    </style>
+    <!--/* POST 의 결과 화면은 새로 고치면 다시 보낼지 묻는다. 그런 화면만 목록으로 보낸다(막대의 "브라우저로 열기"와 같은 기준) */-->
+    <script id="member-page-guard" th:inline="none" th:attr="data-leave-to=${reopenable} ? null : @{/broadcasts}">
+    (function () {
+        var root = document.documentElement;
+        var leaveTo = document.currentScript.getAttribute('data-leave-to');
+
+        // 이 화면을 받은 뒤 로그인이 바뀌지 않았는가. CSRF 토큰은 로그인·로그아웃할 때마다 바뀌고 자바스크립트가 쿠키를 읽을 수 있어,
+        // 서버에 묻지 않고 바로 안다. 다른 탭에서 로그아웃했거나 다른 회원이 로그인한 경우도 같다.
+        // 로그인 유지(ADR 0006)로 되살아날 때는 토큰이 그대로라 새로 고치지 않는다
+        function sameLogin() {
+            var token = document.querySelector('meta[name="_csrf"]');
+            return !!token && document.cookie.split('; ').indexOf('XSRF-TOKEN=' + token.content) !== -1;
+        }
+
+        // 떠날 때 미리 가린다. 되살아난 뒤에 가리면 옛 내용이 한순간 보일 수 있다
+        window.addEventListener('pagehide', function () {
+            root.setAttribute('data-member-page', 'away');
+        });
+        window.addEventListener('pageshow', function (event) {
+            // persisted 가 false 면 서버에서 막 받은 화면이다
+            if (!event.persisted || sameLogin()) {
+                root.removeAttribute('data-member-page');
+                return;
+            }
+            // 방송 중인 화면(live/new.html)은 새로 고치면 방송이 끝난다. 회원 정보가 있는 머리글만 계속 가린다
+            if (window.tadakOnAir && window.tadakOnAir()) {
+                root.setAttribute('data-member-page', 'stale');
+                return;
+            }
+            // 가린 채로 서버에 다시 묻는다. 로그인이 필요한 화면이면 서버가 로그인 화면으로 보낸다
+            if (leaveTo) {
+                location.replace(leaveTo);
+            } else {
+                location.reload();
+            }
+        });
+    })();
+    </script>
+    </th:block>
 </head>
 <body>
 <!--/* 머리글. iOS·데스크톱 앱(appClient.homeUrl 이 있음)이면 맨 위에 "앱 목록으로" 막대를 함께 그린다: 모든 화면(오류 화면 포함)이

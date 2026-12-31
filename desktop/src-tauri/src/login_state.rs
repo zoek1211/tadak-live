@@ -86,7 +86,7 @@ mod check {
             .send()
             .await
             .map_err(|e| e.to_string())?;
-        // 탈퇴·이용 정지된 회원의 남은 세션이면 서버가 세션을 끊으며 처음 한 번 401 로 답한다(DeletedMemberFilter).
+        // 탈퇴·이용 정지된 회원의 남은 세션이면 서버가 401 로 답한다(DeletedMemberFilter).
         // 확인에 실패한 것이 아니라 로그인이 끝났다는 답이다
         if response.status() == reqwest::StatusCode::UNAUTHORIZED {
             return Ok(false);
