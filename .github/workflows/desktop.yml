@@ -121,6 +121,7 @@ jobs:
             # aarch64-apple-ios 는 번들에 들어가지 않는다. 아래 'iOS 대상 clippy' 가 쓴다
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin,aarch64-apple-ios
             rust_components: clippy
+            cache_key: ios
             bundles: dmg
     runs-on: ${{ matrix.os }}
     steps:
@@ -142,8 +143,9 @@ jobs:
         with:
           workspaces: desktop/src-tauri
           # 기본 캐시 키에는 빌드 대상이 없다. 키가 그대로면 저장된 캐시를 다시 쓰고 새로 저장하지 않으므로,
-          # 대상을 더해도 그 의존성은 캐시되지 않아 매번 처음부터 컴파일한다. 대상 목록을 키에 넣어 새로 저장하게 한다
-          key: ${{ matrix.rust_targets }}
+          # 대상을 더해도 그 의존성은 캐시되지 않아 매번 처음부터 컴파일한다. 그래서 iOS 대상을 더한 macOS 에만 이름을 붙인다.
+          # rust_targets 를 그대로 쓰지 않는 이유: 캐시 키에는 쉼표를 쓸 수 없어 저장이 통째로 빠진다
+          key: ${{ matrix.cache_key }}
       - name: 의존성
         run: pnpm install --frozen-lockfile
       - name: 릴리스 버전 넣기(main)
