@@ -8,12 +8,18 @@ import template from "../../src/main/resources/templates/live/new.html?raw"; // 
  */
 type LiveWindow = Window & { tadakOnAir?: () => boolean; ICE_SERVERS?: unknown };
 
-/** 화면의 본문을 그리고 스크립트를 실행한다. 스크립트가 window 에 단 처리기는 cleanup 이 뗀다. */
-function openPage(): () => void {
+/**
+ * 화면의 본문을 그리고 스크립트를 실행한다. 스크립트가 window 에 단 처리기는 cleanup 이 뗀다.
+ * 템플릿을 글자로 읽어 th:if 가 처리되지 않으므로, 서버가 그 화면(client)에 그리지 않을 쪽을 직접 지운다.
+ */
+function openPage(client: "app" | "browser" = "app"): () => void {
   const page = new DOMParser().parseFromString(template, "text/html");
   const script = [...page.querySelectorAll("script")].map((s) => s.textContent ?? "").find((s) => s.includes("start-form"))!;
   page.querySelectorAll("script").forEach((s) => s.remove());
   document.body.innerHTML = page.body.innerHTML;
+  document.getElementById(client === "app" ? "watch-link" : "copy-watch-url")!.remove();
+  // 머리글(fragments/layout.html)의 로그아웃 폼. 조각이라 이 템플릿의 글자에는 없다
+  document.body.insertAdjacentHTML("afterbegin", '<form method="post" action="/logout"></form>');
   const added: Array<[string, EventListener]> = [];
   const add = window.addEventListener.bind(window);
   vi.spyOn(window, "addEventListener").mockImplementation((type: string, listener: unknown) => {
@@ -56,8 +62,8 @@ describe("불 피우기 화면을 떠날 때", () => {
     vi.restoreAllMocks();
   });
 
-  async function goLive() {
-    cleanup = openPage();
+  async function goLive(client: "app" | "browser" = "app") {
+    cleanup = openPage(client);
     await flush(); // 카메라 준비
     const form = document.getElementById("start-form") as HTMLFormElement;
     // 브라우저는 form.title 로 name="title" 입력 칸을 주지만 jsdom 은 title 속성(빈 글자)을 준다
@@ -96,6 +102,49 @@ describe("불 피우기 화면을 떠날 때", () => {
     expect(document.getElementById("ended")!.hidden).toBe(false);
     window.dispatchEvent(new Event("pagehide")); // 되살아난 화면을 다시 떠나도 또 보내지 않는다
     expect(endRequests()).toHaveLength(1);
+  });
+
+  it("브라우저에서는 시청 화면 링크를 채우고, 불 끄기도 동작한다", async () => {
+    await goLive("browser");
+    expect(document.getElementById("watch-link")!.getAttribute("href")).toBe("/live/7");
+    document.getElementById("end-button")!.click();
+    expect(endRequests()).toHaveLength(1);
+  });
+
+  /** 로그아웃 버튼을 누른다. 확인 창의 답은 answer. 폼이 실제로 제출된 횟수를 세는 가짜를 돌려준다. */
+  async function logOut(answer: boolean) {
+    const confirm = vi.fn(() => answer);
+    vi.stubGlobal("confirm", confirm);
+    const submit = vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => {
+      expect(endRequests()).toHaveLength(1); // 로그인이 살아 있을 때 종료부터 보냈어야 한다
+    });
+    const event = new Event("submit", { cancelable: true });
+    document.querySelector('form[action="/logout"]')!.dispatchEvent(event);
+    await flush();
+    return { confirm, submit, prevented: event.defaultPrevented };
+  }
+
+  it("방송 중 로그아웃하면 묻고, 방송을 끝낸 다음 로그아웃한다", async () => {
+    await goLive();
+    const { submit } = await logOut(true);
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(asksBeforeLeaving()).toBe(false); // 두 번 묻지 않는다
+  });
+
+  it("로그아웃을 취소하면 방송도 로그인도 그대로다", async () => {
+    await goLive();
+    const { submit } = await logOut(false);
+    expect(submit).not.toHaveBeenCalled();
+    expect(endRequests()).toHaveLength(0);
+    expect(live.tadakOnAir!()).toBe(true);
+  });
+
+  it("방송 전의 로그아웃은 막지도 묻지도 않는다", async () => {
+    cleanup = openPage();
+    await flush();
+    const { confirm, prevented } = await logOut(true);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(prevented).toBe(false);
   });
 
   it("떠날지 묻기만 했을 때는 종료를 알리지 않는다: 머무르기를 고를 수 있다", async () => {
