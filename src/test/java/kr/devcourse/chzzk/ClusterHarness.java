@@ -50,10 +50,10 @@ final class ClusterHarness {
 
     private static synchronized void ensureStarted() {
         if (postgres == null) {
-            // 운영(deploy/k3s/data.yaml)과 같은 버전을 쓴다. 다르면 운영에서만 나는 잠금·스키마 문제를 테스트가 놓칠 수 있다.
+            // 운영(deploy/k3s/data.yaml)과 같은 버전을 쓴다. 다르면 운영에서만 나는 잠금·스키마·Redis 문제를 테스트가 놓칠 수 있다.
             // 운영 버전을 올릴 때 여기도 함께 바꾼다.
             PostgreSQLContainer pg = new PostgreSQLContainer(DockerImageName.parse("postgres:17.6-alpine"));
-            GenericContainer<?> rd = new GenericContainer<>(DockerImageName.parse("redis:7-alpine"))
+            GenericContainer<?> rd = new GenericContainer<>(DockerImageName.parse("redis:7.4.5-alpine"))
                     .withExposedPorts(6379);
             pg.start();
             rd.start();
