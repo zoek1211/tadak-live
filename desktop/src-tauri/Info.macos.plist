@@ -3,8 +3,8 @@
 <!--
   macOS 앱 Info.plist 에 더할 값(#184). tauri.conf.json 의 bundle.macOS.infoPlist 가 가리키고, `tauri build` 가 번들을 만들 때 합친다.
 
-  이름을 Info.plist 로 바꾸지 않는다: Tauri CLI 는 src-tauri/Info.plist 를 iOS 빌드에도 합친다. 그러면 시청만 하는 iOS 앱이
-  쓰지 않는 카메라·마이크 권한을 선언하게 된다(SPEC-mobile-app.md 가정 8). 대신 `tauri dev` 는 이 파일을 읽지 않으므로
+  이름을 Info.plist 로 바꾸지 않는다: Tauri CLI 는 src-tauri/Info.plist 를 iOS 빌드에도 합친다. iOS 앱의 설명은
+  쓰는 곳이 달라 Info.ios.plist 에 따로 적는다(SPEC-mobile-app.md 가정 8). 대신 `tauri dev` 는 이 파일을 읽지 않으므로
   불 피우기는 빌드한 앱에서 확인한다.
 
   두 설명이 없으면 WKWebView 에 navigator.mediaDevices 가 아예 없어 불 피우기 화면이 카메라를 열 수 없다.

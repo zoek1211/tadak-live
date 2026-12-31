@@ -134,6 +134,9 @@ class AppClientWebTest {
             assertThat(page("/live/new", WINDOWS_APP, member)).contains("data-app=\"WINDOWS\"");
             assertThat(page("/live/new", IOS_APP, member)).contains("data-app=\"IOS\"");
             assertThat(page("/live/new", MAC_BROWSER, member)).doesNotContain("data-app=");
+            // 앱이 뒤로 가면 카메라가 멈춘다는 안내는 iPhone 앱에만
+            assertThat(page("/live/new", IOS_APP, member)).contains("화면을 끄면 영상이 멈춰요");
+            assertThat(page("/live/new", MACOS_APP, member)).doesNotContain("화면을 끄면 영상이 멈춰요");
         }
 
         @Test

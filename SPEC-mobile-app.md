@@ -26,7 +26,7 @@ Status: implemented(2026-12-13, iOS: 완료 기준 실기기 확인 [#59](https:
    - **앱:** `target="_blank"` 링크와 `window.open`은 이동 가로채기를 거치지 않고 새 창 요청으로 가며, 처리기가 없으면 **아무 일도 일어나지 않는다**(탐색 확인). **#56에서 확인:** 처음 계획한 `WebviewWindowBuilder::on_new_window`는 **iOS·Android에서 동작하지 않는다.** Tauri 2.12.7 문서 주석이 "Android / iOS: Not supported"이고, wry 0.57.3의 새 창 요청 처리(`createWebViewWithConfiguration`)는 macOS에서만 컴파일된다. 그래서 **앱 초기화 스크립트**(`src-tauri/src/external_links.js`, `initialization_script`)가 모든 페이지에서 `target="_blank"` 링크 클릭과 `window.open`을 가로채 `tadak-external:<encodeURIComponent(주소)>` 이동으로 바꾸고, Rust 이동 규칙(`nav_policy.rs`)이 이 이동을 취소한 뒤 안의 주소를 기본 브라우저로 연다. 원격 페이지에 Tauri 권한(IPC)을 주지 않는 방법이라 가정 5를 지킨다. 안의 주소는 원격 페이지가 고른 값이므로 **앞 항목의 탐색 가로채기와 같은 스킴 규칙**(`http`·`https`·`mailto:`만 열고 나머지는 버림)을 쓴다. 우리 서버 주소라도 새 창 요청이면 브라우저로 연다: 같은 창 이동으로 돌리면 `member/signup.html`의 이용약관 링크에서 입력하던 회원가입 값이 사라진다. **iOS 이동 가로채기는 iframe 안의 이동도 거친다**(wry가 메인 프레임을 구분하지 않음). 그래서 `about:`·`blob:`은 막지 않는다. 후원 결제창(토스) 같은 다른 출처 iframe은 (Safari를 띄우지 않고) 막히고, 앱에서는 후원 영역을 숨긴다(#58). 초기화 스크립트와 Rust 규칙의 감싸는 형식은 `desktop/test/external-links.json` 표 하나로 Vitest와 `cargo test`가 함께 확인한다. 메인 창은 **모바일에서만** 설정 파일 대신 Rust에서 만든다: 초기화 스크립트·이동 규칙을 붙이고, iOS는 가장자리 스와이프 뒤로 가기(`WKWebView.setAllowsBackForwardNavigationGestures:`, 기본값 꺼짐, Tauri 설정에 없음)를 켠다. 모바일 설정 파일에 `"app": {"windows": []}`를 두어 설정의 메인 창이 만들어지지 않게 하고(Tauri 설정 병합은 배열을 통째로 바꾼다), Rust가 같은 레이블 `main`으로 만든다. `capabilities/mobile.json`이 `main` 레이블에 걸려 있기 때문이다. 데스크톱도 #117 부터 Rust 에서 만든다: 창 크기 등은 설정 파일의 값을 쓰되 `"create": false` 로 Tauri 가 먼저 만들지 않게 한다. Android에서도 같은 방식이 되는지는 #99 뒤에 확인한다.
    - 그래도 막다른 경우가 남으면 Risks의 대안 ②(앱 위에 남는 네이티브 닫기 버튼)로 간다.
 7. **"브라우저로 열기"는 모바일에서도 남긴다.** 웹뷰에서 막히는 화면이 있으면 기본 브라우저(Safari·Chrome)로 연다. `tauri-plugin-opener`가 모바일도 지원한다.
-8. **카메라·마이크 권한은 요청하지 않는다.** 1.0은 시청만 하고 송출은 1.1이다. 쓰지 않는 권한을 선언하면 심사에서 이유를 묻는다. 라이브 시청은 수신만 하므로 권한이 필요 없다.
+8. **iPhone 앱은 1.0부터 송출(불 피우기)한다(2026-12-31 변경. 처음 계획은 1.1).** 카메라·마이크 사용 이유는 `Info.ios.plist`에 적고, 권한 창은 불 피우기 화면을 열 때 처음 뜬다. 방송이 실수로 끊기지 않게 카메라가 켜진 동안 뒤로 스와이프·당겨서 새로 고침·자동 잠금을 끄고(`ios_go_live.rs`), 링크로 떠날 때는 페이지가 확인을 받는다. 다른 앱으로 가거나 화면을 끄면 iOS가 카메라를 멈추는 것은 막을 수 없어 화면에 안내한다. Android 앱은 아직 권한을 선언하지 않고 불 피우기를 보이지 않는다(#99).
 9. **앱은 자기를 알린다.** 앱 웹뷰의 User-Agent 끝에 `TadakLiveApp (<ios|android|macos|windows>)` 표시를 붙인다(데스크톱 두 가지는 #117). Tauri 창 설정 `userAgent`는 기본 UA에 **덧붙이는 게 아니라 통째로 바꾼다**(아래 탐색 결과). 그 값을 쓰면 `Safari/…`·`Mobile/…` 같은 토큰이 사라져 UA를 보고 동작이 갈리는 페이지(미디어·WebRTC 처리)가 달라질 수 있다. 그래서 **그 기기의 기본 UA 전체 + 앱 표시**를 값으로 써야 한다. **[탐색(#55)](https://github.com/zoek1211/tadak-live/issues/55#issuecomment-7649628611)에서 확인:** 설정 `userAgent`는 UA를 **통째로 바꾼다**(wry가 `setCustomUserAgent`로 구현). 그래서 설정 파일의 `userAgent`는 쓰지 않는다. 대신 앱 화면이 시작할 때 `navigator.userAgent`(기본 UA)를 Rust 명령에 넘기고, Rust가 `with_webview`로 `WKWebView.setCustomUserAgent:`(공개 API)에 `기본 UA + " TadakLiveApp (ios)"`를 넣는다. **앱 표시는 언제나 한 번만 붙는다(멱등).** 앱 로컬 화면만 이 명령을 부를 수 있지만(가정 5), Rust는 받은 값을 그대로 믿지 않는다: 길이 상한(예: 512자)을 넘거나 제어문자(CR·LF 등)가 있으면 거부하고, 서버와 같은 패턴 `TadakLiveApp \((ios|android|macos|windows)\)`에 맞는 표시를 **모두** 떼어 내고(앞뒤 공백 정리) 이 기기의 표시를 끝에 한 번만 붙인다. 탐색에서 UA를 바꾼 뒤의 페이지는 `navigator.userAgent`가 표시가 붙은 값을 돌려줬으므로, 웹 화면에서 앱 화면으로 돌아와 다시 시작하면 같은 값이 넘어온다. 이 값이 서버 요청 헤더에 실리는 것까지 확인했다. 참고로 WKWebView 기본 UA에는 원래 `Safari/…` 토큰이 없다(`… Mobile/15E148`로 끝남). Android의 방법은 #99 뒤에 확인한다. 버전은 넣지 않는다. 설정 파일에 적은 버전은 앱 버전과 어긋나기 쉽고, 서버는 버전이 필요 없기 때문이다.
    **형식의 기준은 이 문장이다:** 앱 표시는 정확히 `TadakLiveApp (ios)`, `TadakLiveApp (android)`, `TadakLiveApp (macos)`, `TadakLiveApp (windows)` 중 하나이고, 서버는 `TadakLiveApp \((ios|android|macos|windows)\)` 정규식으로 찾는다(대소문자 구분). 다른 문서·이슈의 표기가 다르면 이 문장을 따른다. 서버는 이 표시를 보고 ① 휴대폰 앱에서 후원("장작 넣기") 영역을 숨기고(지도 공통 결정 4. 데스크톱은 `SPEC-desktop-app.md` 결정 5), ② iOS·macOS·Windows에서 "앱 목록으로" 막대를 보여 준다. 표시를 붙이는 명령은 `app_marker.rs`에 있고, macOS는 iOS와 같은 `setCustomUserAgent:`, Windows는 WebView2 설정의 `UserAgent`를 쓴다. User-Agent는 위조할 수 있지만 **보안 판단에는 쓰지 않고 화면 표시에만** 쓰므로 문제없다. 이 부분은 백엔드 템플릿 변경이 필요하다(2026-12-11 승인).
 10. **화면 크기 대응.** 데스크톱 CSS는 최소 너비 720px 창을 기준으로 했다. 폰 너비(360~430px)에서 목록 카드가 한 줄에 하나로 쌓이고, 플레이어 영상이 화면 너비에 맞게 줄어들도록 `styles.css`에 미디어 쿼리를 더한다. iPhone 노치·홈 바 영역은 `env(safe-area-inset-*)`로 비운다.
@@ -123,7 +123,7 @@ export async function openInApp(url: string, title: string, api: WindowApi = tau
 
 - **Always:** TS 로직은 테스트 먼저, 플랫폼·창 API 주입, capabilities 최소, 데스크톱 동작 유지, `gen/` 커밋, 사용자 글 `textContent`.
 - **Ask first:** 가정 9를 넘는 백엔드 변경, 위 외의 의존성 추가, 새 권한(카메라·마이크·알림 등) 선언, CI 워크플로 추가·변경, 프런트엔드 프레임워크 도입.
-- **Never:** 원격 웹 페이지에 Tauri IPC 허용, 앱에 비밀 값(키·인증서) 넣기, 서명 인증서·키스토어 커밋, 1.0에 송출·후원 넣기(의도 "하지 않는 것"), 데스크톱 식별자 변경, `zoek1211/chzzk` 수정.
+- **Never:** 원격 웹 페이지에 Tauri IPC 허용, 앱에 비밀 값(키·인증서) 넣기, 서명 인증서·키스토어 커밋, 1.0에 후원 넣기(의도 "하지 않는 것"), 데스크톱 식별자 변경, `zoek1211/chzzk` 수정.
 
 ## Success Criteria
 
@@ -137,12 +137,13 @@ export async function openInApp(url: string, title: string, api: WindowApi = tau
 8. 앱에서 연 원격 페이지는 Tauri 명령을 부를 수 없다(capabilities에 원격 출처 없음).
 9. 앱이 보낸 요청의 User-Agent가 기기 기본 UA로 시작하고 `TadakLiveApp (ios)`(Android는 `TadakLiveApp (android)`)로 **한 번만** 끝난다. 웹 화면 → 앱 화면 → 웹 화면을 오가도 표시가 겹치지 않는다.
 10. 라이브 방송이 있을 때 **iPhone 실기기** 앱 안에서 시청 화면의 영상이 재생된다(WebRTC 수신). Android는 에뮬레이터 결과로 판단한다. 안 되면 "브라우저로 열기"로 볼 수 있고, 그 사실을 Risks에 기록한다.
-11. 앱이 카메라·마이크 권한을 선언하지 않는다(`Info.plist`, `AndroidManifest.xml` 확인).
+11. iPhone 앱에서 불을 피우면 다른 기기에서 Wi-Fi와 이동통신 모두 영상·소리가 나온다. 방송 중 스와이프·당기기로 끊기지 않고, 링크를 누르면 먼저 묻는다. Android 앱은 카메라·마이크 권한을 선언하지 않는다(`AndroidManifest.xml` 확인).
 12. README 데스크톱 앱 절 옆에 모바일 개발 실행 방법(준비물, `android dev`·`ios dev`)이 있다.
 
 ## Out of Scope (Deferred)
 
-- 송출(카메라·마이크 권한, 실기기 WebRTC 송신) → 1.1, 의도 "하지 않는 것"
+- Android 앱 송출(카메라·마이크 권한, 실기기 WebRTC 송신) → #99 뒤
+- iPad 지원 → iPhone 전용으로 낸다(`TARGETED_DEVICE_FAMILY` 1)
 - 모바일 후원 → 결정 7. 앱에서는 빼고 웹에만 둔다. Apple 인앱결제(StoreKit, 소모성 상품 "장작", 서버 영수증 검증)는 1월 이후 별도 스펙 후보
 - 서명, App Store Connect, TestFlight, 심사 → `ios-release`
 - 서명한 APK, Releases, 다운로드 페이지 → `android-apk`
@@ -157,7 +158,7 @@ export async function openInApp(url: string, title: string, api: WindowApi = tau
 |---|---|---|
 | iOS에서 원격 페이지 → 앱 로컬 주소(`tauri://localhost`)로 돌아가는 이동이 막힘 | 상 | **해소:** 시뮬레이터에서 `location.href`와 `<a href>` 링크 클릭 둘 다 직접 돌아왔고(#55), **결과(#58):** 2026-12-13 iPhone 실기기에서 서버 막대를 손가락으로 눌러 앱 목록으로 돌아왔다. 아래 대안은 쓰지 않았다. 막혔다면 쓸 대안 순서: ① 막대가 `history.back()`으로 앱 첫 화면까지 되돌림 ② 앱 화면 위에 남는 네이티브 닫기 버튼(Rust/Swift 쪽 작업이라 일정 영향) ③ 웹 화면을 전부 "브라우저로 열기"로 돌림(Apple 4.2 위험 증가) |
 | 모바일 웹뷰에서 라이브 WebRTC 수신이 안 됨 | 중 | iOS WKWebView는 14.3부터 WebRTC 지원(iPhone 실기기로 확인). Android는 실기기가 없어 에뮬레이터로만 확인. 안 되면 "브라우저로 열기"로 시청. **확인(#55):** iPhone 앱 안에서 영상이 나온다(방송 기기와 같은 Wi-Fi). 서버에 TURN 이 없어 셀룰러처럼 다른 NAT 에서는 실패할 수 있다 → [#113](https://github.com/zoek1211/tadak-live/issues/113) |
-| iOS 당겨서 새로 고침(#109)이 입력 중인 글·연결을 날림 | 중 | 맨 위에서 조금 더 당기면 확인 없이 `reload` 한다. 댓글·로그인·회원가입 폼에 쓰던 글이 사라지고, 라이브 시청은 WebRTC 를 다시 맺는다. 1.1 에서 송출(`live/new.html`)이 앱에 들어오면 같은 제스처가 **방송을 끊으므로**, 그때는 페이지가 "지금은 새로 고침하지 마"라고 알리는 길(앱이 reload 전에 묻는 JS 플래그, 화면별 끄기)을 먼저 만든다. 지금은 iPhone 확인에서 실제로 얼마나 쉽게 일어나는지 본다(#109) |
+| iOS 당겨서 새로 고침(#109)이 입력 중인 글·연결을 날림 | 중 | 맨 위에서 조금 더 당기면 확인 없이 `reload` 한다. 댓글·로그인·회원가입 폼에 쓰던 글이 사라지고, 라이브 시청은 WebRTC 를 다시 맺는다. 불 피우기에서는 **방송을 끊으므로**, 카메라나 마이크가 켜져 있으면 새로 고치지 않는다(`ios_refresh.rs`). 그 밖의 화면은 iPhone 확인에서 실제로 얼마나 쉽게 일어나는지 본다(#109) |
 | Android 모바일 빌드 환경 구축(SDK·NDK·JDK 버전)에 시간 소요 | 중 | 첫 날 `android init`·`android dev`까지 확인. 막히면 iOS를 먼저 진행 |
 | `userAgent` 설정이 기본 UA를 통째로 바꾸거나 모바일에서 적용되지 않음 | 중 | **iOS 해소(#55):** 통째로 바꾸는 것을 확인했고, 기본 UA + 앱 표시를 `setCustomUserAgent:`로 넣는다(가정 9). Android는 #99 뒤. 대안: 앱이 웹 주소에 `?app=ios` 쿼리를 붙이고 서버가 쿠키에 기억 |
 | iOS에서 우리 템플릿이 아닌 화면(오류·외부 사이트·오프라인)에 갇힘 | 상 | 가정 6의 책임 분담(서버 `error.html`, 앱 탐색 가로채기·이동 전 연결 확인·새 창 요청 우회). **확인(#55, #58 이전):** 404는 Spring 기본 Whitelabel 화면(막대 없음)이었다. 이 화면에서도 Rust `eval`로 넣은 이동(`tauri://localhost/`)으로 앱 화면에 돌아왔다. **결과(#58·#59):** `error.html` 뒤 iPhone 에서 남는 막다른 화면이 없어 아래 대안은 쓰지 않았다(Open Question 4 닫음). **보류한 대안:** 그래도 막다른 화면이 남으면, 네이티브 닫기 버튼 대신 앱이 페이지 로드 때 Rust `eval`로 막대를 직접 넣는 방법이 될 수 있다. 스크립트를 넣는 쪽은 앱(Rust)이고 페이지는 여전히 Tauri 명령을 부를 수 없으므로 가정 5의 보안 경계는 그대로다. 채택하면 넣는 스크립트는 **고정 문자열**로 두고 페이지의 값(주소·제목 등)을 섞지 않는다. 채택하면 가정 6의 대안 순서도 고친다 |

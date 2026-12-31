@@ -70,8 +70,8 @@ function openWeb(url: string): void {
   });
 }
 
-/** 이 앱에서 불 피우기(송출)를 보여도 되는지. 휴대폰 앱 1.0 은 송출하지 않는다(SPEC-mobile-app.md 가정 8) */
-const canGoLive = (): boolean => currentPlatform() === "desktop";
+/** 이 앱에서 불 피우기(송출)를 보여도 되는지. Android 앱은 아직 카메라·마이크 권한이 없어 뺀다(#99, SPEC-mobile-app.md 가정 8) */
+const canGoLive = (): boolean => currentPlatform() !== "android";
 
 const handlers: ListHandlers = {
   onOpenLive: (item) => openWeb(item.watchUrl),

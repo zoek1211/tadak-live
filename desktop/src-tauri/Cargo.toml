@@ -35,7 +35,7 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "nat
 # iOS·macOS 에서 WKWebView 메서드를 직접 부르는 곳: 스와이프 뒤로 가기·User-Agent(Tauri 설정에 이 옵션이 없음), 쿠키 읽기(login_state.rs)
 [target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
 objc2 = "0.6"
-# Objective-C 블록: getAllCookies: 의 완료 처리기(login_state.rs)와 macOS 확인 창의 답(leave_confirm.rs). objc2 0.6 과 짝인 판이고 이미 tauri 가 쓴다
+# Objective-C 블록: getAllCookies: 의 완료 처리기(login_state.rs)와 macOS·iOS 확인 창의 답(leave_confirm.rs, ios_go_live.rs). objc2 0.6 과 짝인 판이고 이미 tauri 가 쓴다
 block2 = "0.6"
 # setCustomUserAgent: 에 넘길 NSString 과 쿠키 타입. objc2 0.6 과 짝인 판이고 이미 tauri 가 쓴다
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSHTTPCookie", "NSString"] }

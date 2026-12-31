@@ -9,6 +9,8 @@ mod cookie_scope;
 #[cfg(not(mobile))]
 mod desktop_window;
 #[cfg(target_os = "ios")]
+mod ios_go_live;
+#[cfg(target_os = "ios")]
 mod ios_refresh;
 mod landscape_insets;
 #[cfg(target_os = "macos")]
@@ -66,6 +68,7 @@ mod mobile {
     /// iOS 메인 웹뷰의 제스처를 켠다. Tauri 설정에 두 옵션 모두 없어 WKWebView 에 직접 설정한다.
     /// - 화면 가장자리 스와이프로 웹뷰 기록 되돌리기(WKWebView 기본값은 꺼짐)
     /// - 맨 위에서 당겨서 새로 고침(#109, ios_refresh.rs)
+    /// - 카메라가 켜진 동안 스와이프·자동 잠금 끄기, 페이지의 confirm() 창(ios_go_live.rs)
     /// - 페이지 바깥 바탕색과 상태 표시줄 덮개를 앱 배경색으로(#109, cover_status_bar)
     /// - iPhone 가로 모드에서 상태 표시줄 숨기기(#120, hide_status_bar_in_landscape)
     #[cfg(target_os = "ios")]
@@ -77,6 +80,7 @@ mod mobile {
                 let _: () =
                     objc2::msg_send![wk_webview, setAllowsBackForwardNavigationGestures: true];
                 crate::ios_refresh::enable(wk_webview);
+                crate::ios_go_live::enable(wk_webview);
                 // 페이지 바깥(상태 표시줄·홈 바 쪽 띠, 당겼을 때 드러나는 곳)은 WKWebView 의 underPageBackgroundColor
                 // (iOS 15+)로 칠해진다. 창 바탕색(background_color)과는 따로라 wry 가 iOS 에서는 넣지 않으므로
                 // 시스템 바탕색(라이트 모드 흰색)이 그대로 띠로 보였다. 앱 배경(APP_BACKGROUND_RGB)으로 맞춘다

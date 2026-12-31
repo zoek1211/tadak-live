@@ -110,6 +110,18 @@ describe("카메라를 쓸 수 없을 때", () => {
     expect(text).not.toContain("주소창");
   });
 
+  it("iPhone 앱에서 거절하면 iPhone 설정의 위치를 알려 준다", async () => {
+    const text = await messageFor("IOS", failing("NotAllowedError"));
+    expect(text).toContain("설정 → 앱 → Tadak Live");
+    expect(text).not.toContain("주소창");
+  });
+
+  it("카메라를 선언하지 않은 옛 iPhone 앱에는 새 버전과 다른 브라우저를 안내한다", async () => {
+    const text = await messageFor("IOS", undefined);
+    expect(text).toContain("새 버전");
+    expect(text).toContain("Safari나 Chrome");
+  });
+
   it("macOS 앱에 카메라 기능이 없으면 새 버전과 브라우저를 안내한다", async () => {
     const text = await messageFor("MACOS", undefined);
     expect(text).toContain("새 버전");

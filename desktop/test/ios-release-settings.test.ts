@@ -4,6 +4,8 @@ import iosConf from "../src-tauri/tauri.ios.conf.json?raw";
 import infoIosPlist from "../src-tauri/Info.ios.plist?raw";
 // tauri ios build 가 만들어 커밋해 둔 Xcode 쪽 Info.plist. Xcode 에서 바로 Archive 하면 이 값이 그대로 들어간다
 import generatedInfoPlist from "../src-tauri/gen/apple/tadak-live-desktop_iOS/Info.plist?raw";
+import projectYml from "../src-tauri/gen/apple/project.yml?raw";
+import pbxproj from "../src-tauri/gen/apple/tadak-live-desktop.xcodeproj/project.pbxproj?raw";
 
 /** plist 글자에서 <key>key</key> 바로 다음 <string> 값을 꺼낸다. 없으면 undefined */
 function plistString(plist: string, key: string): string | undefined {
@@ -35,6 +37,13 @@ describe("iOS 출시 설정", () => {
     // Xcode 에서 바로 Archive 했을 때 이미 쓴 번호가 들어가 업로드가 거절된다. 번호를 올릴 때 둘을 함께 바꾼다
     expect(plistString(generatedInfoPlist, "CFBundleShortVersionString")).toBe(conf.version);
     expect(plistString(generatedInfoPlist, "CFBundleVersion")).toBe(conf.bundle.iOS.bundleVersion);
+  });
+
+  it("iPhone 전용이다", () => {
+    // iPad 를 지원해 한 번 출시하면 다음 버전에서 뺄 수 없고 iPad 스크린샷도 내야 한다. 1 = iPhone, 2 = iPad
+    expect(projectYml).toMatch(/TARGETED_DEVICE_FAMILY: "1"/);
+    const families = [...pbxproj.matchAll(/TARGETED_DEVICE_FAMILY = ([^;]+);/g)].map((m) => m[1]);
+    expect(families).toEqual(["1", "1"]); // debug 와 release
   });
 
   it("Info.ios.plist 가 비면제 암호화를 쓰지 않는다고 밝힌다", () => {

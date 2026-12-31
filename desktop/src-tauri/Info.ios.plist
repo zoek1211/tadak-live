@@ -13,6 +13,9 @@
   Rust 쪽에 자체 TLS·암호화 크레이트(rustls, openssl 등)를 더하거나 웹 화면이 아닌 곳에서 데이터를 암호화하게 되면
   이 값을 다시 검토한다. 값이 없으면 업로드마다 App Store Connect 가 수출 규정을 묻고, 답할 때까지
   TestFlight 테스터에게 배포되지 않는다.
+
+  NSCamera·NSMicrophoneUsageDescription: 없으면 WKWebView 에 navigator.mediaDevices 가 없어 불 피우기를 할 수 없고, 영상 올리기의
+  파일 선택에서 "비디오 찍기"를 누르면 iOS 가 앱을 끌 수 있다. 글은 iOS 가 권한 창에 그대로 보여 준다.
 -->
 <plist version="1.0">
 <dict>
@@ -20,5 +23,9 @@
 	<string>Dark</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>불 피우기(라이브 방송)와 영상 올리기에서 영상을 찍을 때 카메라를 써요.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>불 피우기(라이브 방송)와 영상 올리기에서 소리를 담을 때 마이크를 써요.</string>
 </dict>
 </plist>
