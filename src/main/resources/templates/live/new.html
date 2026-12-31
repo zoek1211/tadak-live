@@ -107,10 +107,17 @@
     // 뒤로 가기로 되살아난 화면을 새로 고칠지도 이 함수로 정한다(fragments/layout.html 의 member-page-guard, #187).
     window.tadakOnAir = onAir;
 
-    function show(text) {
-        message.textContent = text;
-        message.hidden = false;
+    // 안내 칸은 하나지만 서버 연결 문제와 카메라 문제는 따로 생기고 따로 풀린다. 글을 나눠 들고 있다가 함께 보여,
+    // 다시 연결됐다고 아직 풀리지 않은 카메라 안내까지 지워지지 않게 한다. null 이면 할 말이 없다
+    var notices = { general: null, camera: null };
+    function setNotice(kind, text) {
+        notices[kind] = text;
+        var texts = [notices.camera, notices.general].filter(Boolean);
+        message.hidden = texts.length === 0;
+        if (texts.length > 0) { message.textContent = texts.join(' '); }
     }
+    function show(text) { setNotice('general', text); }
+    function clearNotice() { setNotice('general', null); }
 
     var facing = 'user';
     var startButton = document.getElementById('start-button');
@@ -161,6 +168,7 @@
     } else {
         navigator.mediaDevices.getUserMedia({ video: videoConstraints(facing), audio: true }).then(function (s) {
             stream = s;
+            s.getTracks().forEach(watchTrack);
             preview.srcObject = s;
         }).catch(function (e) {
             if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
@@ -181,6 +189,7 @@
             oldTrack.stop();
         }
         stream.addTrack(newTrack);
+        watchTrack(newTrack);
         preview.srcObject = stream;
         return Promise.all(Object.keys(peers).map(function (id) {
             var sender = peers[id].getSenders().filter(function (s) {
@@ -195,15 +204,13 @@
             .then(function (s) { return s.getVideoTracks()[0]; });
     }
 
-    // 마지막으로 띄운 카메라 전환 실패 안내. 같은 칸에 서버 연결 안내도 나오므로, 지울 때 이 글이 떠 있는지 비교한다
-    var cameraMessage = null;
-    function showCamera(text) {
-        cameraMessage = text;
-        show(text);
-    }
+    function showCamera(text) { setNotice('camera', text); }
+    // 카메라를 새로 얻는 중인가. 전환과 되살리기가 함께 본다: 겹치면 늦게 끝난 쪽이 이겨 facing 과 실제 카메라가 어긋난다
+    var acquiring = false;
 
     switchButton.addEventListener('click', function () {
-        if (!stream) { return; }
+        if (!stream || acquiring) { return; }
+        acquiring = true;
         var next = facing === 'user' ? 'environment' : 'user';
         switchButton.disabled = true;
         // 일부 폰은 카메라를 동시에 둘 열 수 없으므로 옛 트랙을 먼저 멈춘 뒤 새 카메라를 요청한다.
@@ -213,7 +220,7 @@
             return swapTrack(track);
         }).then(function () {
             // 전환이 됐는데 실패 안내가 남아 있으면 멀쩡한 방송을 끄게 된다
-            if (message.textContent === cameraMessage) { message.hidden = true; }
+            setNotice('camera', null);
         }).catch(function () {
             // 이전 카메라로 되돌린 뒤에도 남겨 둔다: 카메라가 바뀌지 않은 이유다. 다음 전환이 되면 위에서 지운다
             showCamera('카메라를 바꾸지 못했어요. 이전 카메라로 되돌릴게요.');
@@ -224,6 +231,7 @@
                     : '카메라를 다시 켜지 못했어요. 새로고침한 뒤 방송을 다시 시작해 주세요.');
             });
         }).then(function () {
+            acquiring = false;
             switchButton.disabled = false;
         });
     });
@@ -291,7 +299,7 @@
         fetchEnded(id).then(function (ended) {
             if (finished) { return; }
             if (ended) {
-                message.hidden = true;
+                clearNotice();
                 showEnded();
                 return;
             }
@@ -388,7 +396,7 @@
                 var pc = peers[msg.viewerId];
                 if (msg.type === 'authenticated') {
                     attempts = 0;
-                    message.hidden = true;
+                    clearNotice();
                 } else if (msg.type === 'viewer-joined') {
                     if (!pc) { return addViewer(msg.viewerId); }
                     // 다시 접속하면 이미 연결된 시청자도 다시 알려 온다. 답을 받지 못한 offer 는 접속이 끊긴 사이 사라졌을 수
@@ -418,9 +426,15 @@
 
     form.addEventListener('submit', function (event) {
         event.preventDefault();
-        message.hidden = true;
+        clearNotice();
         if (!stream) {
             show('카메라와 마이크가 준비되지 않아 아직 불을 피울 수 없어요.');
+            return;
+        }
+        // 미리보기 중에 카메라나 마이크가 끝났으면(전화, 장치 뽑힘 등) 그대로 시작할 때 시청자는 검은 화면이나 무음을 받는다
+        if (acquiring || endedTracks().length > 0) {
+            show('카메라와 마이크를 다시 켜고 있어요. 잠시 뒤 다시 눌러 주세요.');
+            restoreTracks();
             return;
         }
         fetch('/live', {
@@ -574,29 +588,47 @@
         }, true);
         // 다른 앱에 다녀오면 iOS 가 카메라나 마이크를 아예 끝냈을 수 있다(전화 등). 잠시 멈춘 것은 iOS 가 스스로 되살리고 'live' 로 남는다
         document.addEventListener('visibilitychange', function () {
-            if (document.visibilityState === 'visible' && onAir()) { restoreTracks(); }
+            if (document.visibilityState === 'visible') { restoreTracks(); }
         });
     }
 
+    function endedTracks() {
+        return stream.getTracks().filter(function (t) { return t.readyState === 'ended'; });
+    }
+
+    // iOS: 화면이 보이는 채로 트랙이 끝나도 되살린다. 우리가 stop() 한 트랙은 이 이벤트를 내지 않는다.
+    // 다른 브라우저는 장치를 뽑았을 때처럼 다시 물어도 소용없는 경우가 많아, 불을 피울 때만 확인한다
+    function watchTrack(track) {
+        if (app !== 'IOS') { return; }
+        track.onended = function () {
+            if (document.visibilityState === 'visible') { restoreTracks(); }
+        };
+    }
+
     // 끝난 영상·소리 트랙을 새로 얻어 모든 시청자 연결에 갈아 끼운다. 살아 있는 트랙은 건드리지 않는다.
+    // 방송 전 미리보기에서도 하고, 방송이 끝난 뒤(finished)에는 카메라를 다시 켜지 않는다.
     function restoreTracks() {
-        var ended = stream.getTracks().filter(function (t) { return t.readyState === 'ended'; });
-        if (ended.length === 0) { return; }
-        var kinds = ended.map(function (t) { return t.kind; });
+        if (!stream || finished || acquiring || endedTracks().length === 0) { return; }
+        var kinds = endedTracks().map(function (t) { return t.kind; });
+        acquiring = true;
         navigator.mediaDevices.getUserMedia({
             video: kinds.indexOf('video') >= 0 ? videoConstraints(facing) : false,
             audio: kinds.indexOf('audio') >= 0
         }).then(function (s) {
             // 카메라를 얻는 사이 방송이 끝났으면 켜 둔 채 남기지 않는다
-            if (!onAir()) {
+            if (finished) {
                 s.getTracks().forEach(function (t) { t.stop(); });
                 return;
             }
             return Promise.all(s.getTracks().map(swapTrack));
         }).then(function () {
-            if (message.textContent === cameraMessage) { message.hidden = true; }
+            setNotice('camera', null);
+            if (!onAir()) { clearNotice(); } // "다시 켜고 있어요" 안내
         }).catch(function () {
-            showCamera('카메라나 마이크를 다시 켜지 못했어요. 불을 끈 뒤 이 화면을 다시 열어 새로 불을 피워 주세요.');
+            if (!onAir()) { clearNotice(); }
+            showCamera('카메라나 마이크를 다시 켜지 못했어요. ' + (onAir() ? '불을 끈 뒤 이 화면을 다시 열어 새로 불을 피워 주세요.' : retry));
+        }).then(function () {
+            acquiring = false;
         });
     }
 
@@ -621,6 +653,7 @@
     // 종료 뒤 화면 정리. 이 화면에서 종료했을 때, 화면을 떠날 때, 같은 계정의 다른 기기에서 종료해 서버가 알려 올 때 쓴다.
     function showEnded() {
         closeBroadcast();
+        setNotice('camera', null); // 끝난 방송의 카메라 안내는 뜻이 없다
         if (stream) {
             stream.getTracks().forEach(function (track) { track.stop(); });
         }

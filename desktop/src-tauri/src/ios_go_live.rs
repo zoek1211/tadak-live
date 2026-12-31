@@ -7,7 +7,9 @@
 //!
 //! macOS 의 leave_confirm.rs 와 달리 공개 API 만 쓴다: 이 앱은 App Store 심사를 받는다.
 //! 원격 페이지에 Tauri 권한을 주지 않으려고, 방송 중인지는 페이지가 알리는 대신 웹뷰의 카메라 상태를 직접 본다.
+use std::cell::Cell;
 use std::ffi::c_void;
+use std::rc::Rc;
 
 use block2::{Block, RcBlock};
 use objc2::ffi::class_addMethod;
@@ -124,8 +126,31 @@ unsafe fn install_confirm(wk_webview: *mut AnyObject) {
     }
 }
 
-/// 페이지가 부른 `confirm(문구)`. 버튼을 누르면 답을 돌려준다.
-/// WebKit 은 답을 꼭 한 번 받아야 하므로(안 부르면 예외로 앱이 꺼진다), 창을 띄울 수 없으면 바로 "취소"로 답한다.
+/// WebKit 에 돌려줄 답. WebKit 은 답을 꼭 한 번 받아야 한다(안 주거나 두 번 주면 예외로 앱이 꺼진다).
+///
+/// 버튼 블록들이 함께 쥐고 있다가(`Rc`), 아무도 답하지 않은 채 모두 사라지면 `Drop` 이 "취소"로 답한다. `presentViewController:` 는
+/// 창을 띄우지 못해도 알려 주지 않는데, 그때도 창과 버튼이 해제되면서 답이 간다.
+struct Answer {
+    block: RcBlock<dyn Fn(Bool)>,
+    given: Cell<bool>,
+}
+
+impl Answer {
+    /// 처음 한 번만 답한다.
+    fn give(&self, yes: Bool) {
+        if !self.given.replace(true) {
+            self.block.call((yes,));
+        }
+    }
+}
+
+impl Drop for Answer {
+    fn drop(&mut self) {
+        self.give(Bool::NO);
+    }
+}
+
+/// 페이지가 부른 `confirm(문구)`. 버튼을 누르면 답을 돌려주고, 창을 띄울 수 없으면 "취소"로 답한다.
 extern "C-unwind" fn confirm_message(
     _this: &AnyObject,
     _cmd: Sel,
@@ -134,21 +159,24 @@ extern "C-unwind" fn confirm_message(
     _frame: *mut AnyObject,
     answer: &Block<dyn Fn(Bool)>,
 ) {
-    // SAFETY: WebKit 이 넘긴 웹뷰와 문구는 이 호출 동안 살아 있고, 메인 스레드에서 불린다
-    let shown = unsafe { show_alert(webview, message, answer) };
-    if shown.is_none() {
-        answer.call((Bool::NO,));
-    }
+    // 이 함수가 끝난 뒤에 답하므로 블록을 복사해 붙잡아 둔다
+    let answer = Rc::new(Answer {
+        block: answer.copy(),
+        given: Cell::new(false),
+    });
+    // SAFETY: WebKit 이 넘긴 웹뷰와 문구는 이 호출 동안 살아 있고, 메인 스레드에서 불린다.
+    // 띄우지 못하고 돌아오면(None) answer 가 여기서 사라지며 "취소"로 답한다
+    let _ = unsafe { show_alert(webview, message, answer) };
 }
 
-/// `UIAlertController` 를 지금 맨 위 화면에 띄운다. 띄우지 못하면 None 이고 `answer` 는 부르지 않는다.
+/// `UIAlertController` 를 지금 맨 위 화면에 띄운다. 띄울 화면을 찾지 못하면 None 이다.
 ///
 /// # Safety
 /// `webview` 는 살아 있는 WKWebView, `message` 는 NSString 이거나 nil 이고, 메인 스레드에서 불러야 한다.
 unsafe fn show_alert(
     webview: *mut AnyObject,
     message: *mut NSString,
-    answer: &Block<dyn Fn(Bool)>,
+    answer: Rc<Answer>,
 ) -> Option<()> {
     /// UIAlertControllerStyleAlert
     const ALERT: isize = 1;
@@ -176,8 +204,8 @@ unsafe fn show_alert(
         let action_class = AnyClass::get(c"UIAlertAction")?;
         for (title, style, result) in [("취소", CANCEL, Bool::NO), ("확인", DEFAULT, Bool::YES)]
         {
-            let answer = answer.copy(); // 이 함수가 끝난 뒤에 불리므로 블록을 붙잡아 둔다
-            let handler = RcBlock::new(move |_action: *mut AnyObject| answer.call((result,)));
+            let answer = Rc::clone(&answer);
+            let handler = RcBlock::new(move |_action: *mut AnyObject| answer.give(result));
             let action: Retained<AnyObject> = msg_send![
                 action_class,
                 actionWithTitle: &*NSString::from_str(title),

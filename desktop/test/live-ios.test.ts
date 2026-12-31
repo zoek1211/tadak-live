@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import template from "../../src/main/resources/templates/live/new.html?raw"; // 서버의 불 피우기 화면을 글자로 읽는다
 
 /** 테스트용 카메라·마이크 트랙. readyState 를 바꿔 iOS 가 끝낸 것을 흉내 낸다. */
-type FakeTrack = { kind: "video" | "audio"; readyState: "live" | "ended"; stop: ReturnType<typeof vi.fn> };
+type FakeTrack = { kind: "video" | "audio"; readyState: "live" | "ended"; stop: ReturnType<typeof vi.fn>; onended?: () => void };
 
 /** 트랙 하나를 만든다. */
 const track = (kind: FakeTrack["kind"]): FakeTrack => ({ kind, readyState: "live", stop: vi.fn() });
@@ -28,6 +28,22 @@ describe("iPhone 앱에서 방송 중", () => {
   let confirm: ReturnType<typeof vi.fn>;
   // 화면 스크립트가 window·document 에 단 리스너를 테스트마다 떼어, 앞 테스트의 화면이 함께 답하지 않게 한다
   let page: AbortController;
+  /** 화면이 만든 방송자 WebSocket. 테스트가 서버 메시지를 보낸다. */
+  let socket: { onmessage: (e: { data: string }) => void; onclose: () => void };
+
+  /** 시청자 연결 흉내. sender 의 replaceTrack 으로 어느 트랙이 갈렸는지 본다. */
+  class FakePeer {
+    static last: FakePeer;
+    senders: { track: FakeTrack; replaceTrack: ReturnType<typeof vi.fn> }[] = [];
+    signalingState = "stable";
+    localDescription = { sdp: "offer" };
+    constructor() { FakePeer.last = this; }
+    addTrack(track: FakeTrack) { this.senders.push({ track, replaceTrack: vi.fn() }); }
+    getSenders() { return this.senders; }
+    async createOffer() { return {}; }
+    async setLocalDescription() {}
+    close() {}
+  }
 
   beforeEach(() => {
     page = new AbortController();
@@ -44,14 +60,24 @@ describe("iPhone 앱에서 방송 중", () => {
     vi.unstubAllGlobals();
   });
 
-  /** 화면을 열고 방송을 시작한다. */
-  async function goLive(app: string, ...tracks: FakeTrack[]): Promise<void> {
+  /** 화면을 열고 카메라 미리보기까지 켠다. */
+  async function openPreview(app: string, ...tracks: FakeTrack[]): Promise<void> {
     getUserMedia = vi.fn().mockResolvedValueOnce(streamOf(...tracks));
     confirm = vi.fn(() => false);
     vi.stubGlobal("isSecureContext", true);
     vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
     vi.stubGlobal("confirm", confirm);
-    vi.stubGlobal("WebSocket", class { close() {} });
+    vi.stubGlobal("WebSocket", class {
+      static OPEN = 1;
+      readyState = 1;
+      onmessage = () => {};
+      onclose = () => {};
+      constructor() { socket = this; }
+      send() {}
+      close() {}
+    });
+    vi.stubGlobal("RTCPeerConnection", FakePeer);
+    vi.stubGlobal("loadIceServers", async () => ({ iceServers: [], relayMissed: false, refreshAfterSeconds: null }));
     vi.stubGlobal("ResizeObserver", class { observe() {} }); // jsdom 에는 없다. 시청자 댓글 칸이 쓴다
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ id: 7 }))));
     const html = new DOMParser().parseFromString(template, "text/html");
@@ -61,11 +87,30 @@ describe("iPhone 앱에서 방송 중", () => {
     document.querySelector<HTMLElement>(".go-live")!.dataset.app = app;
     new Function(script)();
     await flush();
+  }
+
+  /** 불 피우기를 누른다. */
+  async function pressStart(): Promise<void> {
     const form = document.querySelector<HTMLFormElement>("#start-form")!;
     Object.defineProperty(form, "title", { value: form.querySelector('[name="title"]') }); // jsdom 은 title 속성을 준다
     form.dispatchEvent(new Event("submit", { cancelable: true }));
     await flush();
   }
+
+  /** 화면을 열고 방송을 시작한다. */
+  async function goLive(app: string, ...tracks: FakeTrack[]): Promise<void> {
+    await openPreview(app, ...tracks);
+    await pressStart();
+  }
+
+  /** 서버가 보낸 메시지를 처리한다. */
+  async function receive(message: object): Promise<void> {
+    socket.onmessage({ data: JSON.stringify(message) });
+    await flush();
+  }
+
+  const message = () => document.querySelector<HTMLElement>("#message")!;
+  const started = () => vi.mocked(fetch).mock.calls.some(([url]) => url === "/live");
 
   /** 링크를 누르고, 이동이 막혔는지 돌려준다. */
   function clickLeave(): boolean {
@@ -119,5 +164,62 @@ describe("iPhone 앱에서 방송 중", () => {
     getUserMedia.mockRejectedValueOnce(new DOMException("", "NotReadableError"));
     await comeBack();
     expect(document.querySelector("#message")!.textContent).toContain("다시 켜지 못했어요");
+  });
+
+  it.each(["video", "audio"] as const)("시청자 연결에서 끝난 %s 트랙만 새 트랙으로 바꾼다", async (kind) => {
+    const tracks = { video: track("video"), audio: track("audio") };
+    await goLive("IOS", tracks.video, tracks.audio);
+    await receive({ type: "viewer-joined", viewerId: "v1" });
+    tracks[kind].readyState = "ended";
+    const fresh = track(kind);
+    getUserMedia.mockResolvedValueOnce(streamOf(fresh));
+    await comeBack();
+    for (const sender of FakePeer.last.senders) {
+      if (sender.track.kind === kind) expect(sender.replaceTrack).toHaveBeenCalledWith(fresh);
+      else expect(sender.replaceTrack).not.toHaveBeenCalled();
+    }
+  });
+
+  it("화면이 보이는 채로 카메라가 끝나도 되살린다", async () => {
+    const video = track("video");
+    await goLive("IOS", video);
+    video.readyState = "ended";
+    getUserMedia.mockResolvedValueOnce(streamOf(track("video")));
+    video.onended!();
+    await flush();
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+  });
+
+  it("방송 전 미리보기에서도 되살리고, 끝난 트랙으로는 방송을 시작하지 않는다", async () => {
+    const video = track("video");
+    await openPreview("IOS", video);
+    video.readyState = "ended";
+    getUserMedia.mockResolvedValueOnce(streamOf(track("video")));
+    await pressStart(); // 이번에는 카메라만 다시 켠다
+    expect(started()).toBe(false);
+    expect(message().hidden).toBe(true); // 다 켜지면 "다시 켜고 있어요"가 사라진다
+    await pressStart();
+    expect(started()).toBe(true);
+  });
+
+  it("서버에 다시 연결돼도 카메라 실패 안내는 남는다", async () => {
+    const video = track("video");
+    await goLive("IOS", video);
+    video.readyState = "ended";
+    getUserMedia.mockRejectedValueOnce(new DOMException("", "NotReadableError"));
+    await comeBack();
+    await receive({ type: "authenticated" });
+    expect(message().hidden).toBe(false);
+    expect(message().textContent).toContain("다시 켜지 못했어요");
+  });
+
+  it("카메라를 얻는 중에 다시 돌아와도 한 번만 요청한다", async () => {
+    const video = track("video");
+    await goLive("IOS", video);
+    video.readyState = "ended";
+    getUserMedia.mockReturnValueOnce(new Promise(() => {})); // 아직 답이 없다
+    await comeBack();
+    await comeBack();
+    expect(getUserMedia).toHaveBeenCalledTimes(2); // 미리보기 한 번, 되살리기 한 번
   });
 });
