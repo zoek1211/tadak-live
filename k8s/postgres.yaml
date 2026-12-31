@@ -27,6 +27,7 @@ spec:
     spec:
       containers:
         - name: postgres
+          # 운영(deploy/k3s/data.yaml)과 같은 버전을 쓴다. 올릴 때 함께 바꾼다
           image: postgres:17.6-alpine
           ports:
             - containerPort: 5432
