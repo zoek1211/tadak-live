@@ -41,25 +41,37 @@ class TurnCredentials {
     /** 실패한 뒤 다시 묻기까지 쉬는 시간. 장애 중에 시청자마다 제한 시간을 다 기다리지 않게 한다. */
     private static final Duration FAILURE_PAUSE = Duration.ofSeconds(30);
 
+    /** 무효화가 실패했을 때 다시 하기까지 쉬는 시간들. 다 써도 안 되면 수명이 다할 때까지 남는다. */
+    private static final List<Duration> REVOKE_PAUSES =
+            List.of(Duration.ofSeconds(5), Duration.ofSeconds(30), Duration.ofMinutes(2));
+
+    /** 무효화 재시도 사이의 기다림. 테스트가 실제로 기다리지 않게 바꿔 끼운다. */
+    @FunctionalInterface
+    interface Pause {
+        void sleep(Duration duration) throws InterruptedException;
+    }
+
     private static final Logger log = LoggerFactory.getLogger(TurnCredentials.class);
 
     private final TurnSettings settings;
     private final CloudflareTurnClient client;
     private final InstantSource clock;
+    private final Pause pause;
     private final Map<Long, Slot> slots = new ConcurrentHashMap<>();
     private volatile Instant pausedUntil = Instant.MIN;
 
-    /** 스프링이 쓰는 생성자: 시스템 시계. */
+    /** 스프링이 쓰는 생성자: 시스템 시계와 실제 기다림. */
     @Autowired
     TurnCredentials(TurnSettings settings, CloudflareTurnClient client) {
-        this(settings, client, InstantSource.system());
+        this(settings, client, InstantSource.system(), Thread::sleep);
     }
 
-    /** 테스트가 시계를 넣는 생성자. */
-    TurnCredentials(TurnSettings settings, CloudflareTurnClient client, InstantSource clock) {
+    /** 테스트가 시계와 기다림을 넣는 생성자. */
+    TurnCredentials(TurnSettings settings, CloudflareTurnClient client, InstantSource clock, Pause pause) {
         this.settings = settings;
         this.client = client;
         this.clock = clock;
+        this.pause = pause;
     }
 
     /** 이 라이브의 자격 증명. 꺼져 있거나 발급에 실패하면 비어 있다(예외를 내지 않는다). 방송 중인지는 부르는 쪽이 확인한다. */
@@ -111,21 +123,43 @@ class TurnCredentials {
     void revoke(Long liveId) {
         Slot slot = slots.remove(liveId);
         if (slot != null) {
-            Thread.startVirtualThread(() -> revokeAll(slot));
+            Thread.startVirtualThread(() -> revokeAll(liveId, slot));
         }
     }
 
-    private void revokeAll(Slot slot) {
-        // 발급 중이면 잠금이 풀릴 때까지 기다렸다가 그 자격 증명까지 무효로 만든다
+    private void revokeAll(Long liveId, Slot slot) {
+        List<String> remaining;
+        // 발급 중이면 잠금이 풀릴 때까지 기다렸다가 그 자격 증명까지 무효로 만든다.
+        // 재시도하며 쉬는 동안에는 잠그지 않는다: 같은 자리를 기다리던 요청이 몇 분씩 묶이지 않게 한다
         synchronized (slot) {
             slot.closed = true;
-            for (String username : slot.usernames) {
-                try {
-                    client.revoke(username);
-                } catch (RuntimeException e) {
-                    log.warn("TURN 자격 증명을 무효로 만들지 못했습니다. 수명이 다하면 만료됩니다: {}", e.getClass().getSimpleName());
+            remaining = new ArrayList<>(slot.usernames);
+        }
+        try {
+            remaining.removeIf(this::revoked);
+            for (Duration wait : REVOKE_PAUSES) {
+                if (remaining.isEmpty()) {
+                    return;
                 }
+                pause.sleep(wait);
+                remaining.removeIf(this::revoked);
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (!remaining.isEmpty()) {
+            log.warn("라이브 {} 의 TURN 자격 증명 {}개를 무효로 만들지 못했습니다. 수명이 다하면 만료됩니다", liveId, remaining.size());
+        }
+    }
+
+    private boolean revoked(String username) {
+        try {
+            client.revoke(username);
+            return true;
+        } catch (RuntimeException e) {
+            // 메시지는 남기지 않는다(renew 와 같은 이유). 끝내 실패하면 revokeAll 이 라이브 번호와 함께 알린다
+            log.debug("TURN 자격 증명 무효화를 다시 시도합니다: {}", e.getClass().getSimpleName());
+            return false;
         }
     }
 }

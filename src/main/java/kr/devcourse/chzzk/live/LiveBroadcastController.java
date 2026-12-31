@@ -65,7 +65,8 @@ public class LiveBroadcastController {
         requireOnAir(id);
         IceServers.Answer answer = iceServers.forLive(id);
         try {
-            // 발급하는 사이 방송이 끝났으면 종료 알림이 이미 지나가 무효로 만들 기회가 없다. 다시 보고 직접 무효로 만든다
+            // 위와 같은 확인이지만 지우면 안 된다: 발급하는 몇 초 사이 방송이 끝났으면 자격 증명을 내주지 않는다.
+            // 종료 알림이 발급보다 먼저 지나갔으면 무효로 만들 기회도 없으므로 여기서 직접 무효로 만든다
             requireOnAir(id);
         } catch (LiveNotFoundException | LiveConflictException e) {
             iceServers.liveEnded(id);

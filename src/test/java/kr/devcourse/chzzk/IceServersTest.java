@@ -8,6 +8,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.Executors;
 import kr.devcourse.chzzk.live.FakeCloudflareTurn;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Nested;
@@ -128,6 +129,28 @@ class IceServersTest {
             assertThat(TestLogin.Http.anonymous(port).get(iceServersPath(id)).statusCode()).isEqualTo(409);
             assertThat(TestLogin.Http.anonymous(port).get(iceServersPath("999999")).statusCode()).isEqualTo(404);
             assertThat(CLOUDFLARE.generations()).hasSize(before);
+        }
+
+        /** 같은 확인이 두 번 있는 이유: 첫 확인 뒤 발급을 기다리는 사이 끝난 방송에는 자격 증명을 내주지 않는다. */
+        @Test
+        void 발급하는_사이_방송이_끝나면_409이고_그_자격_증명을_무효로_만든다() throws Exception {
+            TestLogin.Http owner = TestLogin.member(port);
+            String id = owner.startedLiveId("ICE 확인");
+            int before = CLOUDFLARE.generations().size();
+            // 읽기 제한 시간(2초)보다 짧아야 발급 자체는 성공한다
+            CLOUDFLARE.delay(Duration.ofSeconds(1));
+            try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+                var answer = pool.submit(() -> TestLogin.Http.anonymous(port).get(iceServersPath(id)));
+                await().atMost(Duration.ofSeconds(5)).until(() -> CLOUDFLARE.generations().size() > before);
+
+                assertThat(owner.post("/live/" + id + "/end").statusCode()).isEqualTo(200);
+
+                assertThat(answer.get().statusCode()).isEqualTo(409);
+                String username = "user-" + CLOUDFLARE.generations().size();
+                await().atMost(Duration.ofSeconds(5)).until(() -> CLOUDFLARE.revoked().contains(username));
+            } finally {
+                CLOUDFLARE.delay(Duration.ZERO);
+            }
         }
 
         @Test

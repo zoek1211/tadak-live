@@ -31,6 +31,7 @@ public class FakeCloudflareTurn implements AutoCloseable {
     private final List<Received> requests = new CopyOnWriteArrayList<>();
     private final AtomicInteger issued = new AtomicInteger();
     private volatile int failStatus;
+    private final AtomicInteger revokeFailures = new AtomicInteger();
     private volatile Duration delay = Duration.ZERO;
 
     /** 빈 포트에서 바로 받기 시작한다. */
@@ -56,6 +57,11 @@ public class FakeCloudflareTurn implements AutoCloseable {
         failStatus = status;
     }
 
+    /** 이 뒤의 무효화 요청을 이 횟수만큼 500 으로 실패시킨다. */
+    public void failRevocations(int times) {
+        revokeFailures.set(times);
+    }
+
     /** 이 뒤의 응답을 이만큼 늦춘다. */
     public void delay(Duration duration) {
         delay = duration;
@@ -66,7 +72,7 @@ public class FakeCloudflareTurn implements AutoCloseable {
         return requests.stream().filter(r -> r.path().endsWith("/credentials/generate-ice-servers")).toList();
     }
 
-    /** 무효로 만든 사용자 이름들. */
+    /** 무효화를 요청받은 사용자 이름들(실패로 답한 요청도 센다). */
     public List<String> revoked() {
         return requests.stream().map(Received::path).filter(p -> p.endsWith("/revoke"))
                 .map(p -> p.replaceAll(".*/credentials/(.*)/revoke", "$1")).toList();
@@ -83,6 +89,10 @@ public class FakeCloudflareTurn implements AutoCloseable {
             if (failStatus != 0) {
                 exchange.sendResponseHeaders(failStatus, -1);
             } else if (path.endsWith("/revoke")) {
+                if (revokeFailures.getAndUpdate(left -> Math.max(0, left - 1)) > 0) {
+                    exchange.sendResponseHeaders(500, -1);
+                    return;
+                }
                 exchange.sendResponseHeaders(204, -1);
             } else {
                 byte[] body = iceServers("user-" + issued.incrementAndGet()).getBytes(StandardCharsets.UTF_8);

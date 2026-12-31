@@ -30,6 +30,7 @@ import tools.jackson.databind.node.ObjectNode;
  * 서버 → 방송자: {type:"authenticated"}                      접속 직후 방송자로 받아들였다는 확인(핸드셰이크에서 소유자 세션을 이미 검사함)
  * 방송자 → 서버: {type:"offer"|"candidate", viewerId, ...}   → 해당 시청자에게 viewerId 없이 전달
  * 시청자 → 서버: {type:"answer"|"candidate", ...}            → 방송자에게 viewerId를 붙여 전달
+ *                 answer 의 refreshAfterSeconds 는 시청자의 TURN 자격 증명 때문에 ICE 를 다시 시작해야 하는 시간(없으면 null)
  * 서버 → 방송자: {type:"viewer-joined"|"viewer-left", viewerId}
  * 서버 → 시청자: {type:"full"|"ended"}   ("ended"는 방송자에게도 간다)
  * </pre>
