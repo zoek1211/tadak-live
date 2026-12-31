@@ -452,8 +452,10 @@
             if (!onAir()) { return; }
             event.preventDefault();
             if (!window.confirm('방송 중이에요. 로그아웃하면 방송이 끝나요. 로그아웃할까요?')) { return; }
-            // 종료하지 못해도 로그아웃은 한다. 방송은 유예 시간이 끝낸다
-            requestEnd().catch(function () {}).then(function () {
+            // 종료하지 못하거나 3초 안에 답이 없어도 로그아웃은 한다. 서버가 멈췄다고 로그아웃까지 막히면 안 된다.
+            // 요청을 취소하지는 않으므로 늦게라도 처리될 수 있고, 끝내 안 되면 방송은 유예 시간이 끝낸다
+            var giveUp = new Promise(function (resolve) { setTimeout(resolve, 3000); });
+            Promise.race([requestEnd().catch(function () {}), giveUp]).then(function () {
                 showEnded(); // 이제 방송 중이 아니라서 beforeunload 가 한 번 더 묻지 않는다
                 logoutForm.submit(); // submit() 은 submit 이벤트를 내지 않아 여기로 되돌아오지 않는다
             });

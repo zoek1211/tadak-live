@@ -131,6 +131,33 @@ describe("불 피우기 화면을 떠날 때", () => {
     expect(asksBeforeLeaving()).toBe(false); // 두 번 묻지 않는다
   });
 
+  it("종료 응답이 온 뒤에야 로그아웃한다", async () => {
+    await goLive();
+    let answer: (response: Response) => void = () => {};
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    const { submit } = await logOut(true);
+    expect(submit).not.toHaveBeenCalled(); // 요청만 보내고 바로 로그아웃하면 종료가 거절될 수 있다
+    answer(new Response());
+    await flush();
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it("종료 응답이 오지 않아도 3초 뒤에는 로그아웃한다", async () => {
+    await goLive();
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise(() => {}));
+    vi.useFakeTimers();
+    try {
+      const pending = logOut(true); // 안의 flush 도 가짜 시계를 쓰므로 시간을 흘려 준다
+      await vi.advanceTimersByTimeAsync(2900);
+      const { submit } = await pending;
+      expect(submit).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(submit).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("로그아웃을 취소하면 방송도 로그인도 그대로다", async () => {
     await goLive();
     const { submit } = await logOut(false);
