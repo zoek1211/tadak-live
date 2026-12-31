@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import kr.devcourse.chzzk.member.InactiveMemberException;
+import kr.devcourse.chzzk.member.MemberLockTimeoutException;
 import kr.devcourse.chzzk.member.MemberPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -78,6 +79,18 @@ public class RecordedBroadcastController {
     @ExceptionHandler(InvalidRegistrationException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public String rejectRegistration(InvalidRegistrationException e, HttpServletRequest request, Model model) {
+        return registrationFormAgain(e, request, model);
+    }
+
+    /** 같은 회원의 다른 처리를 기다리다 시간 초과(#179): 입력값을 채운 등록 화면에 503 과 안내를 보인다. 올린 파일은 서비스가 이미 지웠다. */
+    @ExceptionHandler(MemberLockTimeoutException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public String rejectLockTimeout(MemberLockTimeoutException e, HttpServletRequest request, Model model) {
+        return registrationFormAgain(e, request, model);
+    }
+
+    /** 실패한 이유와 함께 등록 화면을 다시 그린다. 파일 칸은 브라우저가 채우지 못하게 막아 다시 골라야 한다. */
+    private static String registrationFormAgain(RuntimeException e, HttpServletRequest request, Model model) {
         model.addAttribute("error", e.getMessage());
         model.addAttribute("title", request.getParameter("title"));
         model.addAttribute("videoUrl", request.getParameter("videoUrl"));

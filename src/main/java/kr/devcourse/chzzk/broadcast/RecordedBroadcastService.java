@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import kr.devcourse.chzzk.member.Member;
 import kr.devcourse.chzzk.member.InactiveMemberException;
+import kr.devcourse.chzzk.member.MemberLockTimeoutException;
 import kr.devcourse.chzzk.member.MemberDeleting;
 import kr.devcourse.chzzk.member.MemberService;
 import kr.devcourse.chzzk.moderation.BannedWords;
@@ -84,6 +85,7 @@ public class RecordedBroadcastService {
      * @param videoUrl 외부 영상 주소(없으면 null이나 빈 값)
      * @throws InvalidRegistrationException 제목·영상 규칙 위반(제목 금지어 포함)
      * @throws InactiveMemberException 그 사이 탈퇴했거나 정지된 회원(#127)
+     * @throws MemberLockTimeoutException 같은 회원의 다른 처리가 끝나지 않아 회원 행을 제때 잠그지 못함(#179)
      */
     public RecordedBroadcast register(Long memberId, String title, String videoUrl, Upload upload)
             throws IOException {
