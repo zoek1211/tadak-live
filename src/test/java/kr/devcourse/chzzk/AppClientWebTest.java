@@ -279,6 +279,16 @@ class AppClientWebTest {
             }
         }
 
+        /** 휴대폰 앱은 다시 보기를 누르면 이 화면으로 바로 온다. 여기서 웹 목록으로 가면 앱 안에 목록이 두 개 생긴다. */
+        @Test
+        void 다시_보기의_목록으로_버튼은_앱이면_앱_목록으로_간다() throws Exception {
+            assertThat(page(recorded(), IOS_APP)).contains("href=\"tauri://localhost/\">목록으로</a>");
+            for (String userAgent : new String[] {null, BROWSER, ANDROID_APP}) { // List.of 는 null 을 받지 않는다
+                assertThat(page(recorded(), userAgent)).as(String.valueOf(userAgent))
+                        .contains("href=\"/broadcasts\">목록으로</a>");
+            }
+        }
+
         @Test
         void 로고는_글자와_같은_이름에_목록이라는_뜻을_더한다() throws Exception {
             // 화면에 보이는 "타닥 라이브"를 이름 앞에 둔다: 음성 명령("타닥 라이브 눌러")이 보이는 글자로 찾을 수 있다(WCAG 2.5.3)
