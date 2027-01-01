@@ -2,15 +2,22 @@
 import type { RecordedItem } from "./api";
 import { el } from "./dom";
 import { timeElement } from "./format";
+import type { LoginCheck } from "./login-state";
 
 export interface PlayerHandlers {
   onBack(): void;
   onOpenWeb(item: RecordedItem): void;
   onOpenInBrowser(item: RecordedItem): void;
-  /** 로그인한 회원이 올린 영상인지. 확인하지 못하면 거짓을 준다(던지지 않는다). */
-  isMine(item: RecordedItem): Promise<boolean>;
+  /** 로그인한 회원이 올린 영상인지. 확인하지 못하면 "unknown" 을 준다(던지지 않는다). */
+  isMine(item: RecordedItem): Promise<LoginCheck>;
   /** 영상을 지우고 화면을 옮긴다. 지우지 못하면 던진다. */
   onDelete(item: RecordedItem): Promise<void>;
+}
+
+/** 그려 둔 플레이어. */
+export interface PlayerView {
+  /** 내 영상인지 다시 묻고 삭제 영역만 고친다. 플레이어를 다시 그리면 재생이 끊긴다. */
+  refreshOwnership(): Promise<void>;
 }
 
 function button(text: string, className: string, onClick: () => void): HTMLButtonElement {
@@ -60,8 +67,9 @@ function deleteControl(item: RecordedItem, onDelete: PlayerHandlers["onDelete"])
  * 플레이어 화면을 그린다. phone 이면 웹 화면으로 가는 버튼에 장작 넣기(후원)를 적지 않는다: 휴대폰 앱에는 후원이 없다
  * (SPEC-mobile-app.md 결정 7). 이 이름은 남의 영상에도 같다: 수정·삭제 버튼은 웹 화면이 올린 회원에게만 그린다.
  * 앱의 삭제 버튼은 내 영상이라는 답이 온 뒤에 붙인다: 확인이 늦거나 실패해도 재생은 그대로 된다.
+ * 로그인이 바뀌었을 수 있으면 부르는 쪽이 돌려받은 refreshOwnership 을 부른다.
  */
-export function renderPlayer(root: HTMLElement, item: RecordedItem, h: PlayerHandlers, phone = false): void {
+export function renderPlayer(root: HTMLElement, item: RecordedItem, h: PlayerHandlers, phone = false): PlayerView {
   const video = el("video", { className: "player", attrs: { src: item.playbackUrl, preload: "metadata" } });
   video.controls = true;
   video.playsInline = true;
@@ -86,7 +94,23 @@ export function renderPlayer(root: HTMLElement, item: RecordedItem, h: PlayerHan
     ]),
   ]);
   root.replaceChildren(view);
-  void h.isMine(item).then((mine) => {
-    if (mine) view.append(deleteControl(item, h.onDelete));
-  });
+
+  let control: HTMLElement | null = null;
+  // 가장 최근 확인의 번호. 먼저 보낸 확인은 로그인하기 전의 답일 수 있어, 늦게 온 옛 답은 버린다
+  let latest = 0;
+  const refreshOwnership = async (): Promise<void> => {
+    const mine = ++latest;
+    const answer = await h.isMine(item);
+    // 모르면 지금 모습을 둔다: 잠깐 끊겼다고 누르려던 버튼이나 삭제 확인이 사라지지 않게
+    if (mine !== latest || answer === "unknown") return;
+    if (answer && !control) {
+      control = deleteControl(item, h.onDelete);
+      view.append(control);
+    } else if (!answer) {
+      control?.remove();
+      control = null;
+    }
+  };
+  void refreshOwnership();
+  return { refreshOwnership };
 }

@@ -2,6 +2,7 @@ package kr.devcourse.chzzk;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
@@ -150,13 +151,34 @@ class RememberedLoginHttpTest {
         assertThat(lastCsrfCookie(ended.get("/broadcasts"))).isNotEqualTo(TestLogin.CSRF);
     }
 
+    /** 끝난 로그인으로 되돌릴 수 없는 일을 하지 못한다. 앱이 부르는 삭제(#202)도 토큰을 바꾸는 일은 다음 화면에 맡긴다. */
+    @Test
+    void 되살린_로그인이_끝난_세션으로는_내_다시_보기를_지울_수_없다() throws Exception {
+        TestLogin.Http owner = restartedApp();
+        String page = URI.create(owner.send(owner.request("/broadcasts")
+                        .header("Content-Type", "application/x-www-form-urlencoded")
+                        .POST(HttpRequest.BodyPublishers.ofString("title=mine&videoUrl=https://cdn.example.com/vod/x.mp4")))
+                .headers().firstValue("Location").orElseThrow()).getPath();
+        TestLogin.Http ended = endedRestoredSession(owner);
+
+        HttpResponse<String> response = ended.send(ended.request("/api" + page).DELETE());
+
+        assertThat(response.statusCode()).isEqualTo(401);
+        assertThat(response.headers().allValues("Set-Cookie")).noneMatch(c -> c.startsWith("XSRF-TOKEN="));
+        assertThat(ended.get(page).statusCode()).isEqualTo(200);
+    }
+
     /** 되살린 세션을 가졌지만 그 토큰은 이미 지워진 브라우저. 주인이 로그아웃한 뒤의 복사한 세션과 같다. */
     private TestLogin.Http endedRestoredSession() throws Exception {
-        TestLogin.Http owner = restartedApp();
+        return endedRestoredSession(restartedApp());
+    }
+
+    /** owner 의 세션을 복사한 뒤 owner 가 로그아웃한다. 돌려주는 것은 복사한 세션만 가진 브라우저다. */
+    private static TestLogin.Http endedRestoredSession(TestLogin.Http owner) throws Exception {
         String sessionCookie = owner.get("/account").headers().allValues("Set-Cookie").stream()
                 .filter(c -> c.startsWith("JSESSIONID=")).findFirst().orElseThrow();
         owner.post("/logout");
-        return new TestLogin.Http(port, sessionCookie.substring(0, sessionCookie.indexOf(';')));
+        return new TestLogin.Http(owner.port(), sessionCookie.substring(0, sessionCookie.indexOf(';')));
     }
 
     /** 브라우저에 남는 CSRF 쿠키 값. 지우는 쿠키와 새 쿠키가 함께 오면 뒤의 것이 남는다. 지워지기만 했으면 빈 글자. */

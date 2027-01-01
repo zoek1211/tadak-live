@@ -9,7 +9,7 @@ import { renderList, type ListHandlers, type ListState } from "./list";
 import { watchLogin } from "./login-state";
 import { createNav, type Nav } from "./nav";
 import { applyAppUserAgent, currentPlatform } from "./platform";
-import { renderPlayer } from "./player";
+import { renderPlayer, type PlayerView } from "./player";
 import { deleteRecorded, ownsRecorded } from "./recorded-delete";
 import { showNotice } from "./notice";
 import { openInApp, openInBrowser, ServerUnreachableError } from "./web";
@@ -34,6 +34,8 @@ let userAgentMarked = false;
 export const USER_AGENT_WAIT_MS = 1_000;
 /** 지금 화면에 그려 둔 녹화방송 id(목록이면 null). 플레이어를 보는 동안 목록 새로 고침이 화면(재생 중인 영상)을 덮지 않게 한다. */
 let shownId: number | null = null;
+/** 지금 그려 둔 플레이어(목록이면 null). 로그인이 바뀌었을 수 있을 때 삭제 버튼을 다시 확인하는 데 쓴다. */
+let player: PlayerView | null = null;
 /** 이 앱에서 지운 녹화방송 id. 지우기 전에 보낸 목록 요청의 답이 늦게 와도 지운 영상이 다시 나타나지 않게 거른다. */
 const deletedIds = new Set<number>();
 
@@ -112,7 +114,7 @@ function render(): void {
   const item = playing();
   shownId = item?.id ?? null;
   if (item) {
-    renderPlayer(root(), item, {
+    player = renderPlayer(root(), item, {
       // 다시 그리기는 popstate 처리기가 한다. 버튼·스와이프·Android 뒤로 가기가 같은 길을 타게 한다
       onBack: () => nav.back(),
       onOpenWeb: (item) => openWeb(item.watchUrl),
@@ -122,6 +124,7 @@ function render(): void {
     }, currentPlatform() !== "desktop");
     return;
   }
+  player = null;
   renderList(root(), state, handlers, canGoLive());
 }
 
@@ -196,18 +199,31 @@ export function start(): () => void {
     renderHeaderActions(document.getElementById("header-actions")!, API_BASE, { openWeb }, canGoLive(), loggedIn);
   // 먼저 비로그인 모양으로 그리고, 확인이 끝나면 고친다: 서버 답을 기다리느라 머리글이나 목록이 늦어지지 않게(#170)
   drawHeader(false);
-  const stopWatchingLogin = watchLogin(drawHeader);
+  const stopWatchingLogin = watchLogin((loggedIn) => {
+    drawHeader(loggedIn);
+    void player?.refreshOwnership();
+  });
   const brand = document.getElementById("brand")!;
   brand.addEventListener("click", onBrand);
   render();
   void load();
   const timer = setInterval(() => void load(), REFRESH_MS);
-  const onFocus = () => void load();
+  // 다른 앱이나 웹 화면을 쓰다 돌아오면 목록과, 플레이어를 보고 있었으면 내 영상인지를 새로 확인한다
+  const refresh = () => {
+    void load();
+    void player?.refreshOwnership();
+  };
+  const onFocus = refresh;
   const onVisible = () => {
-    if (document.visibilityState === "visible") void load();
+    if (document.visibilityState === "visible") refresh();
+  };
+  // 웹에서 로그인하고 뒤로 가기로 돌아오면 페이지가 멈춰 둔 그대로 되살아나 start() 를 다시 거치지 않는다
+  const onPageShow = (e: PageTransitionEvent) => {
+    if (e.persisted) refresh();
   };
   window.addEventListener("focus", onFocus);
   document.addEventListener("visibilitychange", onVisible);
+  window.addEventListener("pageshow", onPageShow);
   return () => {
     nav.dispose();
     stopWatchingLogin();
@@ -216,6 +232,7 @@ export function start(): () => void {
     clearInterval(timer);
     window.removeEventListener("focus", onFocus);
     document.removeEventListener("visibilitychange", onVisible);
+    window.removeEventListener("pageshow", onPageShow);
   };
 }
 

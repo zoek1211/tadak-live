@@ -8,13 +8,16 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
   invoke: mocks.invoke,
 }));
 
-const { start } = await import("../src/main");
+let start: typeof import("../src/main").start;
 
 const card = (id: number) => document.querySelector<HTMLButtonElement>(`[data-recorded-id="${id}"]`);
 const button = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text);
 let stop: () => void = () => {};
 
-beforeEach(() => {
+beforeEach(async () => {
+  // 지운 id 와 목록은 main.ts 에 남는다. 테스트마다 새로 불러와 서로 영향을 주지 않게 한다
+  vi.resetModules();
+  ({ start } = await import("../src/main"));
   document.body.innerHTML = '<button id="brand" type="button"></button><span id="header-actions"></span><main id="app"></main>';
   history.replaceState(null, "");
   vi.stubGlobal(
@@ -40,7 +43,6 @@ it("내 영상인지 확인하지 못하면 삭제가 없고 영상은 그대로
   expect(document.querySelector("video")).not.toBeNull();
 });
 
-// 지운 id 는 모듈에 남으므로 이 테스트를 마지막에 둔다
 it("지우면 목록으로 돌아가고, 늦게 온 옛 목록에도 다시 나타나지 않는다", async () => {
   mocks.invoke.mockImplementation(async (cmd) => cmd === "owns_recorded");
   stop = start();
@@ -62,4 +64,59 @@ it("지우면 목록으로 돌아가고, 늦게 온 옛 목록에도 다시 나�
   await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(calls));
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(card(2)).toBeNull();
+});
+
+it("웹에서 로그인하고 뒤로 가기로 돌아오면(페이지가 되살아남) 삭제가 나타난다", async () => {
+  mocks.invoke.mockResolvedValue(false);
+  stop = start();
+  await vi.waitFor(() => expect(card(2)).not.toBeNull());
+  card(2)!.click();
+  await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("owns_recorded", { id: 2 }));
+  const video = document.querySelector("video");
+
+  mocks.invoke.mockResolvedValue(true);
+  window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+
+  await vi.waitFor(() => expect(button("삭제")).toBeDefined());
+  expect(document.querySelector("video")).toBe(video); // 재생이 끊기지 않는다
+});
+
+/** 2번 영상의 삭제를 시작하고, 서버의 답을 대신 끝내는 함수를 돌려준다. */
+async function startDeleting(): Promise<() => void> {
+  let finish!: () => void;
+  const answer = new Promise<void>((resolve) => (finish = resolve));
+  mocks.invoke.mockImplementation(async (cmd) => (cmd === "delete_recorded" ? answer : cmd === "owns_recorded"));
+  stop = start();
+  await vi.waitFor(() => expect(card(2)).not.toBeNull());
+  card(2)!.click();
+  await vi.waitFor(() => expect(button("삭제")).toBeDefined());
+  button("삭제")!.click();
+  button("지우기")!.click();
+  return finish;
+}
+
+it("답을 기다리는 사이 목록으로 갔으면 목록에서 사라진다", async () => {
+  const finish = await startDeleting();
+  button("목록으로")!.click();
+  await vi.waitFor(() => expect(card(2)).not.toBeNull());
+
+  finish();
+
+  await vi.waitFor(() => expect(card(2)).toBeNull());
+  expect(card(1)).not.toBeNull();
+});
+
+it("답을 기다리는 사이 다른 영상을 열었으면 그 영상을 닫지 않는다", async () => {
+  const finish = await startDeleting();
+  button("목록으로")!.click();
+  await vi.waitFor(() => expect(card(1)).not.toBeNull());
+  card(1)!.click();
+  const video = document.querySelector("video");
+
+  finish();
+
+  await vi.waitFor(() => expect(document.querySelector("[data-app-notice]")?.textContent).toBe("다시 보기를 지웠어요."));
+  await new Promise((resolve) => setTimeout(resolve, 20)); // 잘못 불린 뒤로 가기가 있다면 popstate 가 올 시간
+  expect(document.querySelector("video")).toBe(video);
+  expect(history.state).toEqual({ view: "player", id: 1 });
 });

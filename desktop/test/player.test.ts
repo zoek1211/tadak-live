@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseBroadcastList } from "../src/api";
+import type { LoginCheck } from "../src/login-state";
 import { renderPlayer } from "../src/player";
 import { sampleResponse } from "./fixtures";
 
@@ -8,7 +9,7 @@ const handlers = (mine = false) => ({
   onBack: vi.fn(),
   onOpenWeb: vi.fn(),
   onOpenInBrowser: vi.fn(),
-  isMine: vi.fn(async () => mine),
+  isMine: vi.fn(async (): Promise<LoginCheck> => mine),
   onDelete: vi.fn(async () => {}),
 });
 
@@ -74,6 +75,41 @@ describe("내 영상 삭제(#202)", () => {
     await h.isMine.mock.results[0].value;
     await Promise.resolve();
     expect(find(root, "삭제")).toBeUndefined();
+  });
+
+  it("다시 확인하면 재생 중인 영상은 두고 삭제만 붙이거나 뗀다", async () => {
+    const root = document.createElement("div");
+    const h = handlers(false);
+    const view = renderPlayer(root, item(0), h);
+    const video = root.querySelector("video");
+
+    h.isMine.mockResolvedValue(true);
+    await view.refreshOwnership();
+    await view.refreshOwnership();
+    expect([...root.querySelectorAll("button")].filter((b) => b.textContent === "삭제")).toHaveLength(1);
+
+    h.isMine.mockResolvedValue("unknown"); // 잠깐 끊김: 있던 버튼을 떼지 않는다
+    await view.refreshOwnership();
+    expect(find(root, "삭제")).toBeDefined();
+
+    h.isMine.mockResolvedValue(false);
+    await view.refreshOwnership();
+    expect(find(root, "삭제")).toBeUndefined();
+    expect(root.querySelector("video")).toBe(video);
+  });
+
+  it("늦게 온 옛 답이 새 답을 덮지 않는다", async () => {
+    const root = document.createElement("div");
+    const h = handlers();
+    let answerOld!: (mine: LoginCheck) => void;
+    h.isMine.mockReturnValueOnce(new Promise((resolve) => (answerOld = resolve)));
+    const view = renderPlayer(root, item(0), h);
+
+    h.isMine.mockResolvedValue(true); // 그사이 로그인함
+    await view.refreshOwnership();
+    answerOld(false);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(find(root, "삭제")).toBeDefined();
   });
 
   it("먼저 묻고, 취소하면 지우지 않는다", async () => {
