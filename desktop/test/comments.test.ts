@@ -131,3 +131,87 @@ it("먼저 보낸 요청의 늦은 답이 새 목록을 덮지 않는다", async
   await old;
   expect(document.querySelectorAll("li.comment")).toHaveLength(1);
 });
+
+it("로그인했는지 한 번 확인하지 못해도 쓰던 글과 내 댓글의 버튼을 그대로 둔다", async () => {
+  const { api, section } = await open({ loggedIn: true, comments: [mine] });
+  textarea(".comment-form").value = "쓰던 글";
+  // 쿠키를 못 읽으면 서버는 내 댓글을 알아보지 못한다(replay.rs 가 loggedIn 을 null 로 바꾼다)
+  api.comments.mockResolvedValue({ loggedIn: null, comments: [{ ...mine, mine: false }] });
+  expect(await section.reload()).toBe(false);
+  expect(textarea(".comment-form").value).toBe("쓰던 글");
+  expect(buttons("고치기")).toHaveLength(1);
+  expect(section.loggedIn()).toBe(true);
+});
+
+it("처음부터 로그인했는지 모르면 댓글만 보이고 다시 확인하게 한다", async () => {
+  const api = fakeReplayApi();
+  api.comments.mockResolvedValueOnce({ loggedIn: null, comments: [{ ...mine, mine: false }] });
+  api.comments.mockResolvedValue({ loggedIn: true, comments: [mine] });
+  const section = commentSection(7, api, { onLogin: vi.fn(), notify: vi.fn() });
+  document.body.replaceChildren(section.node);
+  await vi.waitFor(() => expect(buttons("다시 확인하기")).toHaveLength(1));
+  expect(document.querySelectorAll("li.comment")).toHaveLength(1);
+  expect(buttons("신고")).toHaveLength(0); // 내 댓글일 수도 있다
+  buttons("다시 확인하기")[0].click();
+  await vi.waitFor(() => expect(buttons("고치기")).toHaveLength(1));
+  expect(document.querySelector(".comment-form")).not.toBeNull();
+});
+
+it("쓰는 사이 로그인이 끝나도 다시 로그인하면 쓰던 글이 있다", async () => {
+  const { api, section } = await open({ loggedIn: true, comments: [] });
+  textarea(".comment-form").value = "쓰던 글";
+  api.comments.mockResolvedValue({ loggedIn: false, comments: [] });
+  await section.reload();
+  expect(buttons("로그인하고 이야기 보태기")).toHaveLength(1);
+  api.comments.mockResolvedValue({ loggedIn: true, comments: [] });
+  await section.reload();
+  expect(textarea(".comment-form").value).toBe("쓰던 글");
+});
+
+it("올렸는데 목록을 못 받으면 올라갔다고 알리고 다시 불러오게 한다", async () => {
+  const { api } = await open({ loggedIn: true, comments: [] });
+  textarea(".comment-form").value = "새 글";
+  api.comments.mockRejectedValue(new ReplayError("failed", "offline"));
+  buttons("보내기")[0].click();
+  await vi.waitFor(() => expect(buttons("다시 불러오기")).toHaveLength(1));
+  expect(document.querySelector(".comment-status")!.textContent).toContain("이야기를 올렸어요");
+  api.comments.mockResolvedValue({ loggedIn: true, comments: [mine] });
+  buttons("다시 불러오기")[0].click();
+  await vi.waitFor(() => expect(document.querySelectorAll("li.comment")).toHaveLength(1));
+  expect(buttons("다시 불러오기")).toHaveLength(0);
+});
+
+it("올렸는지도 모르고 목록도 못 받으면 옛 목록을 보고 다시 보내라고 하지 않는다", async () => {
+  const { api } = await open({ loggedIn: true, comments: [] });
+  textarea(".comment-form").value = "새 글";
+  api.writeComment.mockRejectedValue(new ReplayError("failed", "timeout"));
+  api.comments.mockRejectedValue(new ReplayError("failed", "offline"));
+  buttons("보내기")[0].click();
+  await vi.waitFor(() => expect(buttons("다시 불러오기")).toHaveLength(1));
+  const alert = () => document.querySelector(".comment-form [role=alert]")!.textContent;
+  await vi.waitFor(() => expect(alert()).toContain("목록을 다시 불러와"));
+  expect(alert()).not.toContain("위에 보이지 않으면");
+  expect(textarea(".comment-form").value).toBe("새 글");
+});
+
+it("보내는 동안은 글을 더 적을 수 없어, 이어 적은 글이 지워지지 않는다", async () => {
+  const { api } = await open({ loggedIn: true, comments: [] });
+  let sent!: () => void;
+  api.writeComment.mockReturnValue(new Promise((resolve) => (sent = resolve)));
+  textarea(".comment-form").value = "새 글";
+  buttons("보내기")[0].click();
+  expect(textarea(".comment-form").readOnly).toBe(true);
+  sent();
+  await vi.waitFor(() => expect(textarea(".comment-form").readOnly).toBe(false));
+  expect(textarea(".comment-form").value).toBe("");
+});
+
+it("로그인하고 돌아오면 로그인 안내 칸을 닫고 버튼을 새로 그린다", async () => {
+  const { api, section } = await open({ loggedIn: false, comments: [{ ...mine, mine: false }] });
+  buttons("신고")[0].click();
+  expect(document.querySelectorAll(".login-panel")).toHaveLength(1);
+  api.comments.mockResolvedValue({ loggedIn: true, comments: [mine] });
+  await section.reload();
+  expect(document.querySelectorAll(".login-panel")).toHaveLength(0);
+  expect(buttons("고치기")).toHaveLength(1);
+});

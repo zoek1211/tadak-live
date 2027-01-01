@@ -222,6 +222,23 @@ describe("제목 수정과 신고·차단", () => {
     expect(h.onLogin).toHaveBeenCalled();
   });
 
+  it("로그인하고 돌아오면 방송 신고의 로그인 안내를 닫고, 적던 신고는 그대로 둔다", async () => {
+    const h = handlers(false);
+    const view = renderPlayer(mount(), item(0), h);
+    await vi.waitFor(() => expect(find("방송 신고")).toBeDefined());
+    await vi.waitFor(() => expect(find("로그인하고 이야기 보태기")).toBeDefined());
+    find("방송 신고")!.click();
+    expect(document.querySelector(".login-panel")).not.toBeNull();
+
+    h.api.comments.mockResolvedValue({ loggedIn: true, comments: [] });
+    await view.refresh();
+    expect(document.querySelector(".login-panel")).toBeNull();
+    find("방송 신고")!.click();
+    expect(find("신고하기")).toBeDefined();
+    await view.refresh();
+    expect(find("신고하기")).toBeDefined();
+  });
+
   it("소유자 없는 옛 방송에는 방송 신고만 있다", async () => {
     renderPlayer(mount(), { ...item(0), ownerNickname: null }, handlers(false));
     await vi.waitFor(() => expect(find("방송 신고")).toBeDefined());

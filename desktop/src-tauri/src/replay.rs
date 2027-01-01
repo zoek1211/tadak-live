@@ -28,7 +28,7 @@ enum ErrorKind {
     Failed,
 }
 
-/// 댓글 목록과 로그인 여부(서버의 CommentApiController.Page 그대로). 모양은 화면(replay-api.ts)이 확인한다.
+/// 댓글 목록과 로그인 여부(서버의 CommentApiController.Page. 로그인 쿠키를 못 읽었으면 loggedIn 만 null). 모양은 화면(replay-api.ts)이 확인한다.
 #[tauri::command]
 pub async fn load_comments(window: tauri::WebviewWindow, id: u64) -> Result<Value, CallError> {
     call::get_public(window, &format!("/api/broadcasts/{id}/comments")).await
@@ -138,9 +138,19 @@ mod call {
     /// 누구나 읽는 것을 읽는다.
     pub async fn get_public(window: tauri::WebviewWindow, path: &str) -> Result<Value, CallError> {
         let url = server_call::server_url(path).map_err(failed)?;
-        // 쿠키를 못 읽어도 비로그인으로는 볼 수 있다
-        let cookies = server_call::cookies(window, &url).await.unwrap_or_default();
-        read(url, &cookies).await
+        match server_call::cookies(window, &url).await {
+            Ok(cookies) => read(url, &cookies).await,
+            // 쿠키를 못 읽어도 누구나 보는 것은 보인다
+            Err(_) => read(url, &[]).await.map(login_unknown),
+        }
+    }
+
+    /// 쿠키 없이 물은 답의 `loggedIn: false` 는 "비로그인"이 아니라 "모름"이다. 화면이 둘을 구분하게 null 로 바꾼다.
+    fn login_unknown(mut answer: Value) -> Value {
+        if let Some(logged_in) = answer.get_mut("loggedIn") {
+            *logged_in = Value::Null;
+        }
+        answer
     }
 
     /// 로그인한 회원으로 서버의 것을 바꾼다.
@@ -247,6 +257,12 @@ mod call {
             let (url, _server) = serve_once("/", response("200 OK", "{\"loggedIn\":true}"));
             let answer = block_on(read(url, &session()));
             assert_eq!(answer, Ok(json!({ "loggedIn": true })));
+        }
+
+        #[test]
+        fn 쿠키를_못_읽고_받은_답은_로그인_여부를_모름으로_바꾼다() {
+            let answer = login_unknown(json!({ "loggedIn": false, "comments": [] }));
+            assert_eq!(answer, json!({ "loggedIn": null, "comments": [] }));
         }
 
         #[test]

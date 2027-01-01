@@ -21,6 +21,11 @@ describe("다시 보기 API", () => {
     ]);
   });
 
+  it("로그인했는지 모르는(null) 답도 댓글 목록으로 받는다", async () => {
+    const page = { loggedIn: null, comments: [comment] };
+    await expect(createReplayApi(vi.fn(async () => page) as never).comments(1)).resolves.toEqual(page);
+  });
+
   it("댓글 목록과 저장한 제목을 돌려주고, 모양이 다르면 실패로 본다", async () => {
     const page = { loggedIn: true, comments: [comment] };
     expect(await createReplayApi(async () => page).comments(2)).toEqual(page);

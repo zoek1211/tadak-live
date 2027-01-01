@@ -20,7 +20,8 @@ export interface Comment {
 
 /** 댓글 목록과, 읽은 사람이 로그인했는지. */
 export interface CommentPage {
-  loggedIn: boolean;
+  /** 로그인 쿠키를 읽지 못해 모르면 null(replay.rs). 그때는 comments 의 mine 도 믿을 수 없다. */
+  loggedIn: boolean | null;
   comments: Comment[];
 }
 
@@ -105,7 +106,7 @@ export function createReplayApi(call: InvokeFn = invoke): ReplayApi {
   return {
     async comments(id) {
       const page = (await run("load_comments", { id })) as CommentPage | null;
-      if (typeof page?.loggedIn !== "boolean" || !Array.isArray(page.comments) || !page.comments.every(isComment)) {
+      if (!page || (page.loggedIn !== null && typeof page.loggedIn !== "boolean") || !Array.isArray(page.comments) || !page.comments.every(isComment)) {
         throw new ReplayError("failed", "댓글 목록의 모양이 다릅니다");
       }
       return page;

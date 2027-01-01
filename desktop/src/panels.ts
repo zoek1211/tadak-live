@@ -181,7 +181,8 @@ export function blockPanel(nickname: string, run: () => Promise<void>, onCancel:
 export function loginPanel(onLogin: () => void, onCancel: () => void): HTMLElement {
   const login = button("로그인", "button button-small", onLogin);
   login.dataset.first = "";
-  return el("div", { className: "panel", attrs: { role: "group", "aria-label": "로그인 안내" } }, [
+  // login-panel: 적던 글이 있는 칸과 달리, 로그인하고 돌아오면 닫아도 되는 칸임을 알린다
+  return el("div", { className: "panel login-panel", attrs: { role: "group", "aria-label": "로그인 안내" } }, [
     el("p", { text: "로그인하면 할 수 있어요." }),
     el("div", { className: "actions" }, [login, button("취소", "button button-ghost button-small", onCancel)]),
   ]);

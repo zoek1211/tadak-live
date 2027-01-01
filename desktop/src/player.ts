@@ -126,7 +126,7 @@ export function renderPlayer(root: HTMLElement, item: RecordedItem, h: PlayerHan
               await h.api.block("BROADCAST_OWNER", item.id);
               area.close();
               h.notify("차단했어요.");
-              void comments.reload(); // 이 회원의 댓글이 바로 사라지게
+              void comments.reloadAfterChange(); // 이 회원의 댓글이 바로 사라지게
             }, area.close)),
         },
       ]),
@@ -149,6 +149,8 @@ export function renderPlayer(root: HTMLElement, item: RecordedItem, h: PlayerHan
   return {
     refresh: async () => {
       await Promise.all([refreshOwnership(), comments.reload()]);
+      // 로그인하고 돌아왔는데 여전히 남의 영상이면 refreshOwnership 은 버튼을 그대로 둔다. 쓸모없어진 로그인 안내만 닫는다
+      if (comments.loggedIn() && owned.querySelector(".login-panel")) owned.replaceChildren(guestActions().node);
     },
   };
 }

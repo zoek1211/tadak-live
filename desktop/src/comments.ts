@@ -17,8 +17,10 @@ export interface CommentHandlers {
 /** 그려 둔 댓글 영역. */
 export interface CommentSection {
   node: HTMLElement;
-  /** 댓글을 다시 받는다. 받지 못하면 있던 댓글을 둔다. */
-  reload(): Promise<void>;
+  /** 댓글을 다시 받는다. 받지 못하면 있던 댓글을 두고 false 를 돌려준다. */
+  reload(): Promise<boolean>;
+  /** 무언가 바꾼 뒤 다시 받는다. 받지 못하면 보이는 목록이 옛것임을 알린다. done 은 이미 끝난 일을 알리는 말이다. */
+  reloadAfterChange(done?: string): Promise<boolean>;
   /** 마지막으로 받은 답에서 로그인했는가. 아직 모르면 null. */
   loggedIn(): boolean | null;
 }
@@ -39,32 +41,54 @@ export function commentSection(broadcastId: number, api: ReplayApi, h: CommentHa
   let page: CommentPage | null = null;
   // 가장 최근 요청의 번호. 먼저 보낸 요청의 답이 늦게 와서 방금 쓴 댓글을 지우지 않게, 옛 답은 버린다
   let latest = 0;
+  let newest: Promise<boolean> = Promise.resolve(false);
 
-  const reload = async (): Promise<void> => {
-    const mine = ++latest;
+  const reload = (): Promise<boolean> => {
+    newest = load(++latest);
+    return newest;
+  };
+
+  const load = async (mine: number): Promise<boolean> => {
     try {
       const answer = await api.comments(broadcastId);
-      if (mine !== latest) return;
+      if (mine !== latest) return newest; // 더 새 요청이 화면을 정하므로 그 결과를 따른다
+      // 로그인했는지 이번에만 모르는 답은 내 댓글도 가려내지 못한다. 알던 화면을 두는 편이 맞다
+      if (answer.loggedIn === null && typeof page?.loggedIn === "boolean") return false;
       draw(answer);
+      return true;
     } catch (e) {
+      if (mine !== latest) return newest;
       // 이미 보이는 댓글을 잠깐의 오류로 지우지 않는다
-      if (mine !== latest || page) return;
-      status.replaceChildren(
-        el("p", { text: failureText(e, "이야기를 불러오지 못했어요.") }),
-        button("다시 불러오기", "button button-secondary button-small", () => void reload()),
-      );
+      if (!page) offerReload(failureText(e, "이야기를 불러오지 못했어요."));
+      return false;
     }
   };
 
+  /** 안내와 다시 불러오기 버튼을 목록 아래에 둔다. 다음에 받으면 draw 가 지운다. */
+  const offerReload = (message: string): void => {
+    status.replaceChildren(
+      el("p", { text: message }),
+      button("다시 불러오기", "button button-secondary button-small", () => void reload()),
+    );
+  };
+
+  const reloadAfterChange = async (done = ""): Promise<boolean> => {
+    const fresh = await reload();
+    if (!fresh && page) offerReload(`${done} 새 목록은 아직 받지 못했어요.`.trim());
+    return fresh;
+  };
+
   const draw = (next: CommentPage): void => {
-    if (page?.loggedIn !== next.loggedIn) drawWrite(next.loggedIn);
+    if (!page || page.loggedIn !== next.loggedIn) drawWrite(next.loggedIn);
     page = next;
     count.textContent = String(next.comments.length);
     count.hidden = false;
     status.replaceChildren(...(next.comments.length ? [] : [el("p", { text: "아직 이야기가 없어요. 첫마디를 건네 보세요." })]));
     // 고치거나 신고 내용을 적는 중인 댓글은 그대로 옮겨 쓴다: 다른 앱에 다녀오기만 해도(다시 받음) 적던 글이 사라지지 않게
+    // 로그인했으면 로그인 안내 칸은 적던 글이 아니므로 남기지 않는다
+    const keep = next.loggedIn ? ".panel:not(.login-panel)" : ".panel";
     const open = new Map(
-      [...list.children].filter((li) => li.querySelector(".panel")).map((li) => [(li as HTMLElement).dataset.commentId, li]),
+      [...list.children].filter((li) => li.querySelector(keep)).map((li) => [(li as HTMLElement).dataset.commentId, li]),
     );
     list.replaceChildren(...next.comments.map((c) => open.get(String(c.id)) ?? commentItem(c)));
   };
@@ -73,7 +97,7 @@ export function commentSection(broadcastId: number, api: ReplayApi, h: CommentHa
   const finish = (area: ActionArea, message?: string): void => {
     area.close();
     if (message) h.notify(message);
-    void reload();
+    void reloadAfterChange();
   };
 
   /** 로그인해야 하는 칸이면 먼저 로그인을 안내한다. */
@@ -127,40 +151,59 @@ export function commentSection(broadcastId: number, api: ReplayApi, h: CommentHa
       el("strong", { className: "comment-author", text: c.authorNickname }),
       time,
       el("p", { className: "comment-body", text: c.body }),
-      actions.node,
+      // 로그인했는지 모르면 내 댓글인지도 모른다. 내 댓글에 "신고"를 보이느니 버튼을 두지 않는다
+      ...(page?.loggedIn === null ? [] : [actions.node]),
     ]);
   };
 
-  const drawWrite = (loggedIn: boolean): void => {
-    if (!loggedIn) {
-      write.replaceChildren(button("로그인하고 이야기 보태기", "button button-secondary", h.onLogin));
-      return;
-    }
+  /** 새 댓글 칸. 한 번만 만들어 두고 붙였다 뗀다: 로그인이 잠깐 끊겼다 돌아와도 적던 글이 남게. */
+  const writeForm = (): HTMLElement => {
     const body = el("textarea", { attrs: { rows: "2", maxlength: String(MAX_LENGTH), required: "", placeholder: "불가에 한마디" } });
     const send = el("button", { className: "button", text: "보내기", attrs: { type: "submit" } });
     const error = el("p", { className: "panel-error", attrs: { role: "alert" } });
-    const form = el("form", { className: "comment-form" }, [el("label", { text: "이야기 보태기" }, [body]), error, send]);
-    form.addEventListener("submit", (e) => {
-      e.preventDefault(); // 폼을 실제로 보내면 앱 화면이 새로 열린다
-      if (send.disabled) return;
+    const submit = async (): Promise<void> => {
       send.disabled = true;
+      body.readOnly = true; // 기다리는 동안 이어 적은 글이 성공할 때 함께 지워지지 않게
       error.textContent = "";
-      api.writeComment(broadcastId, body.value)
-        .then(() => {
-          body.value = "";
-        })
-        .catch((reason: unknown) => {
-          // 답만 못 받고 올라갔을 수 있다. 아래에서 목록을 새로 받으므로 두 번 올리기 전에 볼 수 있다
-          error.textContent = failureText(reason, "올렸는지 확인하지 못했어요. 위에 보이지 않으면 다시 보내 주세요.");
-        })
-        .finally(() => {
-          send.disabled = false;
-          void reload();
-        });
+      try {
+        await api.writeComment(broadcastId, body.value);
+        body.value = "";
+        await reloadAfterChange("이야기를 올렸어요.");
+      } catch (reason) {
+        // 답만 못 받고 올라갔을 수 있다. 같은 댓글을 두 번 올리지 않도록, 새 목록을 받았을 때만 그것을 보고 정하라고 한다
+        error.textContent = failureText(reason, "올렸는지 확인하지 못했어요. 목록을 확인하는 중이에요…");
+        const fresh = await reloadAfterChange();
+        error.textContent = failureText(
+          reason,
+          fresh
+            ? "올렸는지 확인하지 못했어요. 위에 보이지 않으면 다시 보내 주세요."
+            : "올렸는지 확인하지 못했어요. 목록을 다시 불러와, 보이지 않을 때만 다시 보내 주세요.",
+        );
+      } finally {
+        send.disabled = false;
+        body.readOnly = false;
+      }
+    };
+    const node = el("form", { className: "comment-form" }, [el("label", { text: "이야기 보태기" }, [body]), error, send]);
+    node.addEventListener("submit", (e) => {
+      e.preventDefault(); // 폼을 실제로 보내면 앱 화면이 새로 열린다
+      if (!send.disabled) void submit();
     });
-    write.replaceChildren(form);
+    return node;
+  };
+  const form = writeForm();
+
+  const drawWrite = (loggedIn: boolean | null): void => {
+    if (loggedIn) write.replaceChildren(form);
+    else if (loggedIn === false) write.replaceChildren(button("로그인하고 이야기 보태기", "button button-secondary", h.onLogin));
+    else {
+      write.replaceChildren(
+        el("p", { text: "로그인했는지 확인하지 못했어요." }),
+        button("다시 확인하기", "button button-secondary button-small", () => void reload()),
+      );
+    }
   };
 
   void reload();
-  return { node, reload, loggedIn: () => page?.loggedIn ?? null };
+  return { node, reload, reloadAfterChange, loggedIn: () => page?.loggedIn ?? null };
 }
