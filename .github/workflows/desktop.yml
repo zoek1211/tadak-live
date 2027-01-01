@@ -7,14 +7,15 @@ name: Desktop
 # 앱 styles.css 가 웹 tokens.css·base.css 를 그대로 불러오므로(색을 한 곳에서만 바꾼다) 두 파일이 바뀌어도 돈다.
 # 앱 그림 데이터(src/art-data.ts)는 웹 fragments/camp.html·layout.html 에서 만들므로, PR 에서는 두 템플릿이 바뀌어도 돈다
 #   (그림이 낡았는지 확인만 한다. main 푸시 목록에는 넣지 않는다: 웹 템플릿만 바뀐 병합마다 앱 릴리스가 새로 나가지 않게).
-# desktop/test 가 웹 화면의 스크립트(불 피우기, 다시 보기 올리기, 댓글)를 읽어 확인하므로 그 템플릿이 바뀐 PR 에서도 돈다.
+# desktop/test 가 웹 화면의 스크립트(불 피우기, 다시 보기 올리기, 다시 보기, 댓글)를 읽어 확인하므로 그 템플릿이 바뀐 PR 에서도 돈다.
 # 다운로드 고정 주소: https://github.com/<저장소>/releases/latest/download/<파일 이름>
 on:
   pull_request:
     paths: ["desktop/**", ".github/workflows/desktop.yml", "src/main/resources/static/css/tokens.css", "src/main/resources/static/css/base.css",
             "src/main/resources/templates/fragments/camp.html", "src/main/resources/templates/fragments/layout.html",
             "src/main/resources/templates/fragments/comments.html",
-            "src/main/resources/templates/live/new.html", "src/main/resources/templates/broadcasts/new.html"]
+            "src/main/resources/templates/live/new.html", "src/main/resources/templates/broadcasts/new.html",
+            "src/main/resources/templates/broadcasts/detail.html"]
   push:
     branches: [main]
     # 여기를 바꾸면 desktop/scripts/release-scope.mjs 의 RELEASE_PATHS 도 같이 바꾼다(테스트가 비교한다)
