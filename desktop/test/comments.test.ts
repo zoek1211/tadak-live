@@ -215,3 +215,16 @@ it("로그인하고 돌아오면 로그인 안내 칸을 닫고 버튼을 새로
   expect(document.querySelectorAll(".login-panel")).toHaveLength(0);
   expect(buttons("고치기")).toHaveLength(1);
 });
+
+it("로그인이 끝나 올리지 못하면 화면에 알리고, 다시 로그인한 폼에는 옛 안내가 없다", async () => {
+  const { api, h, section } = await open({ loggedIn: true, comments: [] });
+  api.writeComment.mockRejectedValue(new ReplayError("login", "401"));
+  api.comments.mockResolvedValue({ loggedIn: false, comments: [] });
+  textarea(".comment-form").value = "쓰던 글";
+  buttons("보내기")[0].click();
+  await vi.waitFor(() => expect(h.notify).toHaveBeenCalledWith(expect.stringContaining("로그인이 끝나")));
+  api.comments.mockResolvedValue({ loggedIn: true, comments: [] });
+  await section.reload();
+  expect(document.querySelector(".comment-form [role=alert]")!.textContent).toBe("");
+  expect(textarea(".comment-form").value).toBe("쓰던 글");
+});

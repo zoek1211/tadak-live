@@ -173,6 +173,12 @@ export function commentSection(broadcastId: number, api: ReplayApi, h: CommentHa
         // 답만 못 받고 올라갔을 수 있다. 같은 댓글을 두 번 올리지 않도록, 새 목록을 받았을 때만 그것을 보고 정하라고 한다
         error.textContent = failureText(reason, "올렸는지 확인하지 못했어요. 목록을 확인하는 중이에요…");
         const fresh = await reloadAfterChange();
+        if (fresh && page?.loggedIn === false) {
+          // 로그인이 끝났으면 이 폼은 화면에서 빠졌다. 폼에 적은 안내는 보이지 않고, 다시 로그인했을 때 옛 안내로 남는다
+          error.textContent = "";
+          h.notify("로그인이 끝나 올리지 못했어요. 다시 로그인해 주세요.");
+          return;
+        }
         error.textContent = failureText(
           reason,
           fresh
