@@ -230,8 +230,12 @@ public class DonationService {
         return orders.sumConfirmed(kind, broadcastId);
     }
 
-    /** 이 회원이 이 방송에 후원할 수 있는지(로그인, 방송에 소유자가 있음, 본인 방송 아님). */
-    @Transactional(readOnly = true)
+    /**
+     * 이 회원이 이 방송에 후원할 수 있는지(로그인, 방송에 소유자가 있음, 본인 방송 아님). 그사이 지워진 방송이면 false.
+     *
+     * <p>{@code @Transactional} 을 붙이지 않는다: 붙이면 방송 서비스가 같은 트랜잭션에 참여해, "없는 방송" 예외를 여기서 잡아도
+     * 트랜잭션이 이미 취소로 표시돼 false 대신 UnexpectedRollbackException 이 난다. 조회는 방송 서비스가 제 트랜잭션에서 한다.
+     */
     public boolean canDonate(DonationKind kind, Long broadcastId, Long memberId) {
         if (memberId == null) {
             return false;
