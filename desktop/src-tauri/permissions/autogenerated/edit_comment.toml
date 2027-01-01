@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-edit-comment"
+description = "Enables the edit_comment command without any pre-configured scope."
+commands.allow = ["edit_comment"]
+
+[[permission]]
+identifier = "deny-edit-comment"
+description = "Denies the edit_comment command without any pre-configured scope."
+commands.deny = ["edit_comment"]

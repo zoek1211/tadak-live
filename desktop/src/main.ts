@@ -11,6 +11,7 @@ import { createNav, type Nav } from "./nav";
 import { applyAppUserAgent, currentPlatform } from "./platform";
 import { renderPlayer, type PlayerView } from "./player";
 import { deleteRecorded, ownsRecorded } from "./recorded-delete";
+import { createReplayApi } from "./replay-api";
 import { showNotice } from "./notice";
 import { openInApp, openInBrowser, ServerUnreachableError } from "./web";
 
@@ -34,7 +35,7 @@ let userAgentMarked = false;
 export const USER_AGENT_WAIT_MS = 1_000;
 /** 지금 화면에 그려 둔 녹화방송 id(목록이면 null). 플레이어를 보는 동안 목록 새로 고침이 화면(재생 중인 영상)을 덮지 않게 한다. */
 let shownId: number | null = null;
-/** 지금 그려 둔 플레이어(목록이면 null). 로그인이 바뀌었을 수 있을 때 삭제 버튼을 다시 확인하는 데 쓴다. */
+/** 지금 그려 둔 플레이어(목록이면 null). 로그인이 바뀌었을 수 있을 때 내 영상인지와 댓글을 다시 확인하는 데 쓴다. */
 let player: PlayerView | null = null;
 /** 이 앱에서 지운 녹화방송 id. 지우기 전에 보낸 목록 요청의 답이 늦게 와도 지운 영상이 다시 나타나지 않게 거른다. */
 const deletedIds = new Set<number>();
@@ -75,6 +76,9 @@ function openWeb(url: string): void {
   });
 }
 
+/** 다시 보기 화면의 댓글·제목 수정·신고·차단. */
+const replayApi = createReplayApi();
+
 /** 이 앱에서 불 피우기(송출)를 보여도 되는지. Android 앱은 아직 카메라·마이크 권한이 없어 뺀다(#99, SPEC-mobile-app.md 가정 8) */
 const canGoLive = (): boolean => currentPlatform() !== "android";
 
@@ -82,6 +86,11 @@ const handlers: ListHandlers = {
   onOpenLive: (item) => openWeb(item.watchUrl),
   onOpenLiveInBrowser: (item) => void openInBrowser(item.watchUrl),
   onOpenRecorded: (item) => {
+    // Android 는 앱 화면에서 로그인한 일을 아직 할 수 없어(#99) 댓글·수정이 되는 웹 화면을 바로 연다
+    if (currentPlatform() === "android") {
+      openWeb(item.watchUrl);
+      return;
+    }
     nav.openPlayer(item);
     render();
   },
@@ -105,6 +114,13 @@ async function removeRecorded(item: RecordedItem): Promise<void> {
   else if (shownId === null) render();
 }
 
+/** 고친 제목을 받아 둔 목록에도 넣는다. 다음 새로 고침(30초) 전에 목록으로 돌아가도 새 제목이 보이게. */
+function renameRecorded(item: RecordedItem, title: string): void {
+  if (state.kind !== "ok") return;
+  const recorded = state.data.recorded.map((r) => (r.id === item.id ? { ...r, title } : r));
+  state = { kind: "ok", data: { ...state.data, recorded } };
+}
+
 /** 이 앱에서 지운 녹화방송을 뺀 목록. */
 function withoutDeleted(data: BroadcastList): BroadcastList {
   return { ...data, recorded: data.recorded.filter((r) => !deletedIds.has(r.id)) };
@@ -121,7 +137,11 @@ function render(): void {
       onOpenInBrowser: (item) => void openInBrowser(item.watchUrl),
       isMine: (item) => ownsRecorded(item.id),
       onDelete: removeRecorded,
-    }, currentPlatform() !== "desktop");
+      onRenamed: renameRecorded,
+      onLogin: () => openWeb(`${API_BASE}/login`),
+      notify: showNotice,
+      api: replayApi,
+    }, currentPlatform() === "desktop");
     return;
   }
   player = null;
@@ -201,17 +221,17 @@ export function start(): () => void {
   drawHeader(false);
   const stopWatchingLogin = watchLogin((loggedIn) => {
     drawHeader(loggedIn);
-    void player?.refreshOwnership();
+    void player?.refresh();
   });
   const brand = document.getElementById("brand")!;
   brand.addEventListener("click", onBrand);
   render();
   void load();
   const timer = setInterval(() => void load(), REFRESH_MS);
-  // 다른 앱이나 웹 화면을 쓰다 돌아오면 목록과, 플레이어를 보고 있었으면 내 영상인지를 새로 확인한다
+  // 다른 앱이나 웹 화면을 쓰다 돌아오면 목록과, 플레이어를 보고 있었으면 내 영상인지와 댓글을 새로 확인한다
   const refresh = () => {
     void load();
-    void player?.refreshOwnership();
+    void player?.refresh();
   };
   const onFocus = refresh;
   const onVisible = () => {

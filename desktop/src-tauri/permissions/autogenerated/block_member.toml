@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-block-member"
+description = "Enables the block_member command without any pre-configured scope."
+commands.allow = ["block_member"]
+
+[[permission]]
+identifier = "deny-block-member"
+description = "Denies the block_member command without any pre-configured scope."
+commands.deny = ["block_member"]

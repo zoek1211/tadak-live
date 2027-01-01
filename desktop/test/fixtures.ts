@@ -1,3 +1,6 @@
+import { vi } from "vitest";
+import type { ReplayApi } from "../src/replay-api";
+
 /** 서버 /api/broadcasts 응답 예시(계약: SPEC-broadcast-api.md). */
 export const sampleResponse = {
   live: [
@@ -25,3 +28,14 @@ export const sampleResponse = {
     },
   ],
 };
+
+/** 서버 없이 도는 다시 보기 API. 기본은 비로그인에 댓글이 없고, 변경은 모두 성공한다. */
+export const fakeReplayApi = () => ({
+  comments: vi.fn<ReplayApi["comments"]>(async () => ({ loggedIn: false, comments: [] })),
+  writeComment: vi.fn<ReplayApi["writeComment"]>(async () => {}),
+  editComment: vi.fn<ReplayApi["editComment"]>(async () => {}),
+  deleteComment: vi.fn<ReplayApi["deleteComment"]>(async () => {}),
+  rename: vi.fn<ReplayApi["rename"]>(async (_id, title) => title),
+  report: vi.fn<ReplayApi["report"]>(async () => {}),
+  block: vi.fn<ReplayApi["block"]>(async () => {}),
+});

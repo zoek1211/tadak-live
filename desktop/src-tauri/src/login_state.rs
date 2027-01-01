@@ -51,7 +51,7 @@ mod check {
         if cookies.is_empty() {
             return Ok(false);
         }
-        let response = server_call::send(Method::GET, url, cookies).await?;
+        let response = server_call::send(Method::GET, url, cookies, None).await?;
         // 탈퇴·이용 정지된 회원의 남은 세션이면 서버가 401 로 답한다(DeletedMemberFilter).
         // 확인에 실패한 것이 아니라 로그인이 끝났다는 답이다
         if response.status() == StatusCode::UNAUTHORIZED {

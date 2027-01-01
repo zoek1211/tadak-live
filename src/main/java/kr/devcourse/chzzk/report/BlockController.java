@@ -38,7 +38,7 @@ class BlockController {
     @GetMapping("/blocks/new")
     String confirm(@RequestParam ReportRequestType type, @RequestParam Long id,
                    @AuthenticationPrincipal MemberPrincipal me, Model model) {
-        ReportService.Target target = blockable(type, id, me);
+        ReportService.Target target = reports.blockable(type, id, me.memberId());
         model.addAttribute("target", target);
         model.addAttribute("type", type);
         model.addAttribute("id", id);
@@ -48,7 +48,7 @@ class BlockController {
     /** 차단한다. 끝나면 보던 화면으로 돌아가 안내를 보여 준다(새로 고침해도 다시 보내지 않게 리다이렉트). */
     @PostMapping("/blocks")
     String block(@RequestParam ReportRequestType type, @RequestParam Long id, @AuthenticationPrincipal MemberPrincipal me) {
-        ReportService.Target target = blockable(type, id, me);
+        ReportService.Target target = reports.blockable(type, id, me.memberId());
         blocks.block(me.memberId(), target.subjectId());
         return "redirect:" + target.returnUrlAfterBlock();
     }
@@ -65,21 +65,6 @@ class BlockController {
             return null;
         }
         return "redirect:/account?unblocked";
-    }
-
-    /** 번호가 가리키는 회원을 찾고, 차단할 수 있는 대상인지 본다. 화면과 처리 양쪽에서 같은 검사를 한다. */
-    private ReportService.Target blockable(ReportRequestType type, Long id, MemberPrincipal me) {
-        ReportService.Target target;
-        try {
-            target = reports.memberOf(type, id);
-        } catch (IllegalArgumentException e) {
-            // 화면의 링크는 회원을 가리키는 종류만 보낸다. 주소를 고쳐 콘텐츠 종류(COMMENT 등)를 보낸 경우다
-            throw new InvalidBlockException("차단할 수 있는 대상이 아닙니다.");
-        }
-        if (target.subjectId().equals(me.memberId())) {
-            throw new InvalidBlockException("나 자신은 차단할 수 없습니다.");
-        }
-        return target;
     }
 
     /** 할 수 없는 차단: 이유와 돌아갈 길만 보여 준다. */

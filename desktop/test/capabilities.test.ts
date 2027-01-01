@@ -29,6 +29,10 @@ describe.each([
   });
 
   it("내 다시 보기인지 묻고 지우는 명령을 앱 화면이 부를 수 있다(#202)", () => {
-    expect(capability.permissions).toEqual(expect.arrayContaining(["allow-owns-recorded", "allow-delete-recorded"]));
+    expect(capability.permissions).toEqual(expect.arrayContaining([
+      "allow-owns-recorded", "allow-delete-recorded", "allow-rename-recorded",
+      "allow-load-comments", "allow-write-comment", "allow-edit-comment", "allow-delete-comment",
+      "allow-report-content", "allow-block-member",
+    ]));
   });
 });

@@ -19,6 +19,7 @@ mod login_state;
 mod main_window;
 mod nav_policy;
 mod recorded_delete;
+mod replay;
 mod server;
 #[cfg(not(target_os = "android"))]
 mod server_call;
@@ -39,7 +40,14 @@ pub fn run() {
             app_marker::set_app_user_agent,
             login_state::check_login,
             recorded_delete::owns_recorded,
-            recorded_delete::delete_recorded
+            recorded_delete::delete_recorded,
+            replay::load_comments,
+            replay::write_comment,
+            replay::edit_comment,
+            replay::delete_comment,
+            replay::rename_recorded,
+            replay::report_content,
+            replay::block_member
         ])
         .setup(|app| {
             #[cfg(mobile)]
