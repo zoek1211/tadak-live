@@ -3,6 +3,7 @@ package kr.devcourse.chzzk.broadcast;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import kr.devcourse.chzzk.appclient.AppClient;
 import kr.devcourse.chzzk.member.InactiveMemberException;
 import kr.devcourse.chzzk.member.MemberLockTimeoutException;
 import kr.devcourse.chzzk.member.MemberPrincipal;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.multipart.MultipartFile;
@@ -68,9 +70,14 @@ public class RecordedBroadcastController {
         return "redirect:/broadcasts/" + id;
     }
 
+    /** 지우고 목록으로 보낸다. 앱 목록이 있는 앱이면 웹 목록 대신 앱 목록으로 간다: 앱 안에 목록이 두 개 생기지 않게. */
     @PostMapping("/broadcasts/{id}/delete")
-    public String delete(@AuthenticationPrincipal MemberPrincipal me, @PathVariable Long id) {
+    public String delete(@AuthenticationPrincipal MemberPrincipal me, @PathVariable Long id,
+                         @RequestAttribute(required = false) AppClient appClient) {
         broadcasts.delete(id, me.memberId());
+        if (appClient != null && appClient.getHomeUrl() != null) {
+            return "broadcasts/deleted";
+        }
         return "redirect:/broadcasts";
     }
 
