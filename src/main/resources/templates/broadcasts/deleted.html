@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('다시 보기를 지웠어요')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<!--/* 앱에서 다시 보기를 지운 뒤에만 나온다. 앱 목록은 앱 로컬 주소(tauri://…)라 서버의 302 로 보내지 않고 화면이 직접 옮긴다.
+       자동 이동이 막혀도 막다른 화면이 되지 않게 같은 곳으로 가는 버튼을 둔다 */-->
+<main class="container narrow">
+    <h1>다시 보기를 지웠어요</h1>
+    <div class="actions actions--center"><a class="button" id="to-app-list" th:href="${appClient.homeUrl}">목록으로</a></div>
+</main>
+<script>
+    // replace: 이 화면을 기록에 남기지 않아, 목록에서 뒤로 가도 여기로 돌아와 다시 튕기지 않는다
+    location.replace(document.getElementById("to-app-list").href);
+</script>
+<div th:replace="~{fragments/camp :: edge}"></div>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

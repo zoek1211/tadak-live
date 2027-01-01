@@ -13,6 +13,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -281,12 +283,40 @@ class AppClientWebTest {
 
         /** 휴대폰 앱은 다시 보기를 누르면 이 화면으로 바로 온다. 여기서 웹 목록으로 가면 앱 안에 목록이 두 개 생긴다. */
         @Test
-        void 다시_보기의_목록으로_버튼은_앱이면_앱_목록으로_간다() throws Exception {
-            assertThat(page(recorded(), IOS_APP)).contains("href=\"tauri://localhost/\">목록으로</a>");
-            for (String userAgent : new String[] {null, BROWSER, ANDROID_APP}) { // List.of 는 null 을 받지 않는다
-                assertThat(page(recorded(), userAgent)).as(String.valueOf(userAgent))
-                        .contains("href=\"/broadcasts\">목록으로</a>");
+        void 시청_화면의_목록으로_버튼은_앱이면_앱_목록으로_간다() throws Exception {
+            for (String path : List.of(recorded(), live())) {
+                for (String userAgent : List.of(IOS_APP, MACOS_APP)) {
+                    assertThat(page(path, userAgent)).as(path).contains("href=\"tauri://localhost/\">목록으로</a>");
+                }
+                assertThat(page(path, WINDOWS_APP)).as(path).contains("href=\"http://tauri.localhost/\">목록으로</a>");
+                for (String userAgent : new String[] {null, BROWSER, ANDROID_APP}) { // List.of 는 null 을 받지 않는다
+                    assertThat(page(path, userAgent)).as(path + " " + userAgent)
+                            .contains("href=\"/broadcasts\">목록으로</a>");
+                }
             }
+        }
+
+        /** 지운 뒤의 도착지. 앱 로컬 주소로는 서버가 리다이렉트하지 않고, 화면이 옮긴다(broadcasts/deleted.html). */
+        @Test
+        void 다시_보기를_지우면_앱은_앱_목록으로_브라우저는_웹_목록으로_간다() throws Exception {
+            MockHttpSession owner = MemberSessions.signUpAs(mvc, "지울주인");
+            for (var app : Map.of(IOS_APP, "tauri://localhost/", WINDOWS_APP, "http://tauri.localhost/").entrySet()) {
+                var response = deleteNew(owner, app.getKey());
+                assertThat(response.getStatus()).isEqualTo(200);
+                assertThat(response.getContentAsString()).contains("id=\"to-app-list\" href=\"" + app.getValue() + "\"");
+            }
+            for (String userAgent : List.of(BROWSER, ANDROID_APP)) {
+                assertThat(deleteNew(owner, userAgent).getRedirectedUrl()).as(userAgent).isEqualTo("/broadcasts");
+            }
+        }
+
+        /** 다시 보기를 하나 올리고, 그 앱(브라우저)에서 지운 응답을 돌려준다. */
+        MockHttpServletResponse deleteNew(MockHttpSession owner, String userAgent) throws Exception {
+            String url = mvc.perform(post("/broadcasts").session(owner).param("title", "지울 녹화")
+                            .param("videoUrl", "https://example.com/v.mp4"))
+                    .andReturn().getResponse().getRedirectedUrl();
+            return mvc.perform(post(url + "/delete").session(owner).header("User-Agent", userAgent))
+                    .andReturn().getResponse();
         }
 
         @Test

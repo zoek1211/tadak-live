@@ -30,7 +30,7 @@
         </th:block>
     </th:block>
     <!--/* 돌아갈 길은 화살표를 붙인 글자 링크 대신 버튼 하나 */-->
-    <div class="actions actions--center"><a class="button" th:href="@{/broadcasts}" href="/broadcasts">목록으로 돌아가기</a></div>
+    <div class="actions actions--center"><a class="button" th:href="${appClient?.homeUrl} ?: @{/broadcasts}" href="/broadcasts">목록으로 돌아가기</a></div>
 </main>
 <!--/* 바닥글 바로 위에 숲을 세워 화면이 숲 가장자리에서 끝나게 한다(본문 뒤에는 깔지 않는다) */-->
 <div th:replace="~{fragments/camp :: edge}"></div>
