@@ -27,4 +27,8 @@ describe.each([
   it("로그인 여부를 묻는 명령을 앱 화면이 부를 수 있다(#170)", () => {
     expect(capability.permissions).toContain("allow-check-login");
   });
+
+  it("내 다시 보기인지 묻고 지우는 명령을 앱 화면이 부를 수 있다(#202)", () => {
+    expect(capability.permissions).toEqual(expect.arrayContaining(["allow-owns-recorded", "allow-delete-recorded"]));
+  });
 });

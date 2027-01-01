@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-owns-recorded"
+description = "Enables the owns_recorded command without any pre-configured scope."
+commands.allow = ["owns_recorded"]
+
+[[permission]]
+identifier = "deny-owns-recorded"
+description = "Denies the owns_recorded command without any pre-configured scope."
+commands.deny = ["owns_recorded"]

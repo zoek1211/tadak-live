@@ -11,8 +11,38 @@ fn check_login() -> bool {
     true
 }
 
-/// `label` 창에 뜬 `page` 가 check_login 을 불렀을 때 허용되는가.
-fn allowed(app: &tauri::App<tauri::test::MockRuntime>, label: &str, page: &str) -> bool {
+/// 위와 같은 가짜.
+#[tauri::command]
+fn owns_recorded() -> bool {
+    true
+}
+
+/// 위와 같은 가짜.
+#[tauri::command]
+fn delete_recorded() {}
+
+/// 앱 로컬 화면만 부를 수 있어야 하는 명령.
+const COMMANDS: [&str; 3] = ["check_login", "owns_recorded", "delete_recorded"];
+
+/// `label` 창에 뜬 `page` 가 부를 수 있는 명령.
+fn allowed(
+    app: &tauri::App<tauri::test::MockRuntime>,
+    label: &str,
+    page: &str,
+) -> Vec<&'static str> {
+    COMMANDS
+        .into_iter()
+        .filter(|command| command_allowed(app, label, page, command))
+        .collect()
+}
+
+/// `label` 창에 뜬 `page` 가 `command` 를 불렀을 때 허용되는가.
+fn command_allowed(
+    app: &tauri::App<tauri::test::MockRuntime>,
+    label: &str,
+    page: &str,
+    command: &str,
+) -> bool {
     use tauri::Manager;
     let window = app.get_webview_window(label).unwrap_or_else(|| {
         tauri::WebviewWindowBuilder::new(app, label, Default::default())
@@ -20,7 +50,7 @@ fn allowed(app: &tauri::App<tauri::test::MockRuntime>, label: &str, page: &str) 
             .unwrap()
     });
     let request = InvokeRequest {
-        cmd: "check_login".into(),
+        cmd: command.into(),
         callback: CallbackFn(0),
         error: CallbackFn(1),
         url: page.parse().unwrap(),
@@ -42,7 +72,11 @@ const LOCAL: &str = if cfg!(windows) {
 /// 두 파일에 remote 항목이 없는지는 test/capabilities.test.ts 도 본다.
 fn app() -> tauri::App<tauri::test::MockRuntime> {
     mock_builder()
-        .invoke_handler(tauri::generate_handler![check_login])
+        .invoke_handler(tauri::generate_handler![
+            check_login,
+            owns_recorded,
+            delete_recorded
+        ])
         .build(tauri::generate_context!("tauri.conf.json", test = true))
         .unwrap()
 }
@@ -50,9 +84,9 @@ fn app() -> tauri::App<tauri::test::MockRuntime> {
 #[test]
 fn 데스크톱은_앱_로컬_화면만_부를_수_있고_원격_웹_화면은_부를_수_없다() {
     let app = app();
-    assert!(allowed(&app, "main", LOCAL));
+    assert_eq!(allowed(&app, "main", LOCAL), COMMANDS);
     // 웹 화면도 main 창에서 열리지만(#117) 그 화면에는 권한이 없다
-    assert!(!allowed(&app, "main", "https://tadak.zoek.im/account"));
+    assert!(allowed(&app, "main", "https://tadak.zoek.im/account").is_empty());
 }
 
 /// 모바일 설정도 같은 경계를 지키는지 본다. Tauri 는 빌드 대상의 platforms 로 capability 를
@@ -68,15 +102,11 @@ fn 모바일도_앱_로컬_화면만_부를_수_있고_원격_웹_화면은_부�
     assert_eq!(mobile["windows"], serde_json::json!(["main"]));
     mobile.insert("windows".into(), serde_json::json!(["mobile-main"]));
     let app = app();
-    assert!(!allowed(&app, "mobile-main", LOCAL));
+    assert!(allowed(&app, "mobile-main", LOCAL).is_empty());
 
     app.add_capability(serde_json::to_string(mobile).unwrap())
         .unwrap();
 
-    assert!(allowed(&app, "mobile-main", LOCAL));
-    assert!(!allowed(
-        &app,
-        "mobile-main",
-        "https://tadak.zoek.im/account"
-    ));
+    assert_eq!(allowed(&app, "mobile-main", LOCAL), COMMANDS);
+    assert!(allowed(&app, "mobile-main", "https://tadak.zoek.im/account").is_empty());
 }

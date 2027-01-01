@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-delete-recorded"
+description = "Enables the delete_recorded command without any pre-configured scope."
+commands.allow = ["delete_recorded"]
+
+[[permission]]
+identifier = "deny-delete-recorded"
+description = "Denies the delete_recorded command without any pre-configured scope."
+commands.deny = ["delete_recorded"]

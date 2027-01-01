@@ -18,7 +18,10 @@ mod leave_confirm;
 mod login_state;
 mod main_window;
 mod nav_policy;
+mod recorded_delete;
 mod server;
+#[cfg(not(target_os = "android"))]
+mod server_call;
 mod user_agent;
 
 /// 앱 배경색(RGB). 웹뷰 바탕과 페이지 바깥(상태 표시줄·홈 바 쪽 띠, 당겼을 때 드러나는 곳)을 이 색으로 칠한다.
@@ -34,7 +37,9 @@ pub fn run() {
         // 부를 수 있는 화면은 capabilities 가 main 창의 앱 로컬 화면으로 좁힌다(원격 웹 화면은 부를 수 없다)
         .invoke_handler(tauri::generate_handler![
             app_marker::set_app_user_agent,
-            login_state::check_login
+            login_state::check_login,
+            recorded_delete::owns_recorded,
+            recorded_delete::delete_recorded
         ])
         .setup(|app| {
             #[cfg(mobile)]

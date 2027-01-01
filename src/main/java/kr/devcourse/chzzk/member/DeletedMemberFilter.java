@@ -61,9 +61,9 @@ class DeletedMemberFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        // 앱의 로그인 확인은 응답의 Set-Cookie 를 버린다. 여기서 정리하면 CSRF 쿠키가 바뀐 것을 웹뷰가 끝내 모르므로(#187)
+        // 앱이 쿠키를 실어 부르는 API 는 응답의 Set-Cookie 가 버려진다. 여기서 정리하면 CSRF 쿠키가 바뀐 것을 웹뷰가 끝내 모르므로(#187)
         // 비로그인(401)이라고 답만 하고, 세션은 다음 화면 요청이 여기를 지날 때 끝낸다. 그 사이의 다른 요청도 모두 여기서 막힌다
-        if (SecurityConfig.LOGIN_STATUS.matches(request)) {
+        if (SecurityConfig.APP_CALLS.matches(request)) {
             SecurityContextHolder.clearContext();
             response.sendError(HttpStatus.UNAUTHORIZED.value());
             return;

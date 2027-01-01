@@ -276,6 +276,11 @@ main { position: relative; }
 .player-view .card-meta { flex-direction: row; flex-wrap: wrap; gap: var(--space-3xs) var(--space-sm); margin-top: var(--space-2xs); }
 .player-view .status.error { margin: var(--space-sm) 0 0; padding: 0; align-items: flex-start; color: var(--color-danger); text-align: left; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); margin-top: var(--space-md); }
+.delete-area { margin-top: var(--space-md); }
+.delete-confirm { padding: var(--space-md); border: 1px solid var(--color-rule-strong); border-radius: var(--radius-frame); }
+.delete-confirm .actions { margin-top: var(--space-sm); }
+.delete-error { color: var(--color-danger); }
+.delete-error:not(:empty) { margin-top: var(--space-sm); }
 
 /* 화면 위에 잠깐 뜨는 안내(notice.ts) */
 .app-notice {
