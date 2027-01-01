@@ -1,4 +1,4 @@
-//! 웹뷰의 쿠키를 실어 서버 API 를 부르는 공통 코드(로그인 여부 #170, 내 다시 보기 삭제 #202). Android 에는 아직 없다(#99).
+//! 웹뷰의 쿠키를 실어 서버 API 를 부르는 공통 코드(로그인 여부 #170, 내 다시 보기 삭제 #202, 다시 보기의 댓글·신고·차단). Android 에는 아직 없다(#99).
 //!
 //! 쿠키 값은 화면(JavaScript)·오류 문구·로그에 넣지 않고, 설정한 서버로만 보낸다(다른 주소로의 리다이렉트도 따라가지 않는다).
 //! 서버가 응답에 새 쿠키(Set-Cookie)를 실어도 웹뷰에 옮기지 않고 버린다. 그래서 서버는 이 API 들에서 세션을 만들거나 바꾸지
@@ -41,10 +41,12 @@ pub async fn cookies(
 }
 
 /// 쿠키를 실어 보내고 응답을 그대로 돌려준다. 상태 코드의 뜻은 부르는 쪽이 정한다. GET 이 아니면 CSRF 토큰도 싣는다.
+/// `body` 가 있으면 JSON 으로 보낸다.
 pub async fn send(
     method: Method,
     url: Url,
     cookies: &[(String, String)],
+    body: Option<&serde_json::Value>,
 ) -> Result<Response, String> {
     let changes = method != Method::GET;
     let mut pairs: Vec<String> = cookies
@@ -72,6 +74,9 @@ pub async fn send(
         .header(ACCEPT, "application/json");
     if changes {
         request = request.header("X-XSRF-TOKEN", CSRF_VALUE);
+    }
+    if let Some(body) = body {
+        request = request.json(body);
     }
     request.send().await.map_err(|e| e.to_string())
 }
@@ -176,6 +181,20 @@ pub mod test_server {
     use std::thread::JoinHandle;
     use url::Url;
 
+    /// 빈 줄까지 왔고, Content-Length 만큼의 본문도 다 왔는가.
+    fn complete(request: &[u8]) -> bool {
+        let text = String::from_utf8_lossy(request).to_lowercase();
+        let Some((head, _)) = text.split_once("\r\n\r\n") else {
+            return false;
+        };
+        let length = head
+            .lines()
+            .find_map(|line| line.strip_prefix("content-length: "))
+            .map_or(0, |value| value.trim().parse().unwrap());
+        // 머리는 ASCII 라 소문자로 바꿔도 길이가 같다
+        request.len() >= head.len() + 4 + length
+    }
+
     /// 요청 하나를 받아 `response` 로 답하는 서버. 주소와, 받은 요청 글자를 돌려주는 스레드를 준다.
     pub fn serve_once(path: &str, response: &'static str) -> (Url, JoinHandle<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -184,8 +203,7 @@ pub mod test_server {
             let (mut stream, _) = listener.accept().unwrap();
             let mut request = Vec::new();
             let mut chunk = [0; 1024];
-            // 본문이 없는 요청이라 빈 줄까지 읽으면 끝이다
-            while !request.ends_with(b"\r\n\r\n") {
+            while !complete(&request) {
                 let read = stream.read(&mut chunk).unwrap();
                 assert!(read > 0, "요청이 끝나기 전에 끊겼습니다");
                 request.extend_from_slice(&chunk[..read]);

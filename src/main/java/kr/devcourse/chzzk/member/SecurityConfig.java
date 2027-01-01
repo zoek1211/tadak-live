@@ -42,13 +42,20 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 class SecurityConfig {
 
     /**
-     * 앱의 Rust 쪽이 웹뷰 쿠키를 실어 부르는 API(로그인 여부 #170, 내 다시 보기인지 확인·삭제 #202).
+     * 앱의 Rust 쪽이 웹뷰 쿠키를 실어 부르는 API(로그인 여부 #170, 내 다시 보기인지 확인·수정·삭제 #202, 다시 보기의 댓글·신고·차단).
      * 부르는 앱이 응답의 쿠키를 버리므로, 이 경로들에서만 세션을 만들지도 바꾸지도 끝내지도 않는다.
      */
     static final RequestMatcher APP_CALLS = new OrRequestMatcher(
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/login-status"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/broadcasts/{id}/ownership"),
-            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.DELETE, "/api/broadcasts/{id}"));
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.PATCH, "/api/broadcasts/{id}"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.DELETE, "/api/broadcasts/{id}"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/broadcasts/{id}/comments"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/broadcasts/{id}/comments"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.PATCH, "/api/comments/{id}"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.DELETE, "/api/comments/{id}"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/reports"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/blocks"));
 
     @Bean
     PasswordEncoder passwordEncoder() {

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rename-recorded"
+description = "Enables the rename_recorded command without any pre-configured scope."
+commands.allow = ["rename_recorded"]
+
+[[permission]]
+identifier = "deny-rename-recorded"
+description = "Denies the rename_recorded command without any pre-configured scope."
+commands.deny = ["rename_recorded"]

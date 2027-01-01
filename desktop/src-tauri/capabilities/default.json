@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "데스크톱 전용. 앱 창은 하나(main)이고 웹 화면도 그 창에서 이동해 연다(#117). 창 만들기·포커스·최소화 해제 권한은 필요 없어 주지 않는다(최소 권한). allow-set-app-user-agent 는 앱 화면이 시작할 때 UA 끝에 앱 표시를 붙이는 명령, allow-check-login 은 머리글이 로그인 여부(참·거짓)를 묻는 명령(#170), allow-owns-recorded 와 allow-delete-recorded 는 플레이어가 내 다시 보기인지 묻고 지우는 명령(#202)이다. remote 항목이 없어 앱 로컬 화면만 명령을 부를 수 있고, 같은 창에 열린 원격 웹 화면은 부를 수 없다(test/capabilities.test.ts 가 지킨다).",
+  "description": "데스크톱 전용. 앱 창은 하나(main)이고 웹 화면도 그 창에서 이동해 연다(#117). 창 만들기·포커스·최소화 해제 권한은 필요 없어 주지 않는다(최소 권한). allow-set-app-user-agent 는 앱 화면이 시작할 때 UA 끝에 앱 표시를 붙이는 명령, allow-check-login 은 머리글이 로그인 여부(참·거짓)를 묻는 명령(#170), allow-owns-recorded 와 allow-delete-recorded 는 플레이어가 내 다시 보기인지 묻고 지우는 명령(#202), 나머지 allow-*-comment(s)·allow-rename-recorded·allow-report-content·allow-block-member 는 플레이어의 댓글·제목 수정·신고·차단 명령(replay.rs)이다. remote 항목이 없어 앱 로컬 화면만 명령을 부를 수 있고, 같은 창에 열린 원격 웹 화면은 부를 수 없다(test/capabilities.test.ts 가 지킨다).",
   "windows": ["main"],
   "platforms": ["linux", "macOS", "windows"],
   "permissions": [
@@ -10,6 +10,13 @@
     "allow-set-app-user-agent",
     "allow-check-login",
     "allow-owns-recorded",
-    "allow-delete-recorded"
+    "allow-delete-recorded",
+    "allow-load-comments",
+    "allow-write-comment",
+    "allow-edit-comment",
+    "allow-delete-comment",
+    "allow-rename-recorded",
+    "allow-report-content",
+    "allow-block-member"
   ]
 }

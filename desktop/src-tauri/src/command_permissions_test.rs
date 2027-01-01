@@ -21,8 +21,47 @@ fn owns_recorded() -> bool {
 #[tauri::command]
 fn delete_recorded() {}
 
+/// 위와 같은 가짜.
+#[tauri::command]
+fn load_comments() {}
+
+/// 위와 같은 가짜.
+#[tauri::command]
+fn write_comment() {}
+
+/// 위와 같은 가짜.
+#[tauri::command]
+fn edit_comment() {}
+
+/// 위와 같은 가짜.
+#[tauri::command]
+fn delete_comment() {}
+
+/// 위와 같은 가짜.
+#[tauri::command]
+fn rename_recorded() {}
+
+/// 위와 같은 가짜.
+#[tauri::command]
+fn report_content() {}
+
+/// 위와 같은 가짜.
+#[tauri::command]
+fn block_member() {}
+
 /// 앱 로컬 화면만 부를 수 있어야 하는 명령.
-const COMMANDS: [&str; 3] = ["check_login", "owns_recorded", "delete_recorded"];
+const COMMANDS: [&str; 10] = [
+    "check_login",
+    "owns_recorded",
+    "delete_recorded",
+    "load_comments",
+    "write_comment",
+    "edit_comment",
+    "delete_comment",
+    "rename_recorded",
+    "report_content",
+    "block_member",
+];
 
 /// `label` 창에 뜬 `page` 가 부를 수 있는 명령.
 fn allowed(
@@ -75,7 +114,14 @@ fn app() -> tauri::App<tauri::test::MockRuntime> {
         .invoke_handler(tauri::generate_handler![
             check_login,
             owns_recorded,
-            delete_recorded
+            delete_recorded,
+            load_comments,
+            write_comment,
+            edit_comment,
+            delete_comment,
+            rename_recorded,
+            report_content,
+            block_member
         ])
         .build(tauri::generate_context!("tauri.conf.json", test = true))
         .unwrap()

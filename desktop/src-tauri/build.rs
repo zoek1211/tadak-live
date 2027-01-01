@@ -7,6 +7,13 @@ fn main() {
             "check_login",
             "owns_recorded",
             "delete_recorded",
+            "load_comments",
+            "write_comment",
+            "edit_comment",
+            "delete_comment",
+            "rename_recorded",
+            "report_content",
+            "block_member",
         ]),
     ))
     .expect("tauri 빌드 설정을 만들지 못했습니다");

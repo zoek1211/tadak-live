@@ -64,7 +64,7 @@ mod call {
         if cookies.is_empty() {
             return Ok(false);
         }
-        let response = server_call::send(Method::GET, url, cookies).await?;
+        let response = server_call::send(Method::GET, url, cookies, None).await?;
         match response.status() {
             StatusCode::OK => {
                 let answer: Ownership = response.json().await.map_err(|e| e.to_string())?;
@@ -77,7 +77,7 @@ mod call {
 
     /// 404 는 성공으로 본다: 지웠는데 답만 못 받고 다시 누른 경우이고, 바라던 결과(영상이 없음)와 같다.
     async fn request_delete(url: Url, cookies: &[(String, String)]) -> Result<(), String> {
-        let response = server_call::send(Method::DELETE, url, cookies).await?;
+        let response = server_call::send(Method::DELETE, url, cookies, None).await?;
         match response.status() {
             StatusCode::NO_CONTENT | StatusCode::NOT_FOUND => Ok(()),
             status => Err(format!("서버가 {status} 로 답했습니다")),

@@ -299,7 +299,7 @@ BROADCAST (camera and microphone)
 Tap "불 피우기" (Light a fire) on the first screen. The app asks for the camera and microphone there and uses them to send live video and sound to viewers. We do not store live video or sound on our servers. iOS pauses the camera when the app goes to the background. The camera and microphone may also be used if the user records a video when uploading.
 
 REPORT AND BLOCK
-Open the prepared replay and tap "댓글·수정·삭제" (Comments, edit, delete) to open its page.
+Open the prepared replay. The video, its comments and these buttons are on the same screen.
 - "방송 신고" (Report broadcast), "방송자 신고" (Report broadcaster), "방송자 차단" (Block broadcaster)
 - On each comment: "신고" (Report), "작성자 신고" (Report author), "작성자 차단" (Block author)
 - To unblock: "내 계정" (My account) on the first screen > "차단한 회원" (Blocked members) > "해제" (Unblock)
@@ -319,7 +319,7 @@ HOW WE HANDLE USER-GENERATED CONTENT
 - Contact: support@zoek.im
 
 HOW THE APP IS BUILT
-The broadcast list and the replay player are app screens. Sign-in, comments, broadcasting and live viewing open our own service's web screens inside the app, so that moderation and account features behave the same on every platform.
+The broadcast list and the replay screen, including its comments, reporting and blocking, are app screens. Sign-in, broadcasting, uploading and live viewing open our own service's web screens inside the app, so that moderation and account features behave the same on every platform.
 
 PAYMENTS
 The app has no purchases or donations.

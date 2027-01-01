@@ -18,6 +18,7 @@ import kr.devcourse.chzzk.member.Member;
 import kr.devcourse.chzzk.member.MemberLockTimeoutException;
 import kr.devcourse.chzzk.member.MemberService;
 import org.hibernate.exception.ConstraintViolationException;
+import kr.devcourse.chzzk.moderation.InvalidBlockException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -143,19 +144,23 @@ public class ReportService {
     }
 
     /**
-     * 댓글·방송 번호로 그 작성자·소유자(회원)를 찾는다. 차단 화면이 쓴다: 회원 번호를 화면에 내보내지 않으므로 차단도 신고처럼
-     * 댓글·방송 번호로 받고, 번호를 회원으로 바꾸는 일은 이 층이 한다(SPEC-ugc-moderation.md 가정 2).
+     * 번호가 가리키는 회원을 찾고, 이 회원이 차단할 수 있는 대상인지 본다. 차단 확인 화면, 웹의 차단, 앱의 차단 API 가 같은 검사를 쓴다.
+     * 회원 번호를 화면에 내보내지 않으므로 차단도 신고처럼 댓글·방송 번호로 받는다(SPEC-ugc-moderation.md 가정 2).
      *
      * @param requestType 회원을 가리키는 종류(COMMENT_AUTHOR·BROADCAST_OWNER·LIVE_OWNER)
      * @return 대상 회원. {@code subjectId} 가 회원 번호, {@code preview} 가 닉네임
      * @throws ReportTargetNotFoundException 없는 댓글·방송이거나 소유자 없는 방송
-     * @throws IllegalArgumentException      회원을 가리키지 않는 종류(콘텐츠 신고용 종류)
+     * @throws InvalidBlockException         회원을 가리키지 않는 종류이거나 나 자신
      */
     @Transactional(readOnly = true)
-    public Target memberOf(ReportRequestType requestType, Long id) {
+    public Target blockable(ReportRequestType requestType, Long id, Long blockerId) {
         Target target = resolve(requestType, id);
         if (target.type() != ReportTargetType.MEMBER) {
-            throw new IllegalArgumentException("회원을 가리키는 종류가 아닙니다: " + requestType);
+            // 화면의 링크는 회원을 가리키는 종류만 보낸다. 주소를 고쳐 콘텐츠 종류(COMMENT 등)를 보낸 경우다
+            throw new InvalidBlockException("차단할 수 있는 대상이 아닙니다.");
+        }
+        if (target.subjectId().equals(blockerId)) {
+            throw new InvalidBlockException("나 자신은 차단할 수 없습니다.");
         }
         return target;
     }

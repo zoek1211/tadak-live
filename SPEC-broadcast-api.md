@@ -95,6 +95,24 @@ Access-Control-Allow-Origin: *
 - 삭제에는 CSRF 토큰이 필요하다. 앱은 `XSRF-TOKEN` 쿠키와 `X-XSRF-TOKEN` 헤더에 같은 값을 직접 넣는다: 앱을 껐다 켜면 웹뷰의 토큰 쿠키가 없다. 다른 사이트의 웹 페이지는 이 헤더를 붙일 수 없고, CORS도 `/api/**`에 `GET`만 연다.
 - 두 경로 모두 `GET /api/login-status`처럼 세션을 만들지도 바꾸지도 끝내지도 않는다(`SecurityConfig.APP_CALLS`). 탈퇴·정지된 회원의 남은 세션은 401이다.
 
+### 앱의 다시 보기 화면이 쓰는 API (2027-01-01 추가)
+
+앱이 웹 화면을 열지 않고 댓글·제목 수정·신고·차단을 한 화면에서 하게 한다. 부르는 방식, CSRF 토큰, 세션을 건드리지 않는 규칙(`SecurityConfig.APP_CALLS`), 401은 바로 위와 같다. 규칙(길이, 금지어, 차단, 중복 신고)은 웹 화면과 같은 서비스가 검사한다.
+
+| 요청 | 본문 | 성공 |
+|---|---|---|
+| `PATCH /api/broadcasts/{id}` | `{"title"}` | 200 `{"title"}`(저장한 제목) |
+| `GET /api/broadcasts/{id}/comments` | | 200 `{"loggedIn", "comments": [{"id","authorNickname","body","createdAt","updatedAt","mine"}]}` |
+| `POST /api/broadcasts/{id}/comments` | `{"body"}` | 204 |
+| `PATCH /api/comments/{id}` | `{"body"}` | 204 |
+| `DELETE /api/comments/{id}` | | 204 |
+| `POST /api/reports` | `{"type","id","reason","description"}` | 204 |
+| `POST /api/blocks` | `{"type","id"}` | 204(이미 차단했어도) |
+
+- 실패: 400 규칙 위반, 401 비로그인, 403 남의 것(또는 CSRF 토큰 없음), 404 없는 대상. 400의 본문은 `application/problem+json`이고 `detail`이 회원에게 그대로 보일 이유다.
+- 댓글 목록은 비로그인도 읽는다. 로그인했으면 내가 차단한 회원의 댓글이 빠진다. `Cache-Control: no-store`.
+- `type`은 웹의 신고·차단 주소와 같다(`ReportRequestType`). 회원 번호는 주고받지 않는다.
+
 ## Tech Stack
 
 기존 그대로: Spring Boot 4.1 MVC, Jackson 3(`tools.jackson`), Spring Security(경로는 이미 `anyRequest().permitAll()`), JUnit 5 + `@SpringBootTest(RANDOM_PORT)` + `java.net.http.HttpClient`(기존 `TestLogin.Http`). 새 의존성 없음.
