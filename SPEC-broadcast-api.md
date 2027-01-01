@@ -82,6 +82,19 @@ Access-Control-Allow-Origin: *
 - 화면 표시용이다. 권한은 지금처럼 요청마다 서버가 검사한다.
 - 로그인 유지 쿠키(#172, ADR 0006)만 와도 `true`다. 다만 이 경로에서는 되살린 로그인을 세션에 저장하지 않고 세션 번호도 바꾸지 않는다: 앱은 응답의 `Set-Cookie`를 웹뷰에 옮기지 않고 버리므로, 저장하면 물을 때마다 쓰지 못할 세션이 쌓인다.
 
+### `GET /api/broadcasts/{id}/ownership`, `DELETE /api/broadcasts/{id}` (2027-01-01 추가, #202)
+
+앱 플레이어가 내 다시 보기를 바로 지울 때 쓴다. 앱의 Rust 명령(`owns_recorded`, `delete_recorded`)이 웹뷰 쿠키를 실어 부른다.
+
+```json
+{ "ownedByMe": true }
+```
+
+- 소유 확인은 200과 이 필드 하나만 준다. 회원 번호는 내보내지 않는다. 비로그인은 `false`, 없는 방송은 로그인했을 때 404. `Cache-Control: no-store`. 화면 표시용이고, 삭제할 때 서버가 소유자를 다시 검사한다.
+- 삭제는 204 지움, 401 비로그인, 403 소유자가 아님(또는 CSRF 토큰 없음), 404 없음. 앱은 404도 성공으로 본다(답을 못 받고 다시 누른 경우).
+- 삭제에는 CSRF 토큰이 필요하다. 앱은 `XSRF-TOKEN` 쿠키와 `X-XSRF-TOKEN` 헤더에 같은 값을 직접 넣는다: 앱을 껐다 켜면 웹뷰의 토큰 쿠키가 없다. 다른 사이트의 웹 페이지는 이 헤더를 붙일 수 없고, CORS도 `/api/**`에 `GET`만 연다.
+- 두 경로 모두 `GET /api/login-status`처럼 세션을 만들지도 바꾸지도 끝내지도 않는다(`SecurityConfig.APP_CALLS`). 탈퇴·정지된 회원의 남은 세션은 401이다.
+
 ## Tech Stack
 
 기존 그대로: Spring Boot 4.1 MVC, Jackson 3(`tools.jackson`), Spring Security(경로는 이미 `anyRequest().permitAll()`), JUnit 5 + `@SpringBootTest(RANDOM_PORT)` + `java.net.http.HttpClient`(기존 `TestLogin.Http`). 새 의존성 없음.

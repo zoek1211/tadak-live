@@ -3,13 +3,14 @@ import "./fonts";
 import { ApiError, fetchBroadcasts } from "./api";
 import { stars } from "./art";
 import { API_BASE } from "./config";
-import type { RecordedItem } from "./api";
+import type { BroadcastList, RecordedItem } from "./api";
 import { renderHeaderActions } from "./header";
 import { renderList, type ListHandlers, type ListState } from "./list";
 import { watchLogin } from "./login-state";
 import { createNav, type Nav } from "./nav";
 import { applyAppUserAgent, currentPlatform } from "./platform";
 import { renderPlayer } from "./player";
+import { deleteRecorded, ownsRecorded } from "./recorded-delete";
 import { showNotice } from "./notice";
 import { openInApp, openInBrowser, ServerUnreachableError } from "./web";
 
@@ -33,6 +34,8 @@ let userAgentMarked = false;
 export const USER_AGENT_WAIT_MS = 1_000;
 /** 지금 화면에 그려 둔 녹화방송 id(목록이면 null). 플레이어를 보는 동안 목록 새로 고침이 화면(재생 중인 영상)을 덮지 않게 한다. */
 let shownId: number | null = null;
+/** 이 앱에서 지운 녹화방송 id. 지우기 전에 보낸 목록 요청의 답이 늦게 와도 지운 영상이 다시 나타나지 않게 거른다. */
+const deletedIds = new Set<number>();
 
 /**
  * 기록이 가리키는 녹화방송을 지금 받아 둔 목록에서 찾는다. 기록에는 id 만 있어서, 새로 고침 뒤 목록을 받기 전이거나
@@ -89,6 +92,22 @@ function root(): HTMLElement {
   return document.getElementById("app")!;
 }
 
+/** 내 녹화방송을 지우고 목록으로 돌아간다. 지우지 못하면 던진다(플레이어가 안내한다). */
+async function removeRecorded(item: RecordedItem): Promise<void> {
+  await deleteRecorded(item.id);
+  deletedIds.add(item.id);
+  if (state.kind === "ok") state = { kind: "ok", data: withoutDeleted(state.data) };
+  showNotice("다시 보기를 지웠어요.");
+  // 답을 기다리는 사이 다른 화면으로 갔을 수 있다. 아직 이 영상이면 뒤로 가고(popstate 가 목록을 그린다), 목록이면 다시 그린다
+  if (shownId === item.id) nav.back();
+  else if (shownId === null) render();
+}
+
+/** 이 앱에서 지운 녹화방송을 뺀 목록. */
+function withoutDeleted(data: BroadcastList): BroadcastList {
+  return { ...data, recorded: data.recorded.filter((r) => !deletedIds.has(r.id)) };
+}
+
 function render(): void {
   const item = playing();
   shownId = item?.id ?? null;
@@ -98,6 +117,8 @@ function render(): void {
       onBack: () => nav.back(),
       onOpenWeb: (item) => openWeb(item.watchUrl),
       onOpenInBrowser: (item) => void openInBrowser(item.watchUrl),
+      isMine: (item) => ownsRecorded(item.id),
+      onDelete: removeRecorded,
     }, currentPlatform() !== "desktop");
     return;
   }
@@ -135,7 +156,7 @@ function load(): Promise<string | null> {
 
 async function fetchAndRender(): Promise<string | null> {
   try {
-    state = { kind: "ok", data: await fetchBroadcasts(API_BASE) };
+    state = { kind: "ok", data: withoutDeleted(await fetchBroadcasts(API_BASE)) };
     return null;
   } catch (e) {
     const message = e instanceof ApiError ? e.message : "방송 목록을 불러오지 못했어요.";

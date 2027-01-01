@@ -42,8 +42,8 @@ class RememberedSessionFilter extends OncePerRequestFilter {
         if (SecurityContextHolder.getContext().getAuthentication() instanceof RememberedAuthentication remembered
                 && !logins.isActive(remembered.tokenHash())) {
             SecurityContextHolder.clearContext();
-            // 앱의 로그인 확인은 Set-Cookie 를 버리므로 답만 비로그인으로 하고, 정리는 다음 화면 요청에 맡긴다(DeletedMemberFilter 와 같다)
-            if (!SecurityConfig.LOGIN_STATUS.matches(request)) {
+            // 앱이 쿠키를 실어 부르는 API 는 Set-Cookie 를 버리므로 답만 비로그인으로 하고, 정리는 다음 화면 요청에 맡긴다(DeletedMemberFilter 와 같다)
+            if (!SecurityConfig.APP_CALLS.matches(request)) {
                 // SignalingConfig 는 세션에서 직접 로그인 정보를 읽으므로 이 요청의 컨텍스트만 비워서는 부족하다
                 removeFromSession(request.getSession(false), remembered);
                 // 같은 브라우저의 새 로그인이 대신했으면 그 로그인이 이미 CSRF 토큰을 바꿨다. 또 바꾸면 방금 받은 화면의 폼이 403 이 된다(#189).
