@@ -281,7 +281,7 @@ class AppClientWebTest {
             }
         }
 
-        /** 휴대폰 앱은 다시 보기를 누르면 이 화면으로 바로 온다. 여기서 웹 목록으로 가면 앱 안에 목록이 두 개 생긴다. */
+        /** 앱에서 연 시청 화면이 웹 목록으로 가면 앱 안에 목록이 두 개 생긴다. */
         @Test
         void 시청_화면의_목록으로_버튼은_앱이면_앱_목록으로_간다() throws Exception {
             for (String path : List.of(recorded(), live())) {

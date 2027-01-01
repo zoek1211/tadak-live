@@ -82,12 +82,6 @@ const handlers: ListHandlers = {
   onOpenLive: (item) => openWeb(item.watchUrl),
   onOpenLiveInBrowser: (item) => void openInBrowser(item.watchUrl),
   onOpenRecorded: (item) => {
-    // 휴대폰은 영상·댓글·수정·삭제·신고가 한 화면에 있는 웹 화면으로 바로 간다: 앱 플레이어를 거치면 같은 영상의 버튼이 두 화면으로 나뉜다.
-    // 데스크톱은 앱 플레이어를 그대로 쓴다(SPEC-mobile-app.md 결정 8)
-    if (currentPlatform() !== "desktop") {
-      openWeb(item.watchUrl);
-      return;
-    }
     nav.openPlayer(item);
     render();
   },
@@ -127,7 +121,7 @@ function render(): void {
       onOpenInBrowser: (item) => void openInBrowser(item.watchUrl),
       isMine: (item) => ownsRecorded(item.id),
       onDelete: removeRecorded,
-    });
+    }, currentPlatform() !== "desktop");
     return;
   }
   player = null;

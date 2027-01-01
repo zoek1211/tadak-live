@@ -30,7 +30,6 @@ const { start, USER_AGENT_WAIT_MS } = await import("../src/main");
 
 describe("앱 안 웹 화면 열기와 앱 표시 User-Agent", () => {
   const liveCard = () => document.querySelector<HTMLButtonElement>("[data-live-id]");
-  const recordedCard = () => document.querySelector<HTMLButtonElement>("[data-recorded-id]");
   /** 대기 중인 promise 처리(then 사슬)를 끝까지 돌린다. 이동이 "아직 안 됐다"를 확인할 때 쓴다. */
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
   let stop: () => void = () => {};
@@ -114,31 +113,6 @@ describe("앱 안 웹 화면 열기와 앱 표시 User-Agent", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(mocks.openInApp).toHaveBeenCalledTimes(1);
     expect(mocks.openInBrowser).toHaveBeenCalledTimes(1);
-  });
-
-  // 영상·댓글·수정·삭제가 한 화면에 있게, 휴대폰은 앱 플레이어를 거치지 않고 웹 화면으로 바로 간다
-  it("휴대폰에서 다시 보기를 누르면 앱 플레이어 대신 웹 화면을 바로 연다", async () => {
-    mocks.applyAppUserAgent.mockResolvedValue(undefined);
-    stop = start();
-    await vi.waitFor(() => expect(recordedCard()).not.toBeNull());
-
-    recordedCard()!.click();
-
-    await vi.waitFor(() => expect(mocks.openInApp).toHaveBeenCalledWith(sampleResponse.recorded[0].watchUrl));
-    expect(document.querySelector(".player-view")).toBeNull();
-    expect(history.state).toBeNull(); // 뒤로 가면 플레이어가 아니라 목록이 나온다
-  });
-
-  it("데스크톱에서 다시 보기를 누르면 지금처럼 앱 플레이어를 연다", async () => {
-    mocks.currentPlatform.mockReturnValue("desktop");
-    mocks.applyAppUserAgent.mockResolvedValue(undefined);
-    stop = start();
-    await vi.waitFor(() => expect(recordedCard()).not.toBeNull());
-
-    recordedCard()!.click();
-
-    expect(document.querySelector(".player-view")).not.toBeNull();
-    expect(mocks.openInApp).not.toHaveBeenCalled();
   });
 
   it("휴대폰은 UA 를 붙이지 못해도 웹 화면으로 이동한다", async () => {

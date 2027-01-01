@@ -64,11 +64,12 @@ function deleteControl(item: RecordedItem, onDelete: PlayerHandlers["onDelete"])
 }
 
 /**
- * 플레이어 화면을 그린다. 데스크톱 앱만 쓴다: 휴대폰은 목록에서 웹 화면으로 바로 간다(SPEC-mobile-app.md 결정 8).
+ * 플레이어 화면을 그린다. phone 이면 웹 화면으로 가는 버튼에 장작 넣기(후원)를 적지 않는다: 휴대폰 앱에는 후원이 없다
+ * (SPEC-mobile-app.md 결정 7). 이 이름은 남의 영상에도 같다: 수정·삭제 버튼은 웹 화면이 올린 회원에게만 그린다.
  * 앱의 삭제 버튼은 내 영상이라는 답이 온 뒤에 붙인다: 확인이 늦거나 실패해도 재생은 그대로 된다.
  * 로그인이 바뀌었을 수 있으면 부르는 쪽이 돌려받은 refreshOwnership 을 부른다.
  */
-export function renderPlayer(root: HTMLElement, item: RecordedItem, h: PlayerHandlers): PlayerView {
+export function renderPlayer(root: HTMLElement, item: RecordedItem, h: PlayerHandlers, phone = false): PlayerView {
   const video = el("video", { className: "player", attrs: { src: item.playbackUrl, preload: "metadata" } });
   video.controls = true;
   video.playsInline = true;
@@ -88,7 +89,7 @@ export function renderPlayer(root: HTMLElement, item: RecordedItem, h: PlayerHan
       timeElement(item.registeredAt),
     ]),
     el("div", { className: "actions" }, [
-      button("댓글·장작 넣기는 웹에서", "button", () => h.onOpenWeb(item)),
+      button(phone ? "댓글·수정·삭제" : "댓글·장작 넣기는 웹에서", "button", () => h.onOpenWeb(item)),
       button("브라우저로 열기", "button button-ghost button-small", () => h.onOpenInBrowser(item)),
     ]),
   ]);
