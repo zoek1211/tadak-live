@@ -177,21 +177,17 @@ export function commentSection(broadcastId: number, api: ReplayApi, h: CommentHa
         // 답만 못 받고 올라갔을 수 있다. 같은 댓글을 두 번 올리지 않도록, 새 목록을 받았을 때만 그것을 보고 정하라고 한다
         error.textContent = failureText(reason, "올렸는지 확인하지 못했어요. 목록을 확인하는 중이에요…");
         const fresh = await reloadAfterChange();
-        if (fresh && page?.loggedIn === false) {
-          // 로그인이 끝났으면 이 폼은 화면에서 빠졌다. 폼에 적은 안내는 보이지 않고, 다시 로그인했을 때 옛 안내로 남는다
-          error.textContent = "";
-          // 로그인이 끝났어도 댓글은 올라갔을 수 있으므로, 실패한 이유대로 말한다
-          h.notify(failureText(reason, "올렸는지 확인하지 못했어요. 위에 보이지 않으면 로그인한 뒤 다시 보내 주세요."));
-          return;
-        }
-        // 목록까지 못 받았으면 안내를 폼에 두되, 로그인한 답이 오면 지울 수 있게 표시한다
-        loginNotice = !fresh && reason instanceof ReplayError && reason.kind === "login";
-        error.textContent = failureText(
+        const notice = failureText(
           reason,
           fresh
             ? "올렸는지 확인하지 못했어요. 위에 보이지 않으면 다시 보내 주세요."
             : "올렸는지 확인하지 못했어요. 목록을 다시 불러와, 보이지 않을 때만 다시 보내 주세요.",
         );
+        error.textContent = notice;
+        // 로그인 안내만 다시 로그인하면 틀린 말이 된다. 나머지는 그 뒤에도 맞으므로 폼에 남긴다
+        loginNotice = reason instanceof ReplayError && reason.kind === "login";
+        // 로그인이 끝났으면 이 폼은 화면에서 빠져 안내가 보이지 않는다. 화면 알림으로도 알린다
+        if (fresh && page?.loggedIn === false) h.notify(notice);
       } finally {
         send.disabled = false;
         body.readOnly = false;

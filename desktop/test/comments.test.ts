@@ -230,12 +230,16 @@ it("로그인이 끝나 올리지 못하면 화면에 알리고, 다시 로그�
 });
 
 it("올렸는지 모른 채 로그인이 끝나면 올리지 못했다고 단정하지 않는다", async () => {
-  const { api, h } = await open({ loggedIn: true, comments: [] });
+  const { api, h, section } = await open({ loggedIn: true, comments: [] });
   api.writeComment.mockRejectedValue(new ReplayError("failed", "timeout"));
   api.comments.mockResolvedValue({ loggedIn: false, comments: [] });
   textarea(".comment-form").value = "새 글";
   buttons("보내기")[0].click();
   await vi.waitFor(() => expect(h.notify).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("올렸는지 확인하지 못했어요")));
+  // 알림은 몇 초 뒤 사라진다. 다시 로그인해 적던 글을 또 보내기 전에 볼 수 있게 폼에도 남긴다
+  api.comments.mockResolvedValue({ loggedIn: true, comments: [] });
+  await section.reload();
+  expect(document.querySelector(".comment-form [role=alert]")!.textContent).toContain("올렸는지 확인하지 못했어요");
 });
 
 it("로그인이 끝나도 서버가 거절한 이유를 가리지 않는다", async () => {
