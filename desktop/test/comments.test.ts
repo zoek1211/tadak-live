@@ -215,3 +215,56 @@ it("로그인하고 돌아오면 로그인 안내 칸을 닫고 버튼을 새로
   expect(document.querySelectorAll(".login-panel")).toHaveLength(0);
   expect(buttons("고치기")).toHaveLength(1);
 });
+
+it("로그인이 끝나 올리지 못하면 화면에 알리고, 다시 로그인한 폼에는 옛 안내가 없다", async () => {
+  const { api, h, section } = await open({ loggedIn: true, comments: [] });
+  api.writeComment.mockRejectedValue(new ReplayError("login", "401"));
+  api.comments.mockResolvedValue({ loggedIn: false, comments: [] });
+  textarea(".comment-form").value = "쓰던 글";
+  buttons("보내기")[0].click();
+  await vi.waitFor(() => expect(h.notify).toHaveBeenCalledWith(expect.stringContaining("로그인이 필요해요")));
+  api.comments.mockResolvedValue({ loggedIn: true, comments: [] });
+  await section.reload();
+  expect(document.querySelector(".comment-form [role=alert]")!.textContent).toBe("");
+  expect(textarea(".comment-form").value).toBe("쓰던 글");
+});
+
+it("올렸는지 모른 채 로그인이 끝나면 올리지 못했다고 단정하지 않는다", async () => {
+  const { api, h, section } = await open({ loggedIn: true, comments: [] });
+  api.writeComment.mockRejectedValue(new ReplayError("failed", "timeout"));
+  api.comments.mockResolvedValue({ loggedIn: false, comments: [] });
+  textarea(".comment-form").value = "새 글";
+  buttons("보내기")[0].click();
+  await vi.waitFor(() => expect(h.notify).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("올렸는지 확인하지 못했어요")));
+  // 알림은 몇 초 뒤 사라진다. 다시 로그인해 적던 글을 또 보내기 전에 볼 수 있게 폼에도 남긴다
+  api.comments.mockResolvedValue({ loggedIn: true, comments: [] });
+  await section.reload();
+  expect(document.querySelector(".comment-form [role=alert]")!.textContent).toContain("올렸는지 확인하지 못했어요");
+});
+
+it("로그인이 끝나도 서버가 거절한 이유를 가리지 않는다", async () => {
+  const { api, h } = await open({ loggedIn: true, comments: [] });
+  api.writeComment.mockRejectedValue(new ReplayError("rejected", "쓸 수 없는 말이 있어요."));
+  api.comments.mockResolvedValue({ loggedIn: false, comments: [] });
+  textarea(".comment-form").value = "나쁜 말";
+  buttons("보내기")[0].click();
+  await vi.waitFor(() => expect(h.notify).toHaveBeenCalledExactlyOnceWith("쓸 수 없는 말이 있어요."));
+});
+
+it.each([
+  ["login", ""],
+  ["failed", "올렸는지 확인하지 못했어요"],
+] as const)("목록도 못 받은 뒤 다시 로그인하면 로그인 안내만 지운다(%s)", async (kind, left) => {
+  const { api, section } = await open({ loggedIn: true, comments: [] });
+  const alert = () => document.querySelector(".comment-form [role=alert]")!.textContent!;
+  api.writeComment.mockRejectedValue(new ReplayError(kind, "x"));
+  api.comments.mockRejectedValue(new ReplayError("failed", "offline"));
+  textarea(".comment-form").value = "쓰던 글";
+  buttons("보내기")[0].click();
+  await vi.waitFor(() => expect(buttons("보내기")[0].disabled).toBe(false));
+  expect(alert()).not.toBe("");
+  api.comments.mockResolvedValue({ loggedIn: true, comments: [] });
+  await section.reload();
+  if (left) expect(alert()).toContain(left);
+  else expect(alert()).toBe("");
+});

@@ -2,7 +2,7 @@
 import { el } from "./dom";
 import { formatTime, timeElement } from "./format";
 import { type ActionArea, actionArea, blockPanel, button, deletePanel, editPanel, loginPanel, reportPanel } from "./panels";
-import { type Comment, type CommentPage, failureText, type ReplayApi } from "./replay-api";
+import { type Comment, type CommentPage, failureText, type ReplayApi, ReplayError } from "./replay-api";
 
 /** 댓글의 최대 길이(서버의 Comment.MAX_BODY_LENGTH). */
 const MAX_LENGTH = 500;
@@ -80,6 +80,7 @@ export function commentSection(broadcastId: number, api: ReplayApi, h: CommentHa
 
   const draw = (next: CommentPage): void => {
     if (!page || page.loggedIn !== next.loggedIn) drawWrite(next.loggedIn);
+    if (next.loggedIn) form.clearLoginNotice(); // "올렸는지 모른다" 같은 다른 안내는 아직 맞으므로 둔다
     page = next;
     count.textContent = String(next.comments.length);
     count.hidden = false;
@@ -157,14 +158,17 @@ export function commentSection(broadcastId: number, api: ReplayApi, h: CommentHa
   };
 
   /** 새 댓글 칸. 한 번만 만들어 두고 붙였다 뗀다: 로그인이 잠깐 끊겼다 돌아와도 적던 글이 남게. */
-  const writeForm = (): HTMLElement => {
+  const writeForm = (): { node: HTMLElement; clearLoginNotice(): void } => {
     const body = el("textarea", { attrs: { rows: "2", maxlength: String(MAX_LENGTH), required: "", placeholder: "불가에 한마디" } });
     const send = el("button", { className: "button", text: "보내기", attrs: { type: "submit" } });
     const error = el("p", { className: "panel-error", attrs: { role: "alert" } });
+    /** 지금 폼의 안내가 "로그인이 필요해요"인가. */
+    let loginNotice = false;
     const submit = async (): Promise<void> => {
       send.disabled = true;
       body.readOnly = true; // 기다리는 동안 이어 적은 글이 성공할 때 함께 지워지지 않게
       error.textContent = "";
+      loginNotice = false;
       try {
         await api.writeComment(broadcastId, body.value);
         body.value = "";
@@ -173,12 +177,17 @@ export function commentSection(broadcastId: number, api: ReplayApi, h: CommentHa
         // 답만 못 받고 올라갔을 수 있다. 같은 댓글을 두 번 올리지 않도록, 새 목록을 받았을 때만 그것을 보고 정하라고 한다
         error.textContent = failureText(reason, "올렸는지 확인하지 못했어요. 목록을 확인하는 중이에요…");
         const fresh = await reloadAfterChange();
-        error.textContent = failureText(
+        const notice = failureText(
           reason,
           fresh
             ? "올렸는지 확인하지 못했어요. 위에 보이지 않으면 다시 보내 주세요."
             : "올렸는지 확인하지 못했어요. 목록을 다시 불러와, 보이지 않을 때만 다시 보내 주세요.",
         );
+        error.textContent = notice;
+        // 로그인 안내만 다시 로그인하면 틀린 말이 된다. 나머지는 그 뒤에도 맞으므로 폼에 남긴다
+        loginNotice = reason instanceof ReplayError && reason.kind === "login";
+        // 로그인이 끝났으면 이 폼은 화면에서 빠져 안내가 보이지 않는다. 화면 알림으로도 알린다
+        if (fresh && page?.loggedIn === false) h.notify(notice);
       } finally {
         send.disabled = false;
         body.readOnly = false;
@@ -189,12 +198,18 @@ export function commentSection(broadcastId: number, api: ReplayApi, h: CommentHa
       e.preventDefault(); // 폼을 실제로 보내면 앱 화면이 새로 열린다
       if (!send.disabled) void submit();
     });
-    return node;
+    return {
+      node,
+      clearLoginNotice: () => {
+        if (loginNotice) error.textContent = "";
+        loginNotice = false;
+      },
+    };
   };
   const form = writeForm();
 
   const drawWrite = (loggedIn: boolean | null): void => {
-    if (loggedIn) write.replaceChildren(form);
+    if (loggedIn) write.replaceChildren(form.node);
     else if (loggedIn === false) write.replaceChildren(button("로그인하고 이야기 보태기", "button button-secondary", h.onLogin));
     else {
       write.replaceChildren(
