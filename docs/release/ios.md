@@ -16,10 +16,10 @@
 | --- | --- | --- | --- | --- |
 | 1. App ID·App Store Connect 앱 등록 | [#86](https://github.com/zoek1211/tadak-live/issues/86) | 12/13 | | 완료(12/18, 5일 늦음: [번들 ID 문제](#겪은-문제-번들-id가-무료-개인-팀에-잡혀-있음)) |
 | 2. 내부 TestFlight 첫 업로드 | [#87](https://github.com/zoek1211/tadak-live/issues/87) | 12/14 | | 완료(12/20, 6일 늦음: [로그인·아이콘 문제](#겪은-문제)) |
-| 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 | [#88](https://github.com/zoek1211/tadak-live/issues/88) | 12/17 | 12/22 | App Store Connect 입력, 심사 계정, 스크린샷 준비(1/1). 남은 일: 스크린샷 4번을 빌드 5 화면으로 바꾸기, 심사 메모 갱신 |
+| 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 | [#88](https://github.com/zoek1211/tadak-live/issues/88) | 12/17 | 12/22 | 완료(1/2) |
 | 4. 다운로드 페이지 iPhone 링크 | [#89](https://github.com/zoek1211/tadak-live/issues/89) | 12/18 | 12/22 | 완료(1/1, #204). 링크는 출시한 날 켠다 |
-| 5. 제출 전 점검 | [#90](https://github.com/zoek1211/tadak-live/issues/90) | 12/18 | 12/23 | 빌드 5 업로드(1/1, `ios-v1.0.0-build5`). 실기기 확인 전 |
-| 6. App Store 정식 심사 제출·출시 | [#91](https://github.com/zoek1211/tadak-live/issues/91) | 12/20 | 12/26 | |
+| 5. 제출 전 점검 | [#90](https://github.com/zoek1211/tadak-live/issues/90) | 12/18 | 12/23 | 빌드 5 업로드(1/1, `ios-v1.0.0-build5`). iPhone 확인(1/2) |
+| 6. App Store 정식 심사 제출·출시 | [#91](https://github.com/zoek1211/tadak-live/issues/91) | 12/20 | 12/26 | 제출(1/2, 빌드 5). 심사 기다리는 중 |
 | 7. 반려 대응과 마무리 | [#92](https://github.com/zoek1211/tadak-live/issues/92) | 12/28 | 12/31 | |
 
 ## 1. 앱 등록 (#86, 2026-12-18)
@@ -163,7 +163,7 @@ sips -g hasAlpha "$d"/Payload/*.app/AppIcon60x60@2x.png   # hasAlpha: no 여야 
 
 ## 3. 등록 정보·개인정보 라벨·스크린샷·심사 계정 (#88)
 
-> **상태: App Store Connect에 입력함(2027-01-01), 제출 전.** 남은 일은 스크린샷 4번을 빌드 5 화면으로 바꾸기, 심사 메모 갱신, 아래 심사 계정의 체크하지 않은 항목이다. 실제로 넣은 값과 다르면 이 절을 고친다.
+> **상태: App Store Connect에 입력함(2027-01-01), 2027-01-02 제출.** 실제로 넣은 값과 다르면 이 절을 고친다.
 
 ### 넣기 전에 확인할 것
 
@@ -278,7 +278,7 @@ iPhone 전용이라 iPad 스크린샷은 없다. **두 크기를 모두 올린�
 | `appreview2` | 심사자 | 탈퇴 시험 전용. 지워져도 나머지 확인이 막히지 않는다 |
 
 - [x] 공개 서버에 네 회원을 만든다.
-- [ ] `appreview` 비밀번호는 로그인 정보 칸에, `appreview2` 비밀번호는 메모의 `<제출할 때 입력>` 자리에 App Store Connect에서만 적는다.
+- [x] `appreview` 비밀번호는 로그인 정보 칸에, `appreview2` 비밀번호는 메모의 `<제출할 때 입력>` 자리에 App Store Connect에서만 적는다.
 - [x] 콘텐츠 계정으로 직접 만들었거나 권리가 있는 영상을 다시 보기로 올리고, 댓글 계정으로 댓글을 몇 개 단다.
 - [ ] `appreview`로 로그인해 그 다시 보기와 댓글에 신고·차단 버튼이 보이는지 확인한다. 방송자를 차단해도 댓글이 남는지 본 뒤 차단을 해제해 둔다.
 - [ ] 심사 결과가 나올 때까지 네 계정과 콘텐츠를 지우지 않는다.
@@ -342,11 +342,14 @@ The app has no purchases or donations.
 
 ## 5. 제출 전 점검표 (#90)
 
-<!-- #90에서 채운다: 스펙 Boundaries의 점검표와 각 항목 결과, 확인한 빌드 번호와 기기 -->
+2027-01-02에 TestFlight로 설치한 iPhone에서 빌드 5를 확인했다. 확인한 항목은 [#90의 목록](https://github.com/zoek1211/tadak-live/issues/90#issuecomment-8281372788)에 있다.
 
 ## 6. App Store 정식 심사 제출과 출시 (#91)
 
-<!-- #91에서 채운다: 정식 심사 제출일, 승인일, 출시 버튼을 누른 날, App Store 링크, 다른 기기 설치 확인 -->
+- **제출:** 2027-01-02, 버전 1.0, 빌드 5, 출시 방식 수동
+- **심사 중에는 `main`에 병합하지 않는다.** 문서만 바꿔도 `deploy.yml`이 공개 서버를 다시 배포한다
+
+<!-- #91에서 채운다: 승인일, 출시 버튼을 누른 날, App Store 링크, 다른 기기 설치 확인 -->
 
 ## 7. 심사 결과와 반려 대응 (#92)
 
